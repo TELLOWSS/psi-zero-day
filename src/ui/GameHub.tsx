@@ -375,7 +375,7 @@ export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors }: 
     story: episode01BackgroundUri(resolve),
     missions: '/assets/survivors/stage-01-ground-v2.webp',
     people: characterPortraitUri('player', resolve),
-    tomorrow: '/signal-breaker-dev/art/ending-ch01-restored-v1.webp',
+    tomorrow: '/assets/episode01/cg/gate-dawn.webp',
   };
   useEffect(() => {
     const storedMotion = window.localStorage.getItem('psi.title.motion');

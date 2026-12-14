@@ -43,7 +43,7 @@ describe('RE:IGNITION hub and preserved story navigation', () => {
     try {
       expect(session.start(session.getSnapshot().revision)).toBe(true);
       act(()=>root.render(<GameHub session={session} onPlay={()=>{}} onNewGame={()=>{}}/>));
-      expect(host.querySelectorAll('button.rg-card')).toHaveLength(2);
+      expect(host.querySelectorAll('button.rg-card')).toHaveLength(3);
       const saved=JSON.stringify(session.getSnapshot().state);
       expect(session.getSnapshot().phase).toBe('playing');
       click('.rg-story-button');
