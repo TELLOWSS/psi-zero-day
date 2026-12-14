@@ -601,7 +601,7 @@
             linear-gradient(0deg,#091223d9,transparent 40%);
 }
 .rg-home .rg-hero[data-hero-layout=mission-deck] .rg-cinematic-rings {display:none}
-.rg-home .rg-hero[data-hero-layout=mission-deck] .rg-silver-keyart {
+.rg-home .rg-hero[data-hero-layout=mission-deck] .rg-story-keyart {
  height:100%;
  transform:none;
  filter:none;
@@ -627,40 +627,32 @@
  font-size:14px;font-weight:750;
 }
 .rg-hero-operations-link:focus-visible {outline:2px solid white;outline-offset:4px}
-.rg-home .rg-card.is-omega {
- grid-column:1/-1;
- min-height:245px;
- isolation:isolate;
- text-decoration:none;
- color:#f6eaff;
- background:#19102b;
- border-color:#9e74ce84;
-}
-.rg-home .rg-card.is-omega>img {object-position:67% 24%}
-.rg-home .rg-card.is-omega .rg-card-screen {
- background:linear-gradient(90deg,#100819ed,#170f29da 39%,#120a2413 76%),
-            linear-gradient(0deg,#170922c9,transparent 65%);
-}
-.rg-home .rg-card.is-omega .rg-card-info {max-width:min(80%,36rem)}
-.rg-home .rg-card.is-omega .rg-card-info>strong {
- font-size:clamp(25px,4.2vw,49px);
- line-height:1.02;
-}
-.rg-home .rg-card.is-omega .rg-card-info>b {border-bottom-color:#d9a9ff;color:#ead5ff}
-.rg-home .rg-card.is-omega:focus-visible {outline:2px solid #e1b8ff;outline-offset:3px}
 @media(max-width:800px) {
  .rg-home .rg-hero[data-hero-layout=mission-deck] .rg-hero-shade {
   background:linear-gradient(0deg,#081222 9%,#091526f5 33%,#131d3c42 63%,transparent 82%);
  }
- .rg-home .rg-hero[data-hero-layout=mission-deck] .rg-silver-keyart {
+ .rg-home .rg-hero[data-hero-layout=mission-deck] .rg-story-keyart {
   height:78%;
   object-position:73% 29%;
  }
  .rg-home .rg-hero[data-hero-layout=mission-deck] .rg-hero-name small {margin-top:5px}
- .rg-home .rg-card.is-omega>img {object-position:61% 23%}
- .rg-home .rg-card.is-omega .rg-card-screen {
-  background:linear-gradient(90deg,#150d25cd,#13092218 83%),
-             linear-gradient(0deg,#14091bf1,transparent 79%);
- }
- .rg-home .rg-card.is-omega .rg-card-info {max-width:95%}
+}
+
+/* Three retained modes: balanced cards, existing Story art, responsive launchers. */
+.rg-home .rg-card.is-story{border-color:#cfb17b80;background:#1d2926;color:#f3e8d3}
+.rg-home .rg-card.is-story>img{object-position:center 42%}
+.rg-home .rg-card.is-story .rg-card-screen{background:linear-gradient(90deg,#0a1819ed,#142b29b8 45%,transparent 86%),linear-gradient(0deg,#0a1819d4,transparent 72%)}
+.rg-home .rg-card.is-story .rg-card-info>small{color:#dbc496}
+.rg-home .rg-hero[data-hero-layout=mission-deck] .rg-story-keyart{object-position:60% 40%}
+@media(min-width:1181px){
+ .rg-home[data-reignition-concept=cinematic] .rg-mission-grid,.rg-home[data-reignition-concept=elite] .rg-mission-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .rg-home[data-reignition-concept=operations] .rg-card.is-story{grid-column:1/-1}
+}
+@media(min-width:801px) and (max-width:1180px){.rg-home .rg-card.is-story{grid-column:1/-1}}
+.rg-home .rg-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(max-width:800px){
+ .rg-home .rg-hero[data-hero-layout=mission-deck] .rg-story-keyart{object-position:center 25%}
+ .rg-home .rg-mobile-dock{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .rg-home .rg-mobile-dock button{min-width:0;padding-inline:8px}
+ .rg-home .rg-mobile-dock button span{display:none}
 }

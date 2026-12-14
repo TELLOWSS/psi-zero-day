@@ -1,4 +1,3 @@
-import {OMEGA_PROTECTED_REVIEW} from './omega-protected-review';
 import {readEpisodeSaveHealth,subscribeEpisodeSaveHealth,setEpisodeSaveHealth} from '../app/episode-save-health';
 import './shooting-entry.css';
 import './hub-unified.css';
@@ -65,7 +64,6 @@ const MODE_PREVIEW_ART = {
 } as const;
 type ModePreviewKind = keyof typeof MODE_PREVIEW_ART;
 const PatrolSurvivorsGame = lazy(() => loadSurvivorsGame().then(module => ({ default: module.PatrolSurvivorsGame })));
-const OmegaProtocolPlaytest=lazy(()=>import('./OmegaProtocolPlaytest').then(module=>({default:module.OmegaProtocolPlaytest})));
 type FieldGuideModuleLoader = () => Promise<{ readonly FieldGuide: ComponentType<{ session: EpisodeSession }> }>;
 
 const loadFieldGuide: FieldGuideModuleLoader = () => import('./FieldGuide');
@@ -173,19 +171,6 @@ export function GameShell({ session }: { session: EpisodeSession }) {
   const [chapterGateOpen,setChapterGateOpen]=useState(false);
   const [inDefense, setInDefense] = useState(false);
   const [inSurvivors, setInSurvivors] = useState(false);
-  const omegaLabEnabled = import.meta.env.DEV || import.meta.env.VITE_OMEGA_PROTOCOL_LAB === '1';
-  const [inOmegaLab,setInOmegaLab]=useState(()=>typeof window!=='undefined'
-    && omegaLabEnabled
-    && new URLSearchParams(window.location.search).get('omegaLab')==='1');
-  const enterOmegaLab = useCallback(() => {
-    if (!omegaLabEnabled) return;
-    if (typeof window !== 'undefined') {
-      const url = new URL(window.location.href);
-      url.searchParams.set('omegaLab', '1');
-      window.history.replaceState(null, '', url.pathname + url.search + url.hash);
-    }
-    setInOmegaLab(true);
-  }, [omegaLabEnabled]);
   const [survivorsLoading, setSurvivorsLoading] = useState(false);
   const enterSurvivors = useCallback(() => {
     setSurvivorsLoading(false);
@@ -274,20 +259,6 @@ export function GameShell({ session }: { session: EpisodeSession }) {
     setInGame(true);
   };
 
-  if(inOmegaLab)return <Suspense fallback={<GameplayChunkFallback />}>
-    <OmegaProtocolPlaytest onExit={()=>{
-      if(OMEGA_PROTECTED_REVIEW && typeof window!=='undefined' && window.location.hostname.includes('-git-qa-omega-')){
-        window.location.assign('https://psi-zero-day.vercel.app/?home=cinematic#reignition-missions');
-        return;
-      }
-      if(typeof window!=='undefined'){
-        const url=new URL(window.location.href);url.searchParams.delete('omegaLab');
-        window.history.replaceState(null,'',url.pathname+url.search+url.hash);
-      }
-      setInOmegaLab(false);
-    }}/>
-  </Suspense>;
-
   if (survivorsLoading) return <SignalWatchLoadingScreen
     loadGame={loadSurvivorsGame}
     onComplete={enterSurvivors}
@@ -365,17 +336,15 @@ export function GameShell({ session }: { session: EpisodeSession }) {
     onNewGame={newGame}
     onDefense={scenarioId => openDefense(scenarioId ?? null)}
     onSurvivors={() => setSurvivorsLoading(true)}
-    onOmega={omegaLabEnabled ? enterOmegaLab : undefined}
   />;
 }
 
-export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors, onOmega }: {
+export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors }: {
   session: EpisodeSession;
   onPlay: () => void;
   onNewGame: () => void;
   onDefense?: (scenarioId?: string | null) => void;
   onSurvivors?: () => void;
-  onOmega?: () => void;
 }) {
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const saveHealth=useSyncExternalStore(subscribeEpisodeSaveHealth,readEpisodeSaveHealth,()=> 'ok' as const);
@@ -406,7 +375,7 @@ export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors, on
     story: episode01BackgroundUri(resolve),
     missions: '/assets/survivors/stage-01-ground-v2.webp',
     people: characterPortraitUri('player', resolve),
-    tomorrow: '/signal-breaker-dev/art/ending-ch01-restored-v1.webp',
+    tomorrow: '/assets/episode01/cg/gate-dawn.webp',
   };
   useEffect(() => {
     const storedMotion = window.localStorage.getItem('psi.title.motion');
@@ -435,7 +404,6 @@ export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors, on
     onMap={()=>setPage('map')}
     onGuard={onDefense?()=>onDefense('guard-campaign'):undefined}
     onWatch={onSurvivors}
-    onOmega={onOmega}
     onStory={onPlay}
     restartVisible={snapshot.phase!=='start'||saveHealth==='preserved'}
     onRestart={()=>setModePreview('story')}
@@ -535,13 +503,6 @@ export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors, on
           </span>
           <b>›</b>
         </button> : null}
-        <a className="commercial-title-action is-breaker-entry has-mode-art" href="/signal-breaker-dev/index.html?entry=play">
-          <img src="/signal-breaker-dev/art/map-delivery-v3.webp" alt="" aria-hidden="true" className="commercial-title-action-art" />
-          <span className="commercial-title-action-shade" aria-hidden="true" />
-          <span className="commercial-title-action-icon">↗</span>
-          <span className="commercial-title-action-copy"><em className="breaker-brand-line">SIGNAL / BREAKER</em><strong className="commercial-title-mode-title">{t('ui.hub.breaker_title')}</strong><small>각도를 바꿔, 흐름을 끊어라. · 수동 반사 아케이드</small></span>
-          <b>›</b>
-        </a>
         {onDefense ? <button className="commercial-title-action is-primary is-defense-entry has-mode-art" data-title-primary-cta="defense" type="button" onClick={() => onDefense("guard-campaign")}>
           <img src={MODE_PREVIEW_ART.defense} alt="" aria-hidden="true" className="commercial-title-action-art" />
           <span className="commercial-title-action-shade" aria-hidden="true" />

@@ -18,13 +18,14 @@ describe('RE:IGNITION hub and preserved story navigation', () => {
     try {
       act(()=>root.render(<GameHub session={session} onPlay={()=>{}} onNewGame={()=>{}} onSurvivors={()=>{watches++;}} onDefense={id=>guards.push(id)}/>));
       expect(host.querySelector('main.rg-home[data-title-layout="REIGNITION_V1"]')).not.toBeNull();
-      expect(host.querySelectorAll('button.rg-card')).toHaveLength(2);
+      expect(host.querySelectorAll('button.rg-card')).toHaveLength(3);
       const guard=host.querySelector<HTMLButtonElement>('.rg-card.is-guard')!;
       const watch=host.querySelector<HTMLButtonElement>('.rg-card.is-watch')!;
       expect(guard.disabled).toBe(false);expect(watch.disabled).toBe(false);
       expect(guard.textContent).toContain('시그널 가드');expect(watch.textContent).toContain('시그널 워치');
-      expect(host.querySelector('a.rg-breaker-link')?.getAttribute('href')).toBe('/signal-breaker-dev/index.html?entry=play');
-      expect(host.querySelectorAll('a[href="/signal-breaker-dev/index.html?entry=play"]')).toHaveLength(1);
+      expect(host.querySelector('a.rg-breaker-link')).toBeNull();
+      expect(host.querySelector('button.rg-card.is-story')).not.toBeNull();
+      expect(host.querySelectorAll('a[href="/signal-breaker-dev/index.html?entry=play"]')).toHaveLength(0);
       expect(host.querySelector('.rg-command-status')?.textContent).toContain('GUARD CLEAR');
       expect(host.querySelectorAll('.rg-crew-reveal [data-art-surface="main"]')).toHaveLength(4);
       expect(host.querySelector('.rg-crew-reveal [data-character="player"] img')?.getAttribute('src')).toContain('characters/new-psi-crew-v2/player-map.webp');
@@ -42,7 +43,7 @@ describe('RE:IGNITION hub and preserved story navigation', () => {
     try {
       expect(session.start(session.getSnapshot().revision)).toBe(true);
       act(()=>root.render(<GameHub session={session} onPlay={()=>{}} onNewGame={()=>{}}/>));
-      expect(host.querySelectorAll('button.rg-card')).toHaveLength(2);
+      expect(host.querySelectorAll('button.rg-card')).toHaveLength(3);
       const saved=JSON.stringify(session.getSnapshot().state);
       expect(session.getSnapshot().phase).toBe('playing');
       click('.rg-story-button');

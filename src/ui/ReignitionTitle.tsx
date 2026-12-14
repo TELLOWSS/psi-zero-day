@@ -15,9 +15,6 @@ export const HOME_THEMES=[
  {id:'elite',label:'D · 미니멀',subtitle:'엘리트'},
 ] as const;
 export type HomeTheme=typeof HOME_THEMES[number]['id'];
-// The approved AIRA launch art shipped after the v3 appearance preference.
-// A fresh v4 default exposes that title once, while preserving future user choices.
-const CINEMATIC_KEY_ART='/assets/reignition/aira-silver-dawn.webp';
 const HOME_THEME_STORAGE_KEY='psi.zero-day.home.reignition.design.v4';
 export function resolveHomeTheme(query:string,stored:string|null):HomeTheme{
   const requested=new URLSearchParams(query).get('home');
@@ -35,7 +32,6 @@ export interface ReignitionTitleProps {
  readonly onMap?:()=>void;
  readonly onGuard?:()=>void;
  readonly onWatch?:()=>void;
- readonly onOmega?:()=>void;
  readonly onStory:()=>void;
  readonly onGuide:()=>void;
  readonly onPeople:()=>void;
@@ -54,7 +50,7 @@ export interface ReignitionTitleProps {
 }
 
 const descriptions:Record<HomeTheme,{eyebrow:string,title:string,lead:string,primary:string}>={
- cinematic:{eyebrow:'THE NEXT SHIFT / A NEW STANDARD',title:'다음 현장에 투입할 작전을 선택하세요.',lead:'현장을 방어하는 시그널 가드와 위험을 추적하는 시그널 워치.',primary:'마스터 작전 개시'},
+ cinematic:{eyebrow:'THE NEXT SHIFT / A NEW STANDARD',title:'다음 현장에 투입할 작전을 선택하세요.',lead:'시그널 가드 · 시그널 워치 · 스토리. 세 가지 경험으로 현장의 오늘을 지키세요.',primary:'마스터 작전 개시'},
  operations:{eyebrow:'OPERATION CONTROL / VETERAN HQ',title:'다음 현장을 지휘할 시간.',lead:'시그널 가드와 워치의 달성도, 위험 작전, 새로운 도전을 한눈에 확인하세요.',primary:'작전 현황 보기'},
  terminal:{eyebrow:'SYSTEM READY / RISK CONTAINMENT',title:'위험 신호를 분석하라.',lead:'여섯 번의 방어, 쉰 번의 순찰 다음에도 끝나지 않는 현장 판단.',primary:'작전 신호 연결'},
  elite:{eyebrow:'RE:IGNITION / THE VETERAN ERA',title:'다시, 현장으로.',lead:'전과 다른 압박. 같은 판단력. 오늘의 무사귀환을 완성하세요.',primary:'도전 시작'},
@@ -155,13 +151,10 @@ export function ReignitionTitle(props:ReignitionTitleProps){
     <section className="rg-hero" aria-label="PSI 제로데이 엔드게임 메인"
      data-hero-layout={theme==='cinematic'?'mission-deck':undefined}>
      <picture className="rg-hero-picture">
-      {theme!=='cinematic'&&<source media="(max-width:670px) and (orientation:portrait)" srcSet={props.heroPortrait}/>}
-      <img src={theme==='cinematic'?CINEMATIC_KEY_ART:theme==='operations'?'/'+DEFENSE_PREMIUM_HERO:theme==='terminal'?SIGNAL_WATCH_KEY_ART:props.heroWide} className={theme==='cinematic'?'rg-hero-art rg-silver-keyart':'rg-hero-art'}
+      {(theme==='cinematic'||theme==='elite')&&<source media="(max-width:670px) and (orientation:portrait)" srcSet={props.heroPortrait}/>}
+      <img src={theme==='operations'?'/'+DEFENSE_PREMIUM_HERO:theme==='terminal'?SIGNAL_WATCH_KEY_ART:props.heroWide} className={theme==='cinematic'?'rg-hero-art rg-story-keyart':'rg-hero-art'}
        alt="" fetchPriority="high" decoding="async"
-       onError={theme==='cinematic'?event=>{
-        if(!event.currentTarget.src.endsWith('/assets/reignition/veteran-return.webp'))
-         event.currentTarget.src='/assets/reignition/veteran-return.webp';
-       }:undefined}/>
+       />
      </picture>
      <div className="rg-terminal-grid" aria-hidden="true"><span/><span/><span/><span/></div>
      <div className="rg-hero-shade" aria-hidden="true"/>
@@ -183,7 +176,7 @@ export function ReignitionTitle(props:ReignitionTitleProps){
        작전 선택 <span aria-hidden="true">↓</span>
       </a>:<div className="rg-hero-buttons">
        <button type="button" className="rg-hero-action" onClick={theme==='operations'?scrollToMissions:heroGo} disabled={theme!=='operations'&&!heroGo}><span aria-hidden="true">▷</span> {active.primary}</button>
-       <button type="button" className="rg-hero-alt" onClick={scrollToMissions}>두 게임 보기 <span aria-hidden="true">↓</span></button>
+       <button type="button" className="rg-hero-alt" onClick={scrollToMissions}>세 모드 보기 <span aria-hidden="true">↓</span></button>
       </div>}
      </div>
      <div className="rg-hero-index" aria-hidden="true"><span>001 / VETERAN OPERATIONS</span><b>ZERO DAY</b><span>SURVIVE · SECURE · RETURN</span></div>
@@ -212,15 +205,13 @@ export function ReignitionTitle(props:ReignitionTitleProps){
         {watchUnlocked?<span className="rg-card-mastery" aria-label={`워치 마스터 3성 ${status.watchMastered}개 / 50개`}><span className="rg-card-mastery-label">MASTER 3★ <strong>{status.watchMastered} / 50</strong></span><span className="rg-card-mastery-track" aria-hidden="true"><i style={{width:watchMasterPercent+'%'}}/></span></span>:null}
         <b>{mission.mode==='watch'?mission.label:watchUnlocked?'마스터 작전 선택':'스테이지 선택'} <span aria-hidden="true">↗</span></b></span>
       </button>
-      <a className="rg-card is-omega" href="/?omegaLab=1"
-       onClick={props.onOmega ? event => { event.preventDefault(); props.onOmega?.(); } : undefined}
-       aria-label="오메가 프로토콜 · 1~15구역 연속 3/4뷰 액션 출격">
-       <img src="/assets/omega/aira-v2/hero-splash.webp" alt="" loading="lazy" decoding="async"/>
-       <span className="rg-card-screen" aria-hidden="true"/>
-       <span className="rg-card-info"><small>특별판 · 1~15구역</small><strong>OMEGA PROTOCOL</strong>
-        <span>3/4뷰 연속 전장 · 입체 심도 강화</span>
-        <b>작전 출격 <span aria-hidden="true">↗</span></b></span>
-      </a>
+      <button type="button" className="rg-card is-story rg-story-button" onClick={props.onStory} aria-label="스토리 모드 진입">
+       <img src="/assets/episode01/cg/gate-dawn.webp" alt="" loading="eager" decoding="async"/>
+       <span className="rg-card-screen"/><span className="rg-card-serial" aria-hidden="true">03</span>
+       <span className="rg-card-info"><small>03 / STORY CAMPAIGN</small><strong>스토리 모드</strong><em>STORY / EPISODE</em>
+        <span>현장의 선택과 책임, 안전관리자의 성장 이야기</span>
+        <b>스토리 시작 · 이어하기 <span aria-hidden="true">↗</span></b></span>
+      </button>
      </div>
      <aside className="rg-command-status" aria-label="실제 클리어 기록 기반 도전 현황">
       <div className="rg-command-heading"><span className="rg-led" aria-hidden="true"/><strong>VETERAN RECORD</strong><small>저장기록 연동</small></div>
@@ -236,9 +227,7 @@ export function ReignitionTitle(props:ReignitionTitleProps){
       <p>{status.veteran?'기존 완료 기록은 유지됩니다. 마스터 기록과 새로운 도전 현황은 저장 데이터에 따라 표시됩니다.':'기존 작전을 완료하면 각 모드의 마스터 난이도가 열립니다.'}</p>
      </aside>
     </section>
-    <section className="rg-shortcuts" aria-label="다른 게임과 기록">
-     <button type="button" className="rg-story-button" onClick={props.onStory}><span>◉</span><strong>스토리 모드</strong><small>EPISODE / STORY</small></button>
-     <a href="/signal-breaker-dev/index.html?entry=play" className="rg-breaker-link"><span>◇</span><strong>시그널 브레이커</strong><small>ARCADE / BREAKER</small></a>
+    <section className="rg-shortcuts" aria-label="기록과 현장 안내">
      <button type="button" onClick={props.onJournal}><span>▤</span><strong>기록·성취</strong><small>PROGRESS / ARCHIVE</small></button>
      <button type="button" onClick={props.onGuide}><span>▧</span><strong>현장 안내</strong><small>GUIDE / FIELD</small></button>
     </section>
@@ -261,6 +250,7 @@ export function ReignitionTitle(props:ReignitionTitleProps){
   {theme!=='cinematic'&&<nav className="rg-mobile-dock" aria-label="게임 빠른 실행">
    <button type="button" onClick={props.onGuard} disabled={!props.onGuard} aria-label="시그널 가드 바로 실행"><small>01 / DEFENSE</small><strong>시그널 가드</strong><span aria-hidden="true">↗</span></button>
    <button type="button" onClick={props.onWatch} disabled={!props.onWatch} aria-label="시그널 워치 바로 실행"><small>02 / ACTION</small><strong>시그널 워치</strong><span aria-hidden="true">↗</span></button>
+   <button type="button" onClick={props.onStory} aria-label="스토리 모드 바로 실행"><small>03 / STORY</small><strong>스토리</strong><span aria-hidden="true">↗</span></button>
   </nav>}
   {settings?<div ref={settingsDialog.dialogRef} onKeyDown={settingsDialog.onKeyDown} className="rg-settings-backdrop" role="presentation" onClick={()=>setSettings(false)}>
    <section role="dialog" aria-modal="true" aria-labelledby="rg-settings-title" className="rg-settings-panel" onClick={e=>e.stopPropagation()}>

@@ -18,7 +18,7 @@ try{
     for(const mode of ['defense','story']){
       const entry=page.locator(mode==='defense'?'button.rg-card.is-guard,button.is-defense-entry':'button.rg-story-button,button.is-story-entry').first();
       const image=await (mode==='story'&&await page.locator('.rg-home').count()?page.locator('.rg-hero-art'):entry.locator('img')).evaluate(async image=>{
-        await image.decode();return {src:new URL(image.src).pathname,width:image.naturalWidth,height:image.naturalHeight};
+        await image.decode();return {src:new URL(image.currentSrc).pathname,width:image.naturalWidth,height:image.naturalHeight};
       });
       images.push(image);
       // Both cards now enter live modes. The former locked-preview contract is retired.
@@ -70,8 +70,10 @@ try{
     // Keep explicit source-aware minimum resolution checks instead.
     const artValid=images.length===2&&images.every((image,index)=>{
       if(index===0)return image.width>=900&&image.height>=650; // Guard landscape key art
-      if(image.src==='/assets/reignition/veteran-return.webp')
-        return image.width>=680&&image.height>=760; // Cinematic portrait art
+      if(image.src==='/assets/branding/home-new-psi-v7/portrait.webp')
+        return image.width===940&&image.height===1672;
+      if(image.src==='/assets/branding/home-new-psi-v7/wide.webp')
+        return image.width===1672&&image.height===941;
       return image.width>=900&&image.height>=650; // Other home variants
     });
     const pass=artValid&&entries.length===2&&nonblank&&!overflow&&!errors.length;
