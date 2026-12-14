@@ -5,3 +5,5 @@ Director decision: retire Omega Protocol; public game selection is Guard, Watch 
 Phase 1 removes Omega runtime import and query launch, replaces Omega card with Story, removes Breaker menu in both home layouts, restores existing Story hero art and portrait, and stops special Omega production build and QA-art copy. Existing static assets, legacy modules and old Preview/Production deployments are not deleted in this phase.
 
 QA: npm test, npm run typecheck, npm run build; verify three mode entries, saved records, mobile and desktop, old omegaLab URL resolves to normal home. Audit shared assets, old review routes and CI before physical deletion. Do not merge until required checks pass.
+
+Phase 2 removes the isolated Omega runtime, QA-only Guard/Watch AIRA overlays, Omega tests/scripts/workflows, public review routes and dedicated assets. The Watch omega-reactor SVG is retained: it is used by the retained Watch game. Historical design documents, git history and existing deployments remain untouched. Removed 362 tracked files (11158407 source bytes). Full dependency/build and mobile regression remain required before merge.
