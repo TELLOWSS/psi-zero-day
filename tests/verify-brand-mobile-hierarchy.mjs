@@ -22,13 +22,13 @@ try {
         const result=await page.evaluate(()=>{
           const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
           const title=document.querySelector('.rg-brand img'),art=document.querySelector('.rg-hero-art');
-          const actions=[...document.querySelectorAll('.rg-card,.rg-hero-action,.rg-hero-alt')];
+          const actions=[...document.querySelectorAll('.rg-card,.rg-hero-operations-link')];
           const cards=[...document.querySelectorAll('.rg-card')].map(rect);
           return {loaded:art.complete&&art.naturalWidth>0,markLoaded:title.complete&&title.naturalWidth>0,mark:rect(title),
             actions:actions.map(x=>({box:rect(x),disabled:x.disabled})),cards,hero:rect(document.querySelector('.rg-hero')),
             overflow:document.documentElement.scrollWidth>innerWidth};
         });
-        const cardFit=result.cards.length===2&&result.cards.every(x=>x.width>150&&x.height>=150&&x.left>=-2&&x.right<=width+2);
+        const cardFit=result.cards.length===3&&result.cards.every(x=>x.width>150&&x.height>=150&&x.left>=-2&&x.right<=width+2);
         const actionFit=result.actions.length===4&&result.actions.every(x=>!x.disabled&&x.box.height>=44&&x.box.width>0);
         await page.screenshot({path:`${output}/${width}x${height}-${reducedMotion}.png`});
         await page.locator('.rg-card.is-guard').click();
