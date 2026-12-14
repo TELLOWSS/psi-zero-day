@@ -14,20 +14,22 @@ describe('RE:IGNITION title selectable four concepts',()=>{
   expect(html).toContain('data-hero-layout="mission-deck"');
   expect(html).toContain('class="rg-hero-operations-link" href="#reignition-missions"');
   expect(html).not.toContain('class="rg-hero-mission-deck"');
-  expect(html).toContain('class="rg-card is-omega" href="/?omegaLab=1"');
-  expect(html).toContain('OMEGA PROTOCOL');
+  expect(html).not.toContain('omegaLab=1');
+  expect(html).toContain('class="rg-card is-story rg-story-button"');
+  expect(html).not.toContain('OMEGA PROTOCOL');
   expect(html).toContain('RE:IGNITION');
   expect(html).toContain('class="rg-appearance"');
   expect(html).toContain('화면 스타일');
-  expect(html).toContain('src="/assets/reignition/aira-silver-dawn.webp"');
+  expect(html).toContain('src="/wide.webp"');
+  expect(html).not.toContain('aira-silver-dawn.webp');
   expect(html).not.toContain('class="rg-mobile-dock"');
   expect(html).toContain('시그널 가드');expect(html).toContain('시그널 워치');
   expect(html).toContain('max="6" value="6"');expect(html).toContain('max="50" value="50"');
   expect(html).toContain('가드 마스터 3성 3개 / 6개');expect(html).toContain('워치 마스터 3성 7개 / 50개');
-  expect(html).toContain('/signal-breaker-dev/index.html?entry=play');
+  expect(html).not.toContain('/signal-breaker-dev/index.html?entry=play');
   expect(html).toContain('rg-story-button');
  });
- it('opens the updated AIRA title for a returning browser with an older appearance preference',()=>{
+ it('opens the restored Story title for a returning browser with an older appearance preference',()=>{
   const getItem=vi.fn((key:string)=>key==='psi.zero-day.home.reignition.design.v3'?'elite':null);
   vi.stubGlobal('window',{location:{search:''},localStorage:{getItem}});
   try{
@@ -35,7 +37,7 @@ describe('RE:IGNITION title selectable four concepts',()=>{
     heroPortrait:'/portrait.webp',audioMuted:false,motionEnabled:true,...actions};
    const render=()=>renderToStaticMarkup(React.createElement(ReignitionTitle,props));
    expect(render()).toContain('data-reignition-concept="cinematic"');
-   expect(render()).toContain('/assets/reignition/aira-silver-dawn.webp');
+   expect(render()).toContain('/wide.webp');
    expect(getItem).toHaveBeenCalledWith('psi.zero-day.home.reignition.design.v4');
    getItem.mockReturnValue('elite');
    expect(render()).toContain('data-reignition-concept="elite"');
