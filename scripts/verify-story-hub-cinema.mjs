@@ -24,19 +24,18 @@ try{
    if(await home.getAttribute('data-reignition-concept')!=='cinematic')
     throw Error('The older appearance preference hid the updated default title');
    await page.waitForFunction(()=>{
-    const art=document.querySelector('.rg-silver-keyart');
-    return art?.complete&&art.naturalWidth>0&&art.currentSrc.endsWith('/assets/reignition/aira-silver-dawn.webp');
+    const art=document.querySelector('.rg-story-keyart');
+    return art?.complete&&art.naturalWidth>0&&/\/assets\/branding\/home-new-psi-v7\/(wide|portrait)\.webp$/.test(new URL(art.currentSrc).pathname);
    });
    const missionDeck=home.locator('[data-hero-layout="mission-deck"]');
    const jump=missionDeck.getByRole('link',{name:'작전 선택'});
    if(await jump.getAttribute('href')!=='#reignition-missions'||
       await missionDeck.locator('.rg-hero-mission-deck').count()!==0)
     throw Error('Hero must link to the original illustrated mission cards');
-   const omega=home.locator('a.rg-card.is-omega');
-   const omegaUrl=new URL(await omega.getAttribute('href'));
-   if(!omegaUrl.hostname.endsWith('-tellowss-projects.vercel.app')||
-      omegaUrl.searchParams.get('omegaLab')!=='1'||await omega.getAttribute('target')!=='_blank')
-    throw Error('OMEGA does not point to the protected review deployment');
+   if(await home.locator('.rg-card.is-omega, a[href*="omegaLab"], .rg-breaker-link, a[href*="signal-breaker-dev"]').count()!==0)
+    throw Error('Retired game entry still present');
+   const storyCard=home.locator('button.rg-card.is-story');
+   if(await storyCard.count()!==1)throw Error('Story must be a primary mission card');
    await page.screenshot({path:path.join(out,width+'x'+height+'-new-mission-deck.png'),
     animations:'disabled',fullPage:false});
    if(width===1440&&height===900){
@@ -53,9 +52,9 @@ try{
    const choices=await page.locator('.rg-theme-picker button').count();
    if(choices!==4)throw new Error('Four selectable title designs were not rendered: '+choices);
    const launchers=page.locator('button.rg-card');
-   if(await launchers.count()!==2)throw new Error('Guard and Watch entry cards missing');
-   if(await page.locator('.rg-story-button').count()!==1||await page.locator('.rg-breaker-link').count()!==1)
-    throw new Error('Story or Breaker entry is missing');
+   if(await launchers.count()!==3)throw new Error('Guard, Watch and Story entry cards missing');
+   if(await page.locator('.rg-story-button').count()!==1||await page.locator('.rg-breaker-link').count()!==0)
+    throw new Error('Story entry missing or retired Breaker still present');
    if(width===390){
      const hero=await page.locator('.rg-hero').boundingBox();
      const headline=await page.locator('.rg-hero h1').boundingBox();
@@ -122,10 +121,10 @@ try{
        throw new Error('ZERO DAY wordmark wrapped into broken lines: '+JSON.stringify(visuals));
      if(design==='cinematic'){
        await page.waitForFunction(()=>{
-         const art=document.querySelector('.rg-silver-keyart');
+         const art=document.querySelector('.rg-story-keyart');
          return art instanceof HTMLImageElement&&art.complete&&art.naturalWidth>=500;
        },null,{timeout:20000});
-       const heroArt=await page.locator('.rg-silver-keyart').evaluate(img=>({width:img.naturalWidth,height:img.naturalHeight,opacity:getComputedStyle(img).opacity}));
+       const heroArt=await page.locator('.rg-story-keyart').evaluate(img=>({width:img.naturalWidth,height:img.naturalHeight,opacity:getComputedStyle(img).opacity}));
        if(heroArt.width<500||heroArt.height<600)throw new Error('Approved RE:IGNITION artwork failed to load: '+JSON.stringify(heroArt));
      }
      await page.screenshot({path:path.join(out,width+'x'+height+'-title-'+design+'.png'),animations:'disabled',fullPage:true});
@@ -147,8 +146,8 @@ try{
      label:b.textContent?.trim(),
      cardWidth:b.getBoundingClientRect().width
    })));
-   if(panels!==2||cardInfo.some(card=>card.disabled||card.height<150||card.cardWidth<180))
-      throw new Error('Visible Guard and Watch cards must be playable: '+JSON.stringify(cardInfo));
+   if(panels!==3||cardInfo.some(card=>card.disabled||card.height<150||card.cardWidth<180))
+      throw new Error('Visible Guard, Watch and Story cards must be playable: '+JSON.stringify(cardInfo));
    // Mission artwork must be decoded before a launch screenshot is accepted.
    const artReadiness=await page.locator('.rg-card>img').evaluateAll(async(images)=>{
      return Promise.all(images.map(async image=>{
@@ -157,12 +156,12 @@ try{
      }));
    });
    if(artReadiness.length!==3||artReadiness.some(ok=>!ok))
-     throw new Error('Playable Guard/Watch cards missing finished key artwork: '+JSON.stringify(artReadiness));
+     throw new Error('Playable Guard/Watch/Story cards missing finished key artwork: '+JSON.stringify(artReadiness));
    const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
    if(overflow)throw new Error('RE:IGNITION layout horizontally overflows '+width+'x'+height);
    await page.screenshot({path:path.join(out,width+'x'+height+'-game-choices.png'),animations:'disabled'});
-   await omega.scrollIntoViewIfNeeded();
-   await omega.screenshot({path:path.join(out,width+'x'+height+'-omega-card.png'),animations:'disabled'});
+   await storyCard.scrollIntoViewIfNeeded();
+   await storyCard.screenshot({path:path.join(out,width+'x'+height+'-story-card.png'),animations:'disabled'});
    const entryCount=await page.locator('button.rg-story-button').count(),splitCount=await page.locator('button.is-episode02-entry').count();
    if(entryCount!==1||splitCount!==0)throw new Error('Story episode entry contract '+entryCount+'/'+splitCount);
    await page.locator('button.rg-story-button').click();
@@ -193,7 +192,7 @@ try{
    rows.push({width,height,entryCount,splitCount,tested,look,errors});
    if(errors.length)throw new Error('Browser errors: '+errors.join('; '));
    console.log('PASS unified story '+width+'x'+height);
-  }finally{await page.close()}
+  }catch(error){await page.screenshot({path:path.join(out,width+'x'+height+'-failure.png'),fullPage:true}).catch(()=>{});throw error;}finally{await page.close()}
  }
  fs.writeFileSync(path.join(out,'report.json'),JSON.stringify({sha:process.env.GITHUB_SHA??null,rows},null,2)+'\n');
 }finally{await browser.close()}

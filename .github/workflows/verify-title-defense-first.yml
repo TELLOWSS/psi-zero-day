@@ -71,7 +71,7 @@ jobs:
         run: npm ci
 
       - name: Commercial presentation contracts
-        run: npx vitest run tests/main-title-layout.test.ts tests/commercial-presentation-upgrade.test.ts tests/reignition-title.test.ts tests/psi-experience-ui.test.tsx tests/reignition-modes.test.tsx tests/endgame-home.test.ts tests/endgame-hub-ui.test.ts
+        run: npx vitest run tests/main-title-layout.test.ts tests/commercial-presentation-upgrade.test.ts tests/reignition-title.test.ts tests/psi-experience-ui.test.tsx tests/reignition-modes.test.tsx tests/endgame-home.test.ts tests/endgame-hub-ui.test.ts tests/game-hub.test.tsx tests/home-play-first.test.tsx tests/three-mode-retirement.test.ts
 
       - name: Typecheck
         run: npm run typecheck
