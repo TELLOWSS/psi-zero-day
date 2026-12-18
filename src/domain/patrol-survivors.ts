@@ -204,6 +204,7 @@ export interface SurvivorsGameState {
   bossEncounter?: { bossId: string; phase: 'arrival' | 'combat' | 'secured'; remaining: number; introDuration?: number; replay?: boolean; replaySkippableAfter?: number };
   characterId: CharacterId;
   gameTime: number; // in seconds
+  relay?: import('./survivors-relay').RelayState;
   playerMotionTime?: number;
   maxTime: number; // target survival time (e.g. 180s)
   player: PlayerStats;

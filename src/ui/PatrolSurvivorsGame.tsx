@@ -49,7 +49,7 @@ import {warningLabelLayout} from './survivors-warning-layout';
 import {drawSafetyDrones} from './survivors-drone-render';
 import {BossEncounterDirection} from './survivors-boss-direction';
 import {INDUSTRIAL_MATERIAL_BOSS_ART,industrialHazardPlacement,type MaterialBossImages} from './survivors-industrial-art';
-import { Pause, Play, Package, Shield, ShieldAlert, Trophy, ArrowUp, SkipForward, Coins, X } from 'lucide-react';
+import { Pause, Play, Package, Shield, ShieldAlert, Trophy, ArrowUp, SkipForward, Coins, X, RadioTower, ChevronRight, MapPinned, SlidersHorizontal, ChevronDown, Music2, LogOut } from 'lucide-react';
 import {SurvivorsResultSummary} from './SurvivorsResultSummary';
 import { SurvivorsExtractionStatus } from './SurvivorsExtractionStatus';
 import focusText from '../../content/localization/survivors-focus-ko.json';
@@ -176,7 +176,12 @@ import './combat-hud-clarity.css';
 import './reignition-modes.css';
 import './combat-action-feel.css';
 import {watchBossTacticalCue} from './combat-ux-cues';
-import {MissionStatusRail} from './MissionStatusRail';
+import { NIGHT_GATE } from './signal-watch-art';
+import { RelayBrief, RelayTracker, RelayRecord, RelayMap } from './SurvivorsRelay';
+import { RELAY_RADIUS, relayDestination } from '../engine/survivors-relay';
+import { drawNightLighting, drawRelayStations, drawRelayOverlay } from './survivors-relay-render';
+import relayText from '../../content/localization/survivors-relay-ko.json';
+import './survivors-night.css';
 
 interface PatrolSurvivorsGameProps {
   onExit: () => void;
@@ -491,24 +496,30 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         parseSave(localStorage.getItem(STORAGE_KEY_STAGE_STARS)));
     } catch { return 'stage_01'; }
   });
+  const [night, setNight] = useState(true);
+  const [showBrief, setShowBrief] = useState(false);
+  const readyRef = useRef<HTMLDivElement>(null);
+  const groundFor = (id: PatrolStageId) => night && id==='stage_01' ? NIGHT_GATE : stageGroundUri(id);
+  const selectedGround = groundFor(selectedStage);
   const [loadedGround, setLoadedGround] = useState<string | null>(null);
   const foregroundMatteImagesRef=useRef<Record<string,ForegroundTextureEntry>>({});
   useEffect(()=>{
     // Only explicitly reviewed site cut-outs may load. No speculative masks.
     let active=true;
     foregroundMatteImagesRef.current={};
+    if (selectedGround === NIGHT_GATE) return;
     for(const layer of approvedForegroundMattes(selectedStage)){
       const image=new Image(),source=new Image();
       const ready=()=>{if(active&&image.naturalWidth&&source.naturalWidth)foregroundMatteImagesRef.current[layer.id]={mask:image,source};};
       image.onload=ready;source.onload=ready;image.src=layer.imageUri;source.src=layer.sourceGround;
     }
     return ()=>{active=false;foregroundMatteImagesRef.current={};};
-  },[selectedStage]);
+  },[selectedStage,selectedGround]);
   useEffect(()=>{clearRequestedSitePatrolStage(selectedStage);},[selectedStage]);
   const [failedGround, setFailedGround] = useState<string | null>(null);
   const [groundRetry, setGroundRetry] = useState(0);
   useEffect(() => {
-    const uri=stageGroundUri(selectedStage);
+    const uri=selectedGround;
     const cached = spritesRef.current.stageFloors[uri];
     const pinned=engineRef.current?stageGroundUri(engineRef.current.state.stageId):undefined;
     if (cached?.naturalWidth) {cacheStageFloor(spritesRef.current.stageFloors,uri,cached,pinned);setLoadedGround(uri); setFailedGround(null); return;}
@@ -517,7 +528,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
     image.onerror = () => {if (active) setFailedGround(uri);};
     cacheStageFloor(spritesRef.current.stageFloors,uri,image,pinned); image.src = uri;
     return () => {active = false;};
-  },[selectedStage, groundRetry]);
+  },[selectedGround, groundRetry]);
   useEffect(() => {
     const scrollY=window.scrollY,overflow=document.body.style.overflow;
     document.body.style.overflow='hidden';window.scrollTo?.(0,0);
@@ -1212,6 +1223,8 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
 
   const beginPatrol = () => {
     if (!engineRef.current) return;
+    setShowBrief(false);
+    setPreflightTab('brief');
     // Browsing another map must not replace the last actually played operation.
     try { localStorage.setItem(LAST_PATROL_STAGE_KEY, engineRef.current.state.stageId); } catch { /* Play remains available without storage. */ }
     void audioRef.current.preloadApproved([DIRECTOR_SHOUT_VOICE]);
@@ -1222,7 +1235,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
     const opening=waveDirector(0,engineRef.current.state.maxTime);
     currentWaveRef.current=1;setCurrentWave(1);
     setWaveDirectorNotice({wave:1,title:opening.title,detail:opening.detail});
-    engineRef.current.start();
+    engineRef.current.start(night);
     setPhase('playing');
     lastTimeRef.current = performance.now();
   };
@@ -1575,7 +1588,18 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       if (engine.state.phase === 'playing') {
         direction.advance(dt);
         bossDirection.observe(engine.state);
+        const links = engine.state.relay?.history.length ?? 0;
         engine.update(dt, { moveX, moveY });
+        const relay = engine.state.relay;
+        if (relay && relay.history.length > links) {
+          const p = engine.state.player;
+          const color = relay.selected === 'aid' ? '#45f5e0' : '#ffb94f';
+          spawnFloating(p.x,p.y-80,relayText.linked,color,true);
+          if (!reducedMotionRef.current) {
+            spawnShockwave(p.x,p.y,color,164,5,.6);
+            spawnParticles(p.x,p.y,color,22,120,3);
+          }
+        }
 
         const liveSignature=engine.state.signatureEvent;
         const signatureToken=liveSignature?`${liveSignature.id}:${liveSignature.phase}`:'';
@@ -2091,7 +2115,8 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       const processGround = spritesRef.current.groundAtlasV2;
       const useGroundArt = stage.id === 'stage_01' ? Boolean(groundV2?.naturalWidth) : Boolean(processGround?.naturalWidth);
       const excavationGround = spritesRef.current.excavationGround;
-      const fullGround=spritesRef.current.stageFloors[stageGroundUri(stage.id)];
+      const nightGate = !!engine.state.relay && stage.id==='stage_01';
+      const fullGround=spritesRef.current.stageFloors[nightGate ? NIGHT_GATE : stageGroundUri(stage.id)];
       // Scenic surround only: the original floor and boundary paint stay at exact world coordinates.
       const surround=fullGround?.naturalWidth?fullGround:excavationGround?.naturalWidth?excavationGround:groundV2;
       if(surround?.naturalWidth)ctx.drawImage(surround,-camera.marginX-4,-camera.marginY-4,WORLD_WIDTH+camera.marginX*2+8,WORLD_HEIGHT+camera.marginY*2+8);
@@ -2172,6 +2197,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       if(display.lighting)drawWorkfaceDepth(ctx,stage.id,budget.level);
       canvas.dataset.workfaceDepth=display.lighting?stage.id+':'+budget.level:'off';
       if(budget.ambientLighting)drawSceneLighting(ctx, stage, engine.state.interactiveHazards,engine.state.operationControlledZones??[]);
+      if (engine.state.relay && display.lighting) drawNightLighting(ctx,engine.state,reducedMotionRef.current,budget.level==='low');
       // Project the live authored pose onto the floor before terrain, actors and warnings.
       const sceneLight=stageActorLight(stage.id);
       const heroSceneLight=sceneLight?actorLocalLight(sceneLight,player,engine.state.interactiveHazards):undefined;
@@ -2256,6 +2282,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
 
       if (stage.id === 'stage_01') drawStageSpatialContext(ctx, engine.state.interactiveHazards);
       drawStageWorkface(ctx, stage.id, engine.state.interactiveHazards);
+      if (engine.state.relay) drawRelayStations(ctx,engine.state,reducedMotionRef.current,renderZoom);
 
       const signature=engine.state.signatureEvent;
       if(signature?.phase==='warning'){
@@ -2818,7 +2845,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         if(fixture.x<camX-120||fixture.x>camX+viewW+120||front.anchorY<camY-120||front.anchorY>camY+viewH+120)continue;
         entityList.push({kind:'fixture',y:front.anchorY,data:fixture});
       }
-      const foregrounds=approvedForegroundMattes(stage.id);
+      const foregrounds=nightGate ? [] : approvedForegroundMattes(stage.id);
       canvas.dataset.approvedForegroundMattes=String(foregrounds.length);
       canvas.dataset.loadedForegroundMattes=String(foregrounds.filter(matte=>foregroundMatteImagesRef.current[matte.id]?.mask.naturalWidth).length);
       canvas.dataset.drawnForegroundMattes='0';
@@ -2867,7 +2894,14 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
           }
           if(!entry.texture)continue;
           ctx.save();
-          ctx.globalAlpha*=matteVisibleAlpha(matte,player,hazards.map(h=>({x:h.x,y:h.y,radius:h.radius,warning:h.motion?.phase==='warning'})));
+          const signals = hazards.map(h=>({x:h.x,y:h.y,radius:h.radius,warning:h.motion?.phase==='warning'}));
+          const liveRelay = engine.state.relay;
+          if (liveRelay?.step==='choose') {
+            for (const point of Object.values(liveRelay.stations)) signals.push({...point,radius:RELAY_RADIUS,warning:true});
+          } else if (liveRelay?.step==='cross'||liveRelay?.step==='return') {
+            signals.push({...relayDestination(liveRelay),radius:RELAY_RADIUS,warning:true});
+          }
+          ctx.globalAlpha*=matteVisibleAlpha(matte,player,signals);
           ctx.drawImage(entry.texture,matte.x,matte.y,matte.width,matte.height);
           canvas.dataset.drawnForegroundMattes=String(Number(canvas.dataset.drawnForegroundMattes)+1);
           ctx.restore();
@@ -3505,6 +3539,9 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       }
       floatingTextsRef.current = aliveTexts;
 
+      if (engine.state.relay) drawRelayOverlay(ctx,engine.state,
+        {x:camX,y:camY,width:viewW,height:viewH,zoom:renderZoom},reducedMotionRef.current,budget.level==='low');
+
       // 12. SCREEN-SPACE DAMAGE VIGNETTE FLASH (Tactile Pain Feedback)
       if (damageFlashRef.current > 0 && !reducedMotionRef.current && display.flash) {
         ctx.save();
@@ -3557,6 +3594,8 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
   const liveGear = engineRef.current?.state.premiumGear;
   const activeMission = missionProgress.find(goal => goal.metric !== 'victory' && !goal.isCompleted);
 
+  const relay = engineRef.current?.state.relay;
+  const site = PATROL_STAGES[selectedStage];
   const encounterLocked=!!engineRef.current?.state.bossEncounter&&engineRef.current.state.bossEncounter.phase!=='combat';
   const bossFightVisible=phase==='playing' && Boolean(bossAlert || bossSecured || engineRef.current?.state.bossEncounter || engineRef.current?.state.hazards.some(h=>h.isStageBoss&&h.hp>0));
   return (
@@ -3652,6 +3691,9 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         engineRef.current?.setPaused(true);setPhase('paused');
         requestAnimationFrame(()=>{const panel=containerRef.current?.querySelector<HTMLDetailsElement>('.survivors-session-settings');if(panel){panel.open=true;panel.querySelector('summary')?.focus();panel.scrollIntoView({block:'nearest'});}});
       }}><span role="status">{graphicsText.autoAdjusted}</span><b>{graphicsText.adjustSettings}</b></button>}
+
+      {phase==='playing' && relay && relay.step!=='closed' && !combatNotice && !bossFightVisible && directorCutinPhase==='none' &&
+        <RelayTracker relay={relay} time={engineRef.current!.state.gameTime}/>}
 
       {waveDirectorNotice && combatNotice==='wave' && (
         <aside className={`survivors-wave-director-notice is-wave-${waveDirectorNotice.wave}`} role="status" aria-live="assertive">
@@ -3883,19 +3925,53 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       {showManual && <GameManual initialSection="survivors" onClose={() => setShowManual(false)} />}
       {/* READY / START SCREEN WITH CHARACTER SELECT */}
       {phase === 'ready' && !showRdModal && !showArsenalModal && (
-        <div className="survivors-modal-backdrop">
-          <div className="survivors-modal-content survivors-ready-dialog" data-reignition-ui="watch-v2" data-preflight={preflightTab} role="region" aria-label="시그널 워치 작전 준비">
-            <div className="survivors-preflight-top"><button type="button" onClick={openEncounterIntel}>{encounterIntelTitle}</button><h2>{preflightText.title}</h2><div><button type="button" aria-pressed={readyMusic} disabled={audioMuted} onClick={()=>{audioRef.current.getContext();setReadyMusic(value=>!value);}}>{preflightText.music}</button><button type="button" onClick={exitSession}>{preflightText.exit}</button></div></div>
-            <div className="sw-season-showcase" data-reignition-screen="watch" aria-label="시그널 워치 리이그니션 전술 화면"><div className="sw-season-showcase-copy"><span className="sw-season-eyebrow">PSI : ZERO DAY // RE:IGNITION 2026.11</span><h3>SIGNAL <em>WATCH</em></h3><p>위험을 읽고, 살아남아, 다음 전선으로.</p><span className="sw-season-label">SURVIVAL OPERATION // NEW FRONT</span></div><div className="sw-season-showcase-counter"><small>MISSION READINESS</small><strong>{String(PATROL_STAGES[selectedStage].stageNumber).padStart(2,"0")} <span>/ 50</span></strong><small>{selectedDifficulty==="mastery"?"MASTER PROTOCOL":"MISSION SELECTED"}</small></div></div>
+        <div className="survivors-modal-backdrop night-backdrop">
+          <div ref={readyRef} className="survivors-modal-content survivors-ready-dialog night-room" data-reignition-ui="watch-v2" data-preflight={preflightTab} role="region" aria-label="시그널 워치 작전 준비">
+            <div className="survivors-preflight-top">
+              <h2><RadioTower size={21}/>{preflightText.title}</h2>
+              <nav className="survivors-preflight-tabs" aria-label={preflightText.navigation} role="group">
+                {(['brief','stage','agent','settings'] as const).map(tab=>
+                  <button key={tab} type="button" aria-pressed={preflightTab===tab} onClick={()=>{
+                    setPreflightTab(tab);setShowBrief(false);
+                    if(readyRef.current)readyRef.current.scrollTop=0;
+                  }}>{preflightText[tab]}</button>)}
+              </nav>
+              <div>
+                <button type="button" onClick={openEncounterIntel}>{encounterIntelTitle}</button>
+                <button type="button" aria-label={preflightText.music} title={preflightText.music} aria-pressed={readyMusic} disabled={audioMuted} onClick={()=>{audioRef.current.getContext();setReadyMusic(value=>!value);}}><Music2 size={18}/><span className="night-music">{preflightText.music}</span></button>
+                <button type="button" onClick={exitSession} title={preflightText.exit} aria-label={preflightText.exit}><LogOut size={18}/></button>
+              </div>
+            </div>
+            {preflightTab==='brief' && <section className="sw-season-showcase night-hero" data-reignition-screen="watch" aria-label={relayText.brand}>
+              <div className="night-copy">
+                <div className="night-kicker"><i/>{relayText.brand}<span/> {night?relayText.tag:relayText.classic}</div>
+                <h3>{relayText.signal} <em>{relayText.watch}</em></h3>
+                <RelayBrief stage={site.stageNumber} night={night} choose={setNight}/>
+              </div>
+            </section>}
             <header className="survivors-ready-launch">
-              <div><strong>STAGE {String(PATROL_STAGES[selectedStage].stageNumber).padStart(2, '0')}/50 · {CHARACTER_PROFILES[selectedChar].name}</strong><p>{PATROL_STAGES[selectedStage].name}</p><small>{materialFeelText.themes[PATROL_STAGES[selectedStage].theme]}</small></div>
-              <button type="button" className="survivors-btn-primary" disabled={preparedCharacter!==selectedChar||(stageGroundUri(selectedStage).includes('/maps/') && loadedGround !== stageGroundUri(selectedStage))} onClick={startGame}>{preflightText.launch}</button>
+              <button className="night-map" type="button" aria-label={relayText.map} onClick={()=>{
+                setPreflightTab('stage');setStageChapter(Math.floor((site.stageNumber-1)/10));
+                if (readyRef.current) readyRef.current.scrollTop=0;
+              }}>
+                <img src={selectedGround} alt=""/><MapPinned size={22}/>
+              </button>
+              <div className="night-site">
+                <small>{relayText.stage} {String(site.stageNumber).padStart(2,'0')} / 50</small>
+                <strong>{site.name}</strong>
+                <p>{CHARACTER_PROFILES[selectedChar].name} · {challengeText[selectedDifficulty]} · {materialFeelText.themes[site.theme]}</p>
+              </div>
+              {preflightTab==='brief' && <button type="button" className="night-more" aria-expanded={showBrief} onClick={()=>{
+                setShowBrief(!showBrief);
+                requestAnimationFrame(()=>{
+                  const room=readyRef.current;
+                  if(room) room.scrollTop=showBrief?0:room.querySelector<HTMLElement>('.night-hero')?.offsetHeight??0;
+                });
+              }}><SlidersHorizontal size={16}/>{relayText.details}<ChevronDown size={16}/></button>}
+              <button type="button" className="survivors-btn-primary" disabled={preparedCharacter!==selectedChar||failedGround===selectedGround||(stageGroundUri(selectedStage).includes('/maps/') && loadedGround !== selectedGround)} onClick={startGame}>{preflightText.launch}<ChevronRight size={20}/></button>
             </header>
-            <MissionStatusRail mode="watch" label="현재 워치 출동 준비 현황" items={[
-              {label:"선택 현장",value:`${String(PATROL_STAGES[selectedStage].stageNumber).padStart(2,"0")} / 50`,note:PATROL_STAGES[selectedStage].name},
-              {label:"출동 대원",value:CHARACTER_PROFILES[selectedChar].name,note:"현재 선택"},
-              {label:"작전 난이도",value:challengeText[selectedDifficulty],note:selectedDifficulty==="mastery"?"보스 다단계 대응":"선택 난이도 반영"}
-            ]}/>
+            {preparedCharacter!==selectedChar&&<p role="status">{graphicsText.characterLoading}</p>}
+            {failedGround === selectedGround ? <p role="alert">{storeText.mapFailure} <button type="button" onClick={() => setGroundRetry(value => value + 1)}>{storeText.mapRetry}</button></p> : stageGroundUri(selectedStage).includes('/maps/') && loadedGround !== selectedGround && <p role="status">{storeText.mapLoading}</p>}
             {completedStages.length===50&&<section className="survivors-veteran-return" data-endgame-preflight="watch" aria-label="시그널 워치 엔드게임 복귀 작전">
               <div><small>SIGNAL WATCH · RE:IGNITION / VETERAN</small><h3>50개 스테이지 완주. 새로운 공략은 지금부터.</h3><div className="survivors-veteran-medal" aria-label={`마스터 별 3개 달성 ${masteryGoldCount}개 중 50개`}><b>MASTER ★★★</b><strong>{masteryGoldCount}<small>/ 50</small></strong><progress value={masteryGoldCount} max={50} aria-label="마스터 별 3개 달성 진행도"/></div><p>마스터 단계는 단순 화력 경쟁이 아닙니다. 중점 위험을 예측하고, 보스의 경고 패턴을 회피하며 약점을 여러 차례 공략하세요.</p></div>
               <button type="button" onClick={()=>{
@@ -3905,21 +3981,12 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
                 initGame(selectedChar,priority,'mastery');setPreflightTab('brief');
               }}>다음 마스터 작전 준비 →</button>
             </section>}
-            <label className="survivors-voice-version">{voiceVersionText.label}
-              <select value={playerVoiceVersion} onChange={event=>changePlayerVoiceVersion(event.target.value)}>
-                {(['original','covert','engineer'] as const).map(version=><option key={version} value={version}>{voiceVersionText[version]}</option>)}
-              </select>
-            </label>
-            <nav className="survivors-preflight-tabs" aria-label={preflightText.navigation} role="group">{(['brief','stage','agent','settings'] as const).map(tab=><button key={tab} type="button" aria-pressed={preflightTab===tab} onClick={()=>setPreflightTab(tab)}>{preflightText[tab]}</button>)}</nav>
-            {preflightTab==='stage'&&workfaceThreatCopy(PATROL_STAGES[selectedStage].stageNumber)&&<section className="survivors-mission-brief"><h3>{workfaceCopy.title}</h3><p>{workfaceThreatCopy(PATROL_STAGES[selectedStage].stageNumber)!.name}</p><p>{workfaceThreatCopy(PATROL_STAGES[selectedStage].stageNumber)!.hint}</p></section>}
-            <div className="survivors-preflight-panel" hidden={preflightTab!=='brief'}>
+            <div className="survivors-preflight-panel" hidden={preflightTab!=='brief'||!showBrief}>
 
             <aside className="survivors-signature-brief" aria-label="Signature Event 예고">
               <strong>SIGNATURE EVENTS · {signatureEventPlan(PATROL_STAGES[selectedStage])[0]?.workface}</strong>
               {signatureEventPlan(PATROL_STAGES[selectedStage]).map(event=><span key={event.id} style={{'--brief-accent':event.stageAccent} as CSSProperties}><b>W{event.wave}</b><em>{event.mechanic}</em><small>{event.title}<u>{signatureCounterplayProfile(event.id).condition}</u></small></span>)}
             </aside>
-            {preparedCharacter!==selectedChar&&<p role="status">{graphicsText.characterLoading}</p>}
-            {failedGround === stageGroundUri(selectedStage) ? <p role="alert">{storeText.mapFailure} <button type="button" onClick={() => setGroundRetry(value => value + 1)}>{storeText.mapRetry}</button></p> : stageGroundUri(selectedStage).includes('/maps/') && loadedGround !== stageGroundUri(selectedStage) && <p role="status">{storeText.mapLoading}</p>}
             <fieldset className="survivors-challenge-select"><legend>{challengeText.title}</legend>
               {(Object.keys(PATROL_DIFFICULTIES) as PatrolDifficulty[]).map(id=><button key={id} type="button" disabled={id==='mastery'&&completedStages.length<50} aria-pressed={selectedDifficulty===id} onClick={()=>setSelectedDifficulty(id)}><strong>{challengeText[id]}</strong><small>{challengeText.reward} ×{PATROL_DIFFICULTIES[id].reward}</small><small>{challengeText.playStyle[id]}</small><small>{PATROL_DIFFICULTIES[id].supplyEvery} {challengeText.supply} · {PATROL_DIFFICULTIES[id].supplyCooldown}s</small>{readDifficultyClearRecords()[selectedStage]?.[id]&&<small>{challengeText.bestRecord} ★{readDifficultyClearRecords()[selectedStage]?.[id]}/3</small>}</button>)}
               <p>{terrainText[selectedDifficulty]}</p>{masteryFocus?<p className="survivors-mastery-focus" data-mastery-focus={masteryFocus.type}><b>이번 작전 · {masteryFocus.label}</b> — {masteryFocus.hint}. 2·3웨이브에 집중 출현하므로 진입 전 장비와 대피 경로를 준비하세요.</p>:null}{selectedDifficulty==='mastery'?<p className="survivors-mastery-boss-contract" data-mastery-boss-contract="multi-read"><b>마스터 보스 계약</b> · 최고 장비로도 보스 약점을 한 번에 제압할 수 없습니다. 경고 동작 회피 → 약점 노출 → 공격을 여러 차례 성공해야 최종 제압됩니다.{selectedStage==='stage_50'?' 최종 스테이지에서는 적색 원형 양중 경고가 현재 위치에 고정됩니다. 경고 시간 2.2초 동안 원 밖으로 이동하거나 정확히 회피하세요. 연속 회피 3회·6회부터 위험 반경과 재경고 간격이 단계적으로 강화됩니다. 노출되면 초기화되지만 경고 2.2초는 유지됩니다. 고급 보호막은 실수 시 피해를 흡수하지만 위치 대응을 대신하지는 않습니다.':''}</p>:null}<p className="survivors-boss-resistance-brief"><b>보스 공략</b> · 궁극기는 일반 위험만 제압합니다. 보스는 경고 패턴을 회피한 뒤 약점이 열렸을 때 공격하세요. 이 난이도 최소 약점 공략: {selectedDifficulty==='story'?'2회':selectedDifficulty==='standard'||selectedDifficulty==='hard'?'3회':'4회'} (50스테이지는 별도 2단계 패턴).</p>{completedStages.length<50&&<p>마스터 도전은 50개 스테이지를 모두 클리어하면 해금됩니다. 현재 {completedStages.length}/50</p>}<p>{terrainText.warning}</p>
@@ -3977,10 +4044,9 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             </div>
 
             {/* STAGE SELECTOR (5 INDUSTRIAL ZONES) */}
-            {preflightTab==='stage'&&<img className="survivors-stage-preview" src={stageGroundUri(selectedStage)} alt={PATROL_STAGES[selectedStage].name}/>}
             <details open className="survivors-stage-select-section survivors-ready-details" hidden={preflightTab!=='stage'}>
               <summary>{combatText.stage_select}</summary>
-              <SurvivorsPinballUnlockPreview completedStages={completedStages}/><span className="survivors-section-label">{growthText.stage_select}</span>
+              <span className="survivors-section-label">{growthText.stage_select}</span>
               <div ref={chapterTabsRef} className="survivors-chapter-tabs" role="tablist" aria-label={growthText.stage_select}>
                 {growthText.chapters.map((name,index)=><button type="button" role="tab" tabIndex={stageChapter===index?0:-1} aria-selected={stageChapter===index} aria-controls="survivors-chapter-stages" id={`survivors-chapter-${index}`} key={name} onClick={()=>setStageChapter(index)} onKeyDown={event=>{
                   const next=event.key==='ArrowRight'?(index+1)%5:event.key==='ArrowLeft'?(index+4)%5:event.key==='Home'?0:event.key==='End'?4:null;
@@ -3988,6 +4054,12 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
                 }}>{name}</button>)}
               </div>
               <p className="survivors-chapter-story">{growthText.chapter_stories[stageChapter]}</p>
+              <div className="night-sector">
+              <div className="night-intel">
+                {preflightTab==='stage' && engineRef.current && <RelayMap key={selectedStage} state={engineRef.current.state} ground={selectedGround} night={night}/>}
+            {preflightTab==='stage'&&workfaceThreatCopy(PATROL_STAGES[selectedStage].stageNumber)&&<section className="survivors-mission-brief"><h3>{workfaceCopy.title}</h3><p>{workfaceThreatCopy(PATROL_STAGES[selectedStage].stageNumber)!.name}</p><p>{workfaceThreatCopy(PATROL_STAGES[selectedStage].stageNumber)!.hint}</p></section>}
+                <p>{site.description}</p>
+              </div>
               <div id="survivors-chapter-stages" role="tabpanel" aria-labelledby={`survivors-chapter-${stageChapter}`}>
               <div className="survivors-stage-cards">
                 {STAGE_IDS.slice(stageChapter*10,stageChapter*10+10).map(id => PATROL_STAGES[id]).map(stg => {
@@ -3998,6 +4070,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
                       key={stg.id}
                       type="button"
                       disabled={!isUnlocked}
+                      aria-pressed={selectedStage===stg.id}
                       className={`survivors-stage-card ${selectedStage === stg.id ? 'is-selected' : ''} ${!isUnlocked ? 'is-locked' : ''}`}
                       onClick={() => {
                         if (!isUnlocked) return;
@@ -4005,7 +4078,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
                         initGame(selectedChar, stg.id);
                       }}
                     >
-                      <img className="survivors-stage-thumbnail" src={stageGroundUri(stg.id)} alt="" loading="lazy" decoding="async"/>
+                      <img className="survivors-stage-thumbnail" src={groundFor(stg.id)} alt="" loading="lazy" decoding="async"/>
                       <div className="survivors-stage-badge">
                         <span>{isUnlocked ? stg.icon : '🔒'}</span>
                         <strong>STAGE {String(stg.stageNumber).padStart(2, '0')}</strong>
@@ -4029,6 +4102,8 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
                 })}
               </div>
               </div>
+              </div>
+              <SurvivorsPinballUnlockPreview completedStages={completedStages}/>
             </details>
 
             {/* CHARACTER SELECTOR */}
@@ -4075,6 +4150,12 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             </div>
 
             <div hidden={preflightTab!=='settings'}>
+            <label className="survivors-voice-version">{voiceVersionText.label}
+              <select value={playerVoiceVersion} onChange={event=>changePlayerVoiceVersion(event.target.value)}>
+                {(['original','covert','engineer'] as const).map(version=><option key={version} value={version}>{voiceVersionText[version]}</option>)}
+              </select>
+            </label>
+
               <SurvivorsDisplaySettings settings={displaySettings} onChange={changeDisplaySettings} saved={displaySaved}/><SurvivorsFeelSettings value={feelSettings} onChange={setFeelSettings}/>
               <SurvivorsAudioMixer audio={audioRef.current}/><button type="button" className="survivors-btn-secondary" onClick={()=>setShowManual(true)}>{gameManualText('open')}</button>
             </div>
@@ -4321,6 +4402,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
               <SurvivorsAudioMixer audio={audioRef.current}/>
             </details>
 
+            {relay && <RelayRecord relay={relay}/>}
             <section className="survivors-mission-brief" aria-label={combatText.objective_progress}><h3>{combatText.objective_progress}</h3><p>{operationText.brief}</p><p>{tacticsText.brief}</p>{engineRef.current && (() => {const p=operationProgress(engineRef.current.state);return <p>{operationText.modes[p.mode]} · {operationText.boss} {p.boss?'✓':'—'} · {operationText.zones} {p.zonesSecured}/{p.zones} · {operationText.controls} {p.controlsDone}/{p.controls}</p>;})()}<ol>{missionProgress.map(goal => <li key={goal.starIndex}><strong>{goal.title} · {goal.isCompleted ? combatText.objective_done : `${goal.currentValue}/${goal.targetValue}`}</strong><span>{goal.description}</span></li>)}</ol></section>
             <SurvivorsSupplyGuide activePerks={activePerks} />
             {engineRef.current&&<SurvivorsWorksiteBrief stage={engineRef.current.state.stage} hazards={engineRef.current.state.interactiveHazards} terrain={engineRef.current.state.terrain}/>}
@@ -4355,6 +4437,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         <div className="survivors-modal-backdrop">
           <div ref={resultDialogRef} className="survivors-modal-content survivors-result-dialog" data-outcome="defeat" role="dialog" aria-modal="true" aria-labelledby="survivors-result-title">
             <div className="survivors-result-body" tabIndex={0}>
+            {relay && <RelayRecord relay={relay}/>}
             <SurvivorsTerrainRecord record={engineRef.current?.state.terrainRecord} stage={selectedStage} difficulty={selectedDifficulty} victory={false}/>
             <h2 id="survivors-result-title" className="survivors-modal-title is-red"><ShieldAlert aria-hidden="true"/>{resultText.dangerTitle}</h2>
             {engineRef.current&&<SurvivorsOperationStoryResult record={operationHandoff(engineRef.current.state)} stage={engineRef.current.state.stage}/>}
@@ -4397,6 +4480,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         <div className="survivors-modal-backdrop">
           <div ref={resultDialogRef} className="survivors-modal-content survivors-result-dialog" data-outcome="victory" role="dialog" aria-modal="true" aria-labelledby="survivors-result-title">
             <div className="survivors-result-body" tabIndex={0}>
+            {relay && <RelayRecord relay={relay}/>}
             <SurvivorsTerrainRecord record={engineRef.current?.state.terrainRecord} stage={selectedStage} difficulty={selectedDifficulty} victory={phase==='victory'}/>
             <h2 id="survivors-result-title" className="survivors-modal-title is-green">
               <Trophy aria-hidden="true"/>{engineRef.current?.state.stage ? `STAGE ${String(engineRef.current.state.stage.stageNumber).padStart(2, '0')} 클리어!` : '야간 무사고 달성 완료!'}
