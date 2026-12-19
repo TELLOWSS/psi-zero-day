@@ -1,0 +1,294 @@
+/* Signal Watch | Night Shift */
+.sw-season-v2 .night-backdrop {
+  background:#040e16; padding:0; overflow:hidden;
+}
+.sw-season-v2 .night-room.survivors-ready-dialog[data-preflight] {
+  --sea:#65f5e6; --edge:#689baf4d; --gutter:max(5vw,env(safe-area-inset-left));
+  --header:68px; --launch:120px; --dock:68px;
+  width:100%; max-width:none!important; height:100dvh; max-height:100dvh;
+  margin:0; padding:0 var(--gutter); border:none; border-radius:0;
+  background:#071622; color:#eefaff; overflow:auto; overflow-x:hidden; text-align:left;
+  scrollbar-width:thin; scrollbar-color:#407080 #071421; box-shadow:none;
+  font-variant-numeric:tabular-nums; scroll-padding-top:calc(var(--header) + var(--launch));
+}
+.night-room button {cursor:pointer; font:inherit; color:inherit}
+.night-room button:disabled {cursor:default}
+.sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top {
+  display:flex; justify-content:space-between; align-items:center; gap:10px;
+  position:sticky; top:0; z-index:9; height:var(--header);
+  margin:0 calc(-1 * var(--gutter)); padding:0 var(--gutter);
+  background:#06131ef7; border-bottom:1px solid var(--edge);
+}
+.sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top h2 {
+  display:flex; align-items:center; gap:10px; margin:0; white-space:nowrap;
+  line-height:1.2; font-size:18px; font-weight:900; color:#fff; letter-spacing:-.03em;
+}
+.night-room h2 svg {color:var(--sea)}
+.sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-tabs {
+  display:flex; gap:clamp(12px,2.4vw,42px); padding:0; margin:0;
+  background:none; border:0; border-radius:0; width:auto; height:100%; box-shadow:none;
+}
+.sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top button {
+  display:inline-flex; align-items:center; justify-content:center; flex:none;
+  min-width:38px; min-height:38px; padding:0 8px; background:none;
+  color:#b8ccd8; font-size:13px; font-weight:700; white-space:nowrap;
+  border:1px solid transparent; border-radius:0; box-shadow:none;
+}
+.sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-tabs button {font-size:15px}
+.sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top button:is(:hover,[aria-pressed=true]) {color:var(--sea); background:#6affea09}
+.sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-tabs button[aria-pressed=true] {box-shadow:inset 0 -3px var(--sea)}
+.sw-season-v2 .night-room .night-hero.sw-season-showcase {
+  margin:0 calc(-1 * var(--gutter)); padding:2.5vh var(--gutter);
+  border:0; border-radius:0; box-shadow:none; align-items:center; box-sizing:border-box;
+  min-height:max(395px,calc(100dvh - var(--header) - var(--launch) - var(--dock)));
+  background:linear-gradient(90deg,#02101cec,#06172398 31%,transparent 65%),
+    linear-gradient(0deg,#051624ba,transparent 38%),url('/signal-watch-loading/nightshift.webp') 66% 31%/cover;
+}
+.sw-season-v2 .night-room .night-hero::after {display:none}
+.night-copy {position:relative; z-index:1; text-shadow:0 2px 15px #00131e; animation:night-enter .55s ease-out}
+@keyframes night-enter {from {opacity:0;transform:translateY(9px)}}
+.night-kicker {display:flex;align-items:center;gap:12px;font:700 12px/1.3 Consolas,monospace;letter-spacing:.19em;color:var(--sea)}
+.night-kicker i {width:7px;height:7px;background:var(--sea);box-shadow:0 0 12px #17ffe9}
+.night-kicker span {width:50px;height:1px;background:#62dddb99}
+.night-room .night-copy h3 {
+  margin:2.5vh 0 3.8vh; font-size:clamp(64px,min(9.7vw,13.4vh),155px);font-weight:1000;
+  line-height:.85;letter-spacing:-.065em; color:#f8fdff; transform:skew(-9deg);width:max-content;
+  font-family:Arial Black,Pretendard,Arial,sans-serif;text-shadow:0 6px 30px #0223369a;
+}
+.night-copy h3 em {display:block;color:var(--sea); font-style:normal}
+.night-switch {display:inline-flex; background:#031421c9; border:1px solid #92d2e477; border-radius:4px; padding:3px}
+.night-switch button {display:flex;align-items:center;gap:7px;padding:0 20px;min-height:38px;color:#c7dce6;font-size:14px;font-weight:800;background:none;border:0;border-radius:2px}
+.night-switch button[aria-pressed=true] {background:var(--sea);color:#022328}
+.night-brief {min-height:125px}
+.night-brief p {margin:15px 0 13px;color:#f0faff;font-size:clamp(13px,1.15vw,17px);font-weight:650;line-height:1.55;word-break:keep-all}
+.night-brief p span {color:#cee2ee}
+.night-choices,.night-choices span {display:flex;align-items:center;gap:8px}
+.night-choices {gap:20px}
+.night-choices span {color:#e7f2fa;font-size:14px;font-weight:650}
+.night-choices span+span {padding-left:20px;border-left:1px solid #91b4ca80}
+.night-choices :is(b,svg) {color:var(--sea)}
+.night-choices span+span :is(b,svg) {color:#ffc671}
+.sw-season-v2 .night-room.survivors-ready-dialog[data-preflight] .survivors-ready-launch,
+.sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row {
+  margin:0 calc(-1 * var(--gutter)); padding:12px var(--gutter); background:#0a1e2b;
+  position:sticky; top:var(--header); z-index:7; min-height:var(--launch); gap:clamp(12px,1.65vw,30px);
+  display:flex; align-items:center;flex-wrap:nowrap;justify-content:flex-start;
+  border:0; border-block:1px solid var(--edge);box-sizing:border-box;
+}
+.night-map {position:relative; display:grid;place-items:center; width:clamp(92px,10vw,170px);height:80px;padding:0;border:1px solid #557c87;overflow:hidden;border-radius:4px}
+.night-map img {position:absolute;width:100%;height:100%;object-fit:cover;filter:brightness(.75)}
+.night-map svg {position:relative; color:#fff;filter:drop-shadow(0 2px 2px #041320)}
+.night-choices small {font-size:inherit}
+.night-music {margin-left:6px}
+@media(max-width:1120px) {.night-music {display:none}}
+.night-map:hover {border-color:var(--sea)}
+.night-site {flex:1;min-width:0;display:grid;gap:4px;text-align:left}
+.night-site small {font:700 12px Consolas,monospace;color:var(--sea);letter-spacing:.14em}
+.sw-season-v2 .night-room .survivors-ready-launch .night-site strong {font-size:clamp(16px,1.55vw,26px);font-weight:850;letter-spacing:-.035em;line-height:1.25;color:white;word-break:keep-all}
+.night-room .survivors-ready-launch .night-site p {margin:0;font-size:13px;line-height:1.4;color:#adc5d2;text-overflow:ellipsis;overflow:hidden;white-space:nowrap}
+.night-more {display:flex;align-items:center;gap:10px;font-size:14px!important;font-weight:700!important;background:none;border:0;min-height:44px}
+.night-more:hover,.night-more[aria-expanded=true] {color:var(--sea)}
+.night-more[aria-expanded=true] svg:last-child {transform:rotate(180deg)}
+.sw-season-v2 .night-room.survivors-ready-dialog .survivors-ready-launch .survivors-btn-primary {
+  display:flex;align-items:center;justify-content:center;gap:22px;width:auto;
+  margin:0; padding:0 clamp(18px,2.6vw,54px);min-height:60px;font-size:18px;font-weight:900;letter-spacing:-.02em;
+  color:#13212b;background:linear-gradient(105deg,#ffcc76,#ffae40);border:1px solid #ffdb91;border-radius:4px;
+  box-shadow:0 6px 28px #ff9c281c;clip-path:polygon(0 0,100% 0,100% calc(100% - 12px),calc(100% - 12px) 100%,0 100%);
+}
+.sw-season-v2 .night-room .survivors-ready-launch .survivors-btn-primary:hover:not(:disabled) {filter:brightness(1.12);box-shadow:none}
+.sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row {
+  top:auto; bottom:0; min-height:var(--dock); padding-block:8px;justify-content:center; background:#05121d; border:none;
+}
+.sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row button {
+  background:none;border:none;box-shadow:none;font-size:14px;color:#bdd2df; min-height:40px;padding:6px 12px;
+}
+.sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row button:hover {color:var(--sea)}
+.night-room>.survivors-preflight-panel,.night-room>.survivors-ready-details,.night-room>.survivors-controls-guide {padding-block:18px}
+.sw-season-v2 .night-room.survivors-ready-dialog :is(.survivors-challenge-select,.survivors-preflight-gear,.survivors-veteran-return) {background:#102737; border-color:#466879}
+.sw-season-v2 .night-room.survivors-ready-dialog .survivors-challenge-select button[aria-pressed=true] {border-color:var(--sea);box-shadow:0 0 0 1px var(--sea)}
+.night-tracker,.night-record,.night-record :is(b,span) {display:flex;align-items:center;gap:9px}
+.night-tracker,.night-record {border:1px solid #5abfc987;background:#051723ee;color:#ecf7ff;font-size:13px;padding:8px 12px;border-radius:5px}
+.night-tracker {pointer-events:none;position:absolute;top:var(--survivors-hud-bottom,78px);left:16px;z-index:12}
+.night-tracker :is(svg,b),.night-record b {color:#60f4e3}
+.night-tracker strong {color:#ffc674}
+.night-record {justify-content:center;flex-wrap:wrap;margin:10px 0}
+.sw-season-v2.is-combat .survivors-hud-top,.sw-season-v2.is-combat .survivors-tactical-actions button:not(:disabled),
+.sw-season-v2.is-combat .survivors-ultimate-control {background:linear-gradient(125deg,#0b2736f5,#03121df0);border-color:#6cb6c595;box-shadow:0 5px 16px #020d1899}
+.sw-season-v2.is-combat .survivors-hud-top::before {background:linear-gradient(90deg,#5effed,#169bba,transparent)}
+.sw-season-v2.is-combat .survivors-wave-badge {color:#7dfbed;border-color:#60cdd383}
+@media(prefers-reduced-motion:reduce){.night-copy{animation:none}}
+
+.sw-season-v2.is-combat .survivors-ultimate-btn {border-color:#65d8df;box-shadow:0 0 18px #299aaa66}
+.sw-season-v2.is-combat .survivors-tactical-actions button[data-action-active=true] {background:#096173;border-color:#87fff3}
+@media (max-width:1000px),(max-height:650px) {
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight] {--gutter:3vw;--header:54px;--launch:91px;--dock:56px}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-tabs {gap:6px}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top button {font-size:13px;padding:0 5px}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top h2 {font-size:16px}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-ready-launch .survivors-btn-primary {font-size:15px;min-height:46px;padding:0 14px;gap:10px}
+  .night-map {height:60px}
+  .night-site p {font-size:11px!important}
+  .night-choices span {font-size:12px}
+  .night-brief p {max-width:52vw}
+  .night-tracker {font-size:11px;padding:6px 8px;gap:6px;left:10px}
+}
+@media (max-height:600px) and (min-width:500px) {
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight] {--header:45px;--launch:72px;--dock:48px}
+  .sw-season-v2 .night-room .night-hero.sw-season-showcase {
+    min-height:max(190px,calc(100dvh - var(--header) - var(--launch) - var(--dock)));
+    padding-block:9px; background-position:center,center,68% 32%;
+  }
+  .night-room .night-copy h3 {font-size:min(7.4vw,12vh);margin:10px 0 13px}
+  .night-copy h3 em {display:inline}
+  .night-kicker {font-size:10px}
+  .night-switch button {min-height:30px;padding:0 13px;font-size:12px}
+  .night-brief {min-height:94px}
+  .night-brief p {font-size:12px;margin:7px 0}
+  .night-choices {gap:12px}
+  .night-choices span+span {padding-left:12px}
+  .night-map {width:76px;height:50px}
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight] :is(.survivors-ready-launch,.survivors-actions-row) {padding-block:4px;gap:10px}
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row button {font-size:12px}
+  .night-more {font-size:12px!important;gap:4px}
+  .night-site small {font-size:10px}
+  .night-room .night-site strong {font-size:14px!important}
+  .night-room .survivors-ready-launch .night-site p {max-width:36vw}
+}
+@media(max-width:740px) {
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top h2 {display:none}
+  .night-more svg {display:none}
+  .night-room .night-map {display:none}
+}
+@media(max-width:600px) and (orientation:portrait) {
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight] {--header:93px;--gutter:4vw;--launch:148px;--dock:60px}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top {display:grid;grid-template-columns:1fr auto;grid-template-rows:48px 45px;gap:0}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top h2 {display:flex;font-size:14px;gap:5px}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top>div {gap:2px;flex-wrap:nowrap}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-tabs {grid-row:2;grid-column:1/-1;justify-content:space-around;gap:0}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-tabs button {flex:1; font-size:13px}
+  .sw-season-v2 .night-room .night-hero.sw-season-showcase {
+    min-height:max(360px,calc(100dvh - var(--header) - var(--launch) - var(--dock)));align-items:flex-end;
+    background:linear-gradient(0deg,#05131f 2%,#05131ff2 28%,#0310213d 65%,transparent),
+      url('/signal-watch-loading/nightshift.webp') 71% top/auto 87% no-repeat;
+  }
+  .night-kicker {font-size:10px;gap:7px}
+  .night-kicker span {width:24px}
+  .night-room .night-copy h3 {font-size:clamp(42px,min(13vw,6.3vh),65px);margin:12px 0 20px}
+  .night-copy {width:100%}
+  .night-brief p {max-width:none;font-size:13px;margin:10px 0}
+  .night-brief p span {display:block}
+  .night-switch button {font-size:13px;min-height:34px}
+  .night-choices {justify-content:flex-start;gap:16px}
+  .night-choices span {display:grid;gap:2px 6px;grid-template-columns:16px 1fr;white-space:nowrap; font-size:12px}
+  .night-choices span+span {padding-left:16px}
+  .night-choices span small {grid-column:1/-1}
+  .night-choices span b {grid-column:2}
+  .night-choices span svg {grid-row:1}
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight] .survivors-ready-launch {
+    display:grid; grid-template-columns:1fr 1.5fr; gap:8px 10px; padding-block:10px;
+  }
+  .night-room .night-site {grid-column:1/-1}
+  .night-room .night-site strong {font-size:16px!important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .night-room .night-more {justify-content:center; font-size:13px!important;background:#183749;border-radius:4px}
+  .night-room:not([data-preflight=brief]) .survivors-ready-launch .survivors-btn-primary {grid-column:1/-1}
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row {gap:0;display:grid;grid-template-columns:repeat(3,1fr);padding-inline:0}
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row button {width:auto;font-size:11px;white-space:normal;word-break:keep-all;padding:2px 8px;line-height:1.5}
+  .night-tracker {top:calc(var(--survivors-hud-bottom,54px) + 34px);padding:4px 7px}
+}
+@media(max-height:359px) {
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row {position:static}
+  .night-room .night-site p {display:none}
+  .night-room .night-brief p {max-width:72vw}
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight] .survivors-ready-launch {position:relative;top:auto}
+}
+
+.night-sector {display:grid;grid-template-columns:minmax(230px,30%) minmax(0,1fr);align-items:start;gap:24px;margin-block:14px 24px}
+.night-intel {display:grid;gap:12px}
+.night-intel p {font-size:13px;color:#c5d7e1;line-height:1.6;word-break:keep-all;margin:0}
+.night-intel .survivors-mission-brief {margin:0}
+.night-plan {border:1px solid #51737f;background:#0b2434;border-radius:6px;overflow:hidden}
+.night-overview {position:relative;aspect-ratio:14/9}
+.night-room.survivors-ready-dialog[data-preflight] .night-overview .survivors-stage-preview {display:block;width:100%;height:100%;position:absolute;margin:0;float:none;object-fit:fill}
+.night-overview span {
+  position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;
+  width:30px;height:30px;background:#001625;border-radius:50%;color:var(--sea);
+  border:2px solid currentColor;box-shadow:0 0 20px currentColor;
+}
+.night-overview span[data-channel=power] {color:#ffc463}
+.night-plan-copy {padding:14px;display:grid;gap:8px}
+.night-plan-copy b {display:flex;align-items:center;gap:7px;color:var(--sea);font-size:15px}
+.night-plan-copy small {font-size:12px;color:#ffca79}
+.night-plan-copy>div {display:flex;gap:6px}
+.night-plan-copy button {font:700 12px Consolas,monospace;flex:1;min-height:40px;background:#102e3d;border:1px solid #345468;color:#c5dfed;border-radius:3px}
+.night-plan-copy button[aria-pressed=true],.night-room .survivors-chapter-tabs button[aria-selected=true] {background:var(--sea);color:#032a31;border-color:var(--sea)}
+.night-room .survivors-stage-cards {grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.night-room .survivors-stage-card {background:#0a1f2f;border:1px solid #294759;padding:10px;box-shadow:none;gap:5px;min-width:0}
+.night-room .survivors-stage-card.is-selected {border:1px solid var(--sea);background:linear-gradient(150deg,#113244,#073533)}
+.night-room .survivors-stage-card.is-locked {opacity:.78;filter:saturate(.42)}
+.night-room .survivors-stage-card :is(.survivors-stage-thumbnail,.survivors-stage-badge,h4) {margin:0}
+.night-room .survivors-stage-badge {width:100%;justify-content:flex-start;gap:8px}
+.night-room .survivors-stage-badge span {font-size:12px}
+.night-room .survivors-stage-badge strong {color:var(--sea)}
+.night-room .survivors-stage-card p {color:#afc2cf}
+.night-room .survivors-stage-card h4 {word-break:keep-all}
+.night-room .survivors-stage-card:is(.is-selected,.is-locked) .survivors-stage-meta {font-size:12px}
+.night-room .survivors-stage-card:not(.is-locked) p {display:none}
+.night-room .survivors-stage-card.is-locked .survivors-stage-meta {display:none}
+@media(max-width:1020px) {
+  .night-room .survivors-stage-cards {grid-template-columns:repeat(2,minmax(0,1fr))}
+  .night-sector{gap:12px}
+}
+@media(max-width:680px) {
+  .night-sector {grid-template-columns:minmax(0,1fr)}
+  .night-plan {display:grid;grid-template-columns:38% 1fr;align-items:center}
+  .night-overview span {width:19px;height:19px}
+  .night-overview span svg {width:12px}
+  .night-plan-copy {padding:8px;gap:4px}
+  .night-plan-copy button {font-size:10px;min-height:36px}
+  .night-intel p,.night-intel .survivors-mission-brief {font-size:12px}
+  .night-room .survivors-stage-card {padding:7px}
+  .night-room .survivors-stage-badge {gap:4px;flex-wrap:wrap}
+  .night-room .survivors-stage-card h4 {font-size:13px}
+}
+
+@media(max-height:680px) and (orientation:portrait) {
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight] {--launch:110px;--header:86px}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top {grid-template-rows:42px 44px}
+  .sw-season-v2 .night-room .night-hero.sw-season-showcase {
+    min-height:max(286px,calc(100dvh - var(--header) - var(--launch) - var(--dock)));
+    background-position:center,66% top;background-size:cover,auto 94%;padding-block:10px;
+  }
+  .night-room .night-copy h3 {font-size:37px;margin:7px 0 12px}
+  .night-kicker {display:none}
+  .night-brief p {font-size:12px;margin-block:6px}
+  .night-room .night-site p {display:none}
+  .night-room .survivors-ready-launch .night-site strong {font-size:14px!important}
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row {position:static}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-ready-launch .survivors-btn-primary {padding:0 7px;font-size:13px;gap:4px}
+}
+@media (max-width:740px) and (orientation:landscape) {
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight] {--launch:60px;--gutter:2.5vw}
+  .night-brief p {max-width:68vw;margin-block:4px}
+  .night-choices {gap:6px}
+  .night-choices span {gap:4px;font-size:11px}
+  .night-choices span+span {padding-left:6px}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-preflight-top button {font-size:12px}
+  .sw-season-v2 .night-room.survivors-ready-dialog .survivors-ready-launch .survivors-btn-primary {font-size:13px}
+  .night-room .night-site strong {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+  .night-room .night-site p {display:none}
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row {position:static}
+  .sw-season-v2 .night-room .night-hero.sw-season-showcase {min-height:calc(100dvh - var(--header) - var(--launch) - var(--dock))}
+}
+/* Reserve the existing boss countdown row on touch screens and tablets. */
+@media(max-width:900px),(pointer:coarse) {
+  .sw-season-v2.is-combat:not(.is-boss-fight) .survivors-focus-status {background:#071e30e8;color:#d6eef5}
+  .sw-season-v2.is-combat .night-tracker {top:calc(var(--survivors-hud-bottom,54px) + 34px)}
+}
+@media(max-width:740px) and (orientation:landscape) {
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row {
+    display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0
+  }
+  .sw-season-v2 .night-room.survivors-ready-dialog[data-preflight]>.survivors-actions-row button {
+    font-size:11px;padding:0 3px;min-height:36px;width:100%;word-break:keep-all
+  }
+}

@@ -36,7 +36,9 @@ try {
     try {
       await page.goto(process.env.PSI_PREVIEW_URL || 'http://127.0.0.1:4174', { waitUntil: 'networkidle' });
       await page.locator('button.rg-card.is-watch').click();
-      await page.getByRole('button', { name: copy.briefBrowse, exact: true }).click();
+      // Exercise all 50 original foreground/ground pairs. The night gate has its own art test.
+      if (id === 'stage_01') await page.getByRole('button', { name: '기존 순찰', exact: true }).click();
+      await page.getByRole('button', { name: copy.shopEntry, exact: true }).click();
       await page.getByRole('button', { name: copy.close, exact: true }).click();
       const expected = await page.evaluate(async () => {
         const { stageArtProfile } = await import('/src/ui/survivors-stage-art.ts');

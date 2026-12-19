@@ -1,16 +1,17 @@
 import { useEffect, useState } from 'react';
 import './signal-watch-loading.css';
-import { SIGNAL_WATCH_KEY_ART } from './signal-watch-art';
+import { NIGHT_GATE, SIGNAL_WATCH_KEY_ART } from './signal-watch-art';
 import { resumePatrolStage, parseSave, LAST_PATROL_STAGE_KEY } from '../app/survivors-save';
 import { stageGroundUri } from './survivors-equipment-art';
 
 const HERO = SIGNAL_WATCH_KEY_ART;
 function entryGround(): string {
   try {
-    return stageGroundUri(resumePatrolStage(localStorage.getItem(LAST_PATROL_STAGE_KEY),
+    const stage = resumePatrolStage(localStorage.getItem(LAST_PATROL_STAGE_KEY),
       parseSave(localStorage.getItem('psi.survivors.unlocked_stages')),
-      parseSave(localStorage.getItem('psi.survivors.stage_stars'))));
-  } catch { return stageGroundUri('stage_01'); }
+      parseSave(localStorage.getItem('psi.survivors.stage_stars')));
+    return stage === 'stage_01' ? NIGHT_GATE : stageGroundUri(stage);
+  } catch { return NIGHT_GATE; }
 }
 
 function preloadImage(uri: string, attempt = 0): Promise<void> {

@@ -12,7 +12,7 @@ try{
   await page.emulateMedia({reducedMotion:'reduce'});
   await page.goto(process.env.PSI_PREVIEW_URL||'http://127.0.0.1:5196',{waitUntil:'networkidle'});await page.locator('button.rg-card.is-watch,button.is-survivors-entry').first().click();
   await page.emulateMedia({reducedMotion:'no-preference'});
-  await page.getByRole('button',{name:storeText.briefBrowse,exact:true}).click();
+  await page.getByRole('button',{name:storeText.shopEntry,exact:true}).click();
   await page.getByRole('tab',{name:'착용 미리보기',exact:true}).click();
   for(const [slot,id] of [['계도 전달','broadcast_crown'],['대응 방식','sync_gauntlet'],['보급·출동','extraction_pack'],['생존 지원','shock_mantle'],['동행 지원','inspection_wing'],['현장 전술','barrier_forge']])await page.getByLabel(slot,{exact:true}).selectOption(id);
   await page.waitForFunction(()=>!document.querySelector('.survivors-fitting-art figcaption'));

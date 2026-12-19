@@ -14,6 +14,7 @@ import {lateThreatVariant} from './survivors-late-threats';
 import {workfaceSpecies,workfaceSpeedScale} from './survivors-workface-roster';
 import { createFieldTactics, requestFieldSupport, placeControlLine, tickFieldTactics, controlLineSpeed } from './survivors-field-tactics';
 import operationText from '../../content/localization/survivors-operation-ko.json';
+import { openRelay, tickRelay } from './survivors-relay';
 import { operationProgress, recordOperationControls } from './survivors-operation';
 import { advanceBossPhase, bossPattern, bossCoreFloor, bossCoreStatus,bossCycleFloor } from './survivors-boss-pattern';
 import { bossGameplayForStage } from './survivors-boss-gameplay';
@@ -857,8 +858,9 @@ export class SurvivorsEngine {
     }
   }
 
-  start() {
+  start(withRelay = false) {
     if (this.state.phase === 'ready') {
+      if (withRelay) this.state.relay = openRelay(this.state);
       this.state.phase = 'playing';
     }
   }
@@ -1130,6 +1132,7 @@ export class SurvivorsEngine {
     const hpBefore=this.state.player.hp;
     tickPremiumGear(this.state,effectiveDt);
     this.updatePlayer(effectiveDt, input);
+    if (tickRelay(this.state, effectiveDt)) this.emitAudio('support', this.state.player.x, this.state.player.y);
     tickFieldTactics(this.state,effectiveDt,(x,y)=>{
       for(const [offset,kind] of [[-18,'field_rations'],[18,'radio_battery']] as const) {
         this.state.drops.push({id:this.genId('field_support'),x:Math.max(20,Math.min(WORLD_WIDTH-20,x+offset)),y:Math.max(20,Math.min(WORLD_HEIGHT-20,y)),exp:0,isHeal:false,itemKind:kind});
