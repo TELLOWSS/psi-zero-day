@@ -1,8 +1,9 @@
 import * as T from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {Parts,ice,amber} from './models';
+import type {Site} from '../../engine/watch-campaign';
 
-export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:boolean){
+export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:boolean,site:Site){
   const deck=new Reflector(new T.PlaneGeometry(35,28),{
     textureWidth:compact?320:640,textureHeight:compact?256:384,multisample:0,
     shader:{
@@ -20,7 +21,8 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
         varying vec4 proj;
         varying vec3 world;
         uniform sampler2D tDiffuse,rough;
-        uniform float clock,flash;
+        uniform float clock,flash,sector;
+        uniform vec3 tint;
         uniform vec2 player;
         float line(float d,float w){return 1.-smoothstep(w,w+.024,abs(d));}
         void main(){
@@ -60,6 +62,20 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
           float r=length(p-player);
           col+=vec3(.04,.38,.48)*(.38+flash)*exp(-r*.95);
           col+=vec3(.045,.27,.44)*pow(1.-abs(view.y),3.);
+          col*=tint;
+          if(sector==1.) {
+            float tracks=line(x-1.2,.055)+line(x-1.5,.04);
+            col*=.53+.2*step(.7,fract(z*1.45));
+            col+=tracks*vec3(.29,.31,.35);
+          }else if(sector==2.) {
+            col*=.86+.28*step(.9,fract(p.x*.18));
+          }else if(sector==3.){
+            col+=vec3(.07,.31,.17)*line(x-3.3,.048)*step(.38,fract(z*.93));
+          }else if(sector==4.){
+            col=mix(col,base*vec3(2.1,.83,.64),.45);
+          }else if(sector==5.){
+            col+=vec3(.07,.12,.15)*step(.78,fract((p.x+p.y)*5.))*step(.85,fract((p.x-p.y)*5.));
+          }
           gl_FragColor=vec4(col,1.);
           #include <colorspace_fragment>
         }`
@@ -69,10 +85,16 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
   slabs.wrapS=slabs.wrapT=T.RepeatWrapping;slabs.anisotropy=4;
   const uniforms=(deck.material as T.ShaderMaterial).uniforms;
   uniforms.rough!.value=slabs;
+  const palettes={
+    harbor:[0,1,1,1],tunnel:[1,1.5,.82,.48],tower:[2,1.72,.75,1.3],
+    plant:[3,.4,1.13,.64],demolition:[4,2.1,.68,.31],offshore:[5,.57,1.04,1.36]
+  } as const;
+  const [sector,r,g,b]=palettes[site];
+  uniforms.sector={value:sector};uniforms.tint={value:new T.Vector3(r,g,b)};
   scene.add(deck);
   harbor.colorSpace=T.SRGBColorSpace;
   const skyline=new T.Mesh(new T.PlaneGeometry(148,83),new T.MeshBasicMaterial({map:harbor,fog:false}));
-  skyline.position.set(0,23,-50);scene.add(skyline);
+  skyline.position.set(0,site==='harbor'?23:site==='tower'?7:1,-50);scene.add(skyline);
   const structure=new Parts(),lit=new Parts();
   const steel=0x395064,dark=0x172436,rail=0xe48d23,paint=0xa93910;
   const lamps:{x:number;y:number;z:number;color:number}[]=[];
@@ -80,7 +102,8 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
     lamps.push({x,y,z,color});lit.box(x,y,z,.49,.125,.19,color);
   };
   for(const s of [-1,1]){
-    // Two gantries, lattice bracing, vertical service pipes and suspended cables.
+    // The north extraction frame is shared. The surrounding work structures change with the site.
+    if(site==='harbor'){
     for(const z of [-11.8,1,11.8]){
       const x=s*13.3;
       for(const a of [-1,1]){
@@ -112,6 +135,35 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
         }
       }
     }
+    }else for(let j=-2;j<=2;j++){
+      const z=j*5.5,x=s*13.65;
+      if(site==='tunnel'){
+        structure.box(x,4,z,1,10,5.5,steel);
+        for(let i=0;i<4;i++)structure.tube(x-s*.65,.8+i*.39,z,.14,.14,5.5,dark,Math.PI/2);
+        structure.box(x-s*.5,4,z,.57,10,.38,dark);
+        lit.box(x-s*.87,2.6,z,.09,.18,3.5,amber);lamp(x-s*.94,2.6,z,amber);
+      }else if(site==='plant'){
+        structure.tube(x+s*1.6,6,z,2,2,12,steel);
+        for(let i=0;i<5;i++)structure.tube(x+s*1.6,1+i*2.3,z,2.1,2.1,.26,i%2?rail:dark);
+        structure.tube(x,2,z,.28,.28,5.5,rail,Math.PI/2);
+        lamp(x-s*.6,1.48,z,0x22ffaf);
+      }else if(site==='demolition'){
+        for(let i=0;i<9;i++)structure.box(x+s*.91*(i%3),.28+.38*Math.floor(i/3),z+i%2,.82,.62,1.33,0x725446,i*.12,i*.16);
+        structure.box(x,2.2,z-2,.62,4.4,.64,steel);
+        for(let k=0;k<3;k++)structure.tube(x+k*.18-.16,5,z-2,.036,.036,2.33,dark);
+        lamp(x,3.93,z-1.62,amber);
+      }else if(site==='tower'){
+        structure.box(x,6,z,.45,14,.63,dark);
+        structure.line([x,0,z],[x,5,z+5.5],.18,steel);
+        for(let k=0;k<3;k++)structure.box(x,.5+k*.43,z,.08,.07,5.5,rail);
+        lamp(x,4,z+.34,0xff6379);
+      }else{
+        structure.tube(x,1.33,z,.61,.66,2.66,paint);
+        structure.tube(x,2.36,z,.66,.66,.36,0xeeeeee);
+        structure.tube(x,1.1,z,.068,.068,5.5,rail,Math.PI/2);
+        lamp(x,2.75,z,ice);
+      }
+    }
     for(let i=0;i<19;i++){
       const x=s*(1.8+i*.62);
       structure.box(x,.26,-11.7,.6,.51,.66,i%2?dark:rail);
@@ -127,6 +179,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
       if(i%2)lamp(12.67*s,.41,z,s<0?ice:amber);
     }
   }
+  if(site==='harbor'||site==='tunnel'){
   structure.box(0,9,-11.82,28,.98,.88,paint);
   for(let i=-13;i<=13;i++){
     structure.line([i,8.51,-11.36],[i+.94,9.45,-11.36],.105,rail);
@@ -135,6 +188,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
   for(const y of [0,.51,1.33]){
     const path=(j:number)=>[j,7.97-Math.sin((j+13)*Math.PI/26)*(2+y),-11.4-y];
     for(let j=-13;j<13;j++)structure.line(path(j),path(j+1),.036,dark);
+  }
   }
   for(const s of [-1,1])for(let i=-3;i<=3;i++){
     const z=i*3.2;

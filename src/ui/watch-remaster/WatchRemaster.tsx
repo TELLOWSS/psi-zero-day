@@ -1,49 +1,95 @@
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
-import {ArrowRight,ArrowLeft,AudioLines,ChevronRight,Cross,Pause,RadioTower,Shield,VolumeX,Zap} from 'lucide-react';
-import {WestGate,bossHp,holdTime,totalTime,type Cue} from '../../engine/watch-remaster';
+import {ArrowRight,ArrowLeft,AudioLines,ChevronRight,Cross,Pause,Shield,VolumeX,Zap} from 'lucide-react';
+import {WestGate,holdTime,totalTime,type Point} from '../../engine/watch-remaster';
 import copy from '../../../content/localization/watch-remaster-ko.json';
 import './watch.css';
+import './operations.css';
+import {readRecords,saveClear,sites,type Gear,type Site} from '../../engine/watch-campaign';
+import {Soundtrack,loadMix,saveMix,type Scene} from './score';
+import {Badges,Brief,Draft,SiteMenu,MixPanel} from './Operations';
 
-type Mode='loading'|'brief'|'run'|'paused'|'result'|'error';
+type Mode='loading'|'menu'|'draft'|'brief'|'run'|'paused'|'result'|'error';
 type View=ReturnType<typeof import('./renderer').createView>;
 const recordKey='psi.watch.remaster.west.v1';
 const readBest=()=>{try{return Number(localStorage.getItem(recordKey))||0}catch{return 0}};
 function format(n:number){return String(n).padStart(2,'0')}
-function tone(ctx:AudioContext,kind:Cue['kind']){
-  const osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime;
-  const hz={beam:920,alarm:380,burst:133,hit:123,dash:230,pulse:210,aid:570,power:680,strike:92,clear:980}[kind];
-  const bright=kind==='aid'||kind==='power'||kind==='clear';
-  const length=bright?.48:kind==='beam'?.083:.24;
-  osc.type=kind==='alarm'?'square':'triangle';
-  osc.frequency.setValueAtTime(hz,t);osc.frequency.exponentialRampToValueAtTime(hz*(bright?1.5:.23),t+length);
-  gain.gain.setValueAtTime(kind==='alarm'||kind==='beam'?.035:.13,t);
-  gain.gain.exponentialRampToValueAtTime(.0001,t+length);
-  osc.connect(gain).connect(ctx.destination);osc.start();osc.stop(t+length);
+const campaignKey='psi.watch.remaster.campaign.v2';
+function loadRecords(){
+  try{return readRecords(JSON.parse(localStorage.getItem(campaignKey)??'{}'))}
+  catch{return {}}
 }
-
-export function WatchRemaster({muted,close}:{muted:boolean;close:()=>void}){
+function musicFor(mode:Mode,g:WestGate):Scene{
+  if(mode==='paused'||mode==='error'||mode==='loading')return 'paused';
+  if(mode==='result')return g.status==='clear'?'clear':'loss';
+  if(mode==='draft')return 'draft';
+  if(mode!=='run')return 'brief';
+  if(g.boss)return 'boss';
+  if(g.objective==='exit')return 'escape';
+  return g.wave>0||g.hazardActive?'threat':'field';
+}
+type Props={muted:boolean;close:()=>void};
+export function WatchRemaster(props:Props){
+  const [site,setSite]=useState<Site>('harbor');
+  const [enabled,setEnabled]=useState(()=>{try{return localStorage.getItem('psi.watch.remaster.quiet')!=='1'}catch{return true}});
+  return <Mission {...props} key={site} site={site} select={setSite} enabled={enabled} setEnabled={v=>{
+    setEnabled(v);try{localStorage.setItem('psi.watch.remaster.quiet',v?'0':'1')}catch{/* session only */}
+  }}/>;
+}
+function Mission({muted,close,site,select,enabled,setEnabled}:Props&{site:Site;select:(id:Site)=>void;enabled:boolean;setEnabled:(v:boolean)=>void}){
   const dialog=useRef<HTMLDialogElement>(null),canvas=useRef<HTMLCanvasElement>(null);
-  const [game]=useState(()=>({current:new WestGate()}));
+  const [records,setRecords]=useState(loadRecords);
+  const latest=useRef(records);
+  const allowed=useRef(enabled&&!muted);
+  const [game]=useState(()=>({current:new WestGate(site,1,records)}));
+  const [mix,setMix]=useState(loadMix);
+  const [mixOpen,setMixOpen]=useState(false);
+  const openRef=useRef(false);
+  const wasPlaying=useRef(false);
   const view=useRef<View|null>(null);
-  const audio=useRef<AudioContext|null>(null),sound=useRef(!muted);
-  const [enabled,setEnabled]=useState(!muted);
+  const audio=useRef<Soundtrack|null>(null);
   const [mode,setMode]=useState<Mode>('loading'),current=useRef<Mode>('loading');
   const [,paint]=useState(0);
-  const [best,setBest]=useState(readBest);
+  const [legacy]=useState(readBest);
+  const best=Math.max(records[site]?.best??0,site==='harbor'?legacy:0);
   const keys=useRef(new Set<string>()),input=useRef({x:0,z:0,dash:false,pulse:false});
   const joy=useRef({id:-1,x:0,y:0});
   function switchMode(next:Mode){
     keys.current.clear();joy.current.id=-1;
     input.current={x:0,z:0,dash:false,pulse:false};
-    current.current=next;setMode(next);
+    current.current=next;setMode(next);audio.current?.scene(musicFor(next,game.current),site);
   }
-  function unlock(){
-    if(!sound.current||!window.AudioContext)return;
-    try{audio.current??=new AudioContext();void audio.current.resume()}catch{/* Audio is optional. */}
+  function unlock(force=false){
+    if(muted||(!force&&!enabled)||!window.AudioContext)return;
+    try{
+      audio.current??=new Soundtrack(mix);
+      audio.current.scene(musicFor(current.current,game.current),site);
+      audio.current.resume();
+    }catch{/* Keep gameplay available if this device has no audio context. */}
+  }
+  function mixer(open:boolean){
+    if(open){
+      wasPlaying.current=current.current==='run';
+      if(wasPlaying.current)switchMode('paused');
+      unlock();
+      if(current.current==='paused')audio.current?.scene('draft',site);
+    }else if(wasPlaying.current)switchMode('run');
+    else if(current.current==='paused')audio.current?.scene('paused',site);
+    openRef.current=open;setMixOpen(open);
   }
   function start(){
-    game.current=new WestGate();unlock();switchMode('run');
+    game.current=new WestGate(site,Math.floor(Math.random()*1000000),records);unlock();switchMode('run');
   }
+  function pick(item:Gear){
+    if(game.current.equip(item))switchMode('run');
+  }
+  function choose(id:Site){
+    if(site===id){game.current=new WestGate(site,1,latest.current);switchMode('brief')}
+    else select(id);
+  }
+  useEffect(()=>{
+    allowed.current=enabled&&!muted;
+    if(!allowed.current)audio.current?.mute();
+  },[muted,enabled]);
   useEffect(()=>{
     const box=dialog.current!,el=canvas.current!;
     box.showModal();
@@ -52,9 +98,18 @@ export function WatchRemaster({muted,close}:{muted:boolean;close:()=>void}){
     resize.observe(el);
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const pause=()=>{if(current.current==='run')switchMode('paused')};
-    const hide=()=>{if(document.hidden)pause()};
+    const hide=()=>{
+      if(document.hidden){pause();audio.current?.mute()}
+      else if(allowed.current)audio.current?.resume();
+    };
     const lost=()=>switchMode('error');
     function down(e:KeyboardEvent){
+      if(openRef.current)return;
+      if(current.current==='draft'){
+        const option=game.current.choices[Number(e.key)-1];
+        if(option&&!e.repeat){e.preventDefault();pick(option)}
+        return;
+      }
       if(current.current==='paused'&&(e.code==='Escape'||e.code==='KeyP')){
         e.preventDefault();if(!e.repeat)switchMode('run');return;
       }
@@ -79,19 +134,20 @@ export function WatchRemaster({muted,close}:{muted:boolean;close:()=>void}){
         const u=input.current,before=g.time;
         g.step(dt,{x:u.x+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),z:u.z+held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),dash:u.dash,pulse:u.pulse});
         u.dash=u.pulse=false;
-        if(sound.current&&audio.current){
-          const played=new Set<string>();
-          for(const cue of g.effects)if(cue.time>before&&!played.has(cue.kind)){
-            tone(audio.current,cue.kind);played.add(cue.kind);
-          }
-        }
+        audio.current?.tick(g,before);
+        if(!g.choices.length&&g.status==='active')audio.current?.scene(musicFor('run',g),site);
         if(g.status!=='active'){
-          if(g.status==='clear'&&g.score>readBest()){
-            setBest(g.score);
-            try{localStorage.setItem(recordKey,String(g.score))}catch{/* Private storage. */}
+          if(g.status==='clear'){
+            const updated=saveClear(latest.current,site,g.stars,g.score);
+            latest.current=updated;
+            setRecords(updated);
+            try{
+              localStorage.setItem(campaignKey,JSON.stringify(updated));
+              if(site==='harbor'&&g.score>readBest())localStorage.setItem(recordKey,String(g.score));
+            }catch{/* Private storage. */}
           }
           switchMode('result');
-        }
+        }else if(g.choices.length)switchMode('draft');
       }
       if(m==='brief'||m==='run'||resized){
         resized=false;
@@ -107,11 +163,13 @@ export function WatchRemaster({muted,close}:{muted:boolean;close:()=>void}){
     window.addEventListener('keyup',up,true);
     void import('./renderer').then(async mod=>{
       if(disposed)return;
-      const images=await mod.loadPort();
+      const images=await mod.loadPort(site);
       if(disposed){images.forEach(tex=>tex.dispose());return}
-      view.current=mod.createView(el,images,reduced);
+      view.current=mod.createView(el,images,reduced,site);
       view.current.render(game.current,0,.1,true,0);
-      switchMode('brief');raf=requestAnimationFrame(frame);
+      switchMode('brief');
+      if(navigator.userActivation?.hasBeenActive&&allowed.current&&!document.hidden)unlock();
+      raf=requestAnimationFrame(frame);
     }).catch(err=>{if(!disposed){console.error(err);lost()}});
     return ()=>{
       disposed=true;cancelAnimationFrame(raf);resize.disconnect();
@@ -133,9 +191,15 @@ export function WatchRemaster({muted,close}:{muted:boolean;close:()=>void}){
   };
   const g=game.current,left=Math.ceil(totalTime-g.time);
   const active=mode==='run';
+  const side:{point:Point;label:string}[]=[];
+  if(g.showWorker&&g.rescue==='waiting')side.push({point:g.worker,label:copy.rescue});
+  if(g.showPanel)side.push({point:g.panel,label:copy.sites[site][4]!});
+  const order=g.weak>0&&g.boss?copy.weak:g.hazardActive?copy.sites[site][3]:
+    g.rescue==='escort'&&g.objective!=='exit'?copy.escort:
+    g.objective==='sweep'?(g.wave===1?copy.rescueHint:copy.panelHint):g.secondPhase?copy.phase:copy[g.objective];
   const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
   return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode}
-    onCancel={e=>{e.preventDefault();if(active)switchMode('paused');else if(mode!=='paused')close()}}>
+    onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(active)switchMode('paused');else if(mode==='menu')choose(site);else if(mode!=='paused'&&mode!=='draft')close()}}>
     <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
       if(!active||joy.current.id!==-1)return;
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
@@ -143,39 +207,48 @@ export function WatchRemaster({muted,close}:{muted:boolean;close:()=>void}){
     <div className="wr-shade"/>
     <header>
       {active?<div className="wr-hp"><Shield size={18}/><b>{g.player.hp}</b>
-        <progress aria-label={copy.health} value={g.player.hp} max={100}/>
-      </div>:<button type="button" onClick={close}><ArrowLeft size={19}/>{copy.leave}</button>}
+        <progress aria-label={copy.health} value={g.player.hp} max={g.maxHP}/>
+      </div>:<button type="button" onClick={()=>mode==='menu'?choose(site):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
       {active&&<time aria-label={copy.clock}>{format(Math.floor(left/60))}:{format(left%60)}</time>}
       <div>
-        {!muted&&<button aria-label={copy.sound} aria-pressed={enabled} onClick={()=>{
-          sound.current=!sound.current;setEnabled(sound.current);unlock();
-        }}>{enabled?<AudioLines size={18}/>:<VolumeX size={18}/>}</button>}
+        {!muted&&<button aria-label={copy.mix} aria-expanded={mixOpen} onClick={()=>mixer(!mixOpen)}>
+          {enabled?<AudioLines size={18}/>:<VolumeX size={18}/>}</button>}
         {active&&<button aria-label={copy.pause} onClick={()=>switchMode('paused')}><Pause size={18}/></button>}
       </div>
     </header>
-    {(mode==='brief'||mode==='loading'||mode==='error')&&<section className="wr-brief">
-      <small><RadioTower size={16}/>{copy.series} <b>{copy.tag}</b></small>
-      <h1>{copy.title}</h1>
-      <strong>{copy.sector}</strong>
-      {mode!=='brief'?<p role="status">{mode==='error'?copy.failed:copy.loading}</p>:<>
-        <p>{copy.intro}<br/>{copy.rule}</p>
-        <button className="wr-go" onClick={start}>{copy.start}<ArrowRight/></button>
-        <footer>{copy.independent}{best>0?'  /  '+copy.best+' '+best:''}</footer>
-      </>}
+    {mixOpen&&<div className="wr-mix-layer"><MixPanel site={site} enabled={enabled} mix={mix} update={m=>{
+      setMix(m);audio.current?.setMix(m);saveMix(m);
+    }} toggle={()=>{
+      if(enabled)audio.current?.mute();else unlock(true);
+      setEnabled(!enabled);
+    }} close={()=>mixer(false)}/></div>}
+    {(mode==='loading'||mode==='error')&&<section className="wr-brief">
+      <p role="status">{mode==='error'?copy.failed:copy.loading}</p>
     </section>}
+    {mode==='brief'&&<Brief site={site} best={best} showMenu={()=>switchMode('menu')} start={start}/>}
+    {mode==='menu'&&<SiteMenu site={site} records={records} select={choose}/>}
+    {mode==='draft'&&<Draft g={g} pick={pick}/>}
     {active&&<>
       {g.effects.some(e=>e.kind==='hit'&&g.time-e.time<.24)&&<div className="wr-damage"/>}
       <div className="wr-order">
-        <b>{copy.wave} {g.wave}/3</b> {recent?(recent.kind==='aid'?copy.heal:copy.upgrade):copy[g.objective]}
-        {g.boss&&<progress aria-label={copy.heavy} max={bossHp} value={g.boss.hp}/>}
+        <b>{copy.wave} {g.wave}/3</b> {recent?(recent.kind==='aid'?copy.heal:copy.upgrade):order}
+        {g.boss&&<><strong>{copy.sites[site][6]}</strong><progress aria-label={copy.sites[site][6]} max={g.heavyHP} value={g.boss.hp}/></>}
       </div>
+      {g.hazardActive&&<div className={'wr-hazard wr-'+site}/>}
+      <Badges g={g}/>
+      {side.map(({point,label})=>{
+        const pos=view.current!.project(point);
+        return <div key={label} className="wr-marker wr-side" style={{left:pos.x+'%',top:pos.y+'%'}}>
+          {pos.off?<ChevronRight size={15} style={{transform:'rotate('+pos.angle+'rad)'}}/>:<Shield size={14}/>}{label}
+        </div>;
+      })}
       {g.targets.map((target,i)=>{
         const pos=view.current!.project(target);
         if(g.boss&&!pos.off)return null;
         return <div key={i} className="wr-marker" data-type={g.boss?'boss':i?'power':'aid'}
           style={{left:pos.x+'%',top:pos.y+'%',marginTop:g.channel===i?'-13vh':0}}>
           {pos.off?<ChevronRight style={{transform:'rotate('+pos.angle+'rad)'}}/>:i?<Zap size={16}/>:<Cross size={16}/>}
-          {g.boss?copy.heavy:g.objective==='exit'?copy.north:i?copy.power:copy.aid}
+          {g.boss?copy.sites[site][6]:g.objective==='exit'?copy.north:i?copy.power:copy.aid}
           {g.channel===i&&<progress value={g.progress} max={holdTime}/>}
         </div>;
       })}
@@ -191,14 +264,20 @@ export function WatchRemaster({muted,close}:{muted:boolean;close:()=>void}){
         </button>
       </div>
     </>}
-    {(mode==='result'||mode==='paused')&&<section className="wr-end">
+    {!mixOpen&&(mode==='result'||mode==='paused')&&<section className="wr-end">
       <small>{copy.series} / {copy.tag}</small>
       <h2>{mode==='paused'||g.status==='active'?copy.pause:copy[g.status]}</h2>
       <p>{copy.wave} {g.wave}/3　 {copy.count} {g.kills}　 {copy.score} {g.score}</p>
       <p>{mode==='paused'?copy.help:copy.record+' '+best}</p>
+      {mode==='result'&&<p className="wr-stars">{g.status==='clear'?'★'.repeat(g.stars)+'☆'.repeat(3-g.stars):''}　{copy.objectives}</p>}
+      {mode==='paused'&&g.loot.length>0&&<p>{g.loot.map(k=>copy.gear[k][0]).join(' · ')}</p>}
+      <div className="wr-row">
       <button className="wr-go" onClick={()=>mode==='paused'?switchMode('run'):start()}>
         {mode==='paused'?copy.resume:copy.retry}<ArrowRight/>
       </button>
+      {mode==='result'&&g.status==='clear'&&sites.indexOf(site)<5&&<button onClick={()=>choose(sites[sites.indexOf(site)+1]!)}>{copy.next}</button>}
+      {mode==='result'&&<button onClick={()=>switchMode('menu')}>{copy.lobby}</button>}
+      </div>
     </section>}
   </dialog>;
 }

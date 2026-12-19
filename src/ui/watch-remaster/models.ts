@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {dashPeriod, type WestGate} from '../../engine/watch-remaster';
+import {dashPeriod, type WestGate, type Point} from '../../engine/watch-remaster';
 
 // Batch painted parts by articulation, not by paint colour.
 export class Parts {
@@ -114,8 +114,11 @@ export function officer(parent:T.Object3D){
     return {upper,lower,shoulder,elbow,s};
   });
   let phase=0,blend=0,yaw=Math.PI;
-  return (g:WestGate,t:number,dt:number,brief:boolean)=>{
-    const p=g.player,fast=g.dash>dashPeriod-.16;
+  return (g:WestGate,t:number,dt:number,brief:boolean,escort?:Point)=>{
+    const p=escort?{...escort,yaw:Math.atan2(g.player.x-escort.x,g.player.z-escort.z),moving:g.rescue==='escort'&&g.player.moving}:g.player;
+    const fast=!escort&&g.dash>dashPeriod-.16;
+    root.visible=!escort||g.showWorker||g.rescue==='escort';
+    if(escort)root.scale.setScalar(.91);
     blend=T.MathUtils.damp(blend,p.moving||fast?1:0,18,dt);
     phase+=dt*blend*15.6;
     const aim=brief?Math.PI+.52:p.yaw;
@@ -133,7 +136,7 @@ export function officer(parent:T.Object3D){
   };
 }
 
-export function drone(heavy=false,friendly=false){
+export function drone(heavy=false,friendly=false,variant=0){
   const frame=new T.Group(),b=new Parts(),light=new Parts();
   const color=friendly?ice:red;
   b.box(0,0,0,.66,.28,.59,ink);
@@ -168,6 +171,16 @@ export function drone(heavy=false,friendly=false){
       b.tube(s*.266,-.23,-.15,.102,.125,.197,carbon);
       light.tube(s*.266,-.331,-.15,.117,.108,.05,color);
     }
+  }
+  if(heavy){
+    const paint=[orange,0xffc747,0xb373ff,0x30dc9c,0xff4126,0x228dff][variant]!;
+    for(const s of [-1,1]){
+      b.box(s*.32,.27,0,.042,.11,.46,paint);
+      if(variant===1||variant===5)b.tube(.27*s,.5,.16,.026,.045,.46,paint);
+      if(variant===2||variant===5)b.box(.34*s,.35,0,.3,.04,.23,paint,0,.65*s);
+      if(variant===3||variant===4)b.tube(s*.29,-.31,.17,.15,.146,.46,paint);
+    }
+    for(let k=0;k<=variant;k++)light.box(.05*k-.025*variant,.25,0,.023,.03,.108,paint);
   }
   b.build(frame);light.build(frame,true);
   return frame;

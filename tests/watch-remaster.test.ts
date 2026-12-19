@@ -15,6 +15,7 @@ describe('West Gate remaster',()=>{
     run(g,.7);
     expect(g.links).toEqual(['power']);
     expect(g.charge).toBe(100);
+    expect(g.equip(g.choices[0]!)).toBe(true);
     Object.assign(g.player,stations[0][0]);run(g,2);
     expect(g.player.hp).toBe(49);
     expect(g.wave).toBe(1);
@@ -22,6 +23,7 @@ describe('West Gate remaster',()=>{
   it.each([0,1,2,3,4,5,6,7])('supports an input-only clear on relay route %i',route=>{
     const g=new WestGate();
     for(let frame=0;frame<totalTime*60&&g.status==='active';frame++){
+      if(g.choices.length)g.equip(g.choices[0]!);
       let target:Point|undefined;
       if(g.objective==='relay')target=g.targets[(route>>g.wave)&1];
       if(g.objective==='exit')target=gate;
