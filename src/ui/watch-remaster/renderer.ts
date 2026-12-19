@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {radius,type Point,type WestGate} from '../../engine/watch-remaster';
-import {drone,officer,ice,amber,red,Parts} from './models';
+import {drone,officer,ice,amber,red,Parts,rotors} from './models';
 import {quay} from './quay';
 
 export function loadPort(){
@@ -54,6 +54,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     scene.add(model);
     return {model,disk:shadow(heavy?5:2.2),lamp:glow(red,heavy?4:1.6),mark:flat(new T.RingGeometry(.95,1,32),red,.64)};
   });
+  const spin=rotors(scene),vehicles=[buddy,...enemies.map(o=>o.model)];
+  const heavyParts=vehicles[vehicles.length-1]!.children.filter((o):o is T.Mesh<T.BufferGeometry,T.Material>=>o instanceof T.Mesh);
+  for(const part of heavyParts)part.material.transparent=true;
   function zone(color:number){
     const group=new T.Group(),beacon=new Parts();
     scene.add(group);
@@ -93,7 +96,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   sparksMesh.frustumCulled=false;scene.add(sparksMesh);
   const steam=Array.from({length:compact?9:18},()=>glow(0x98dcf9,3));
   const v=new T.Vector3(),up=new T.Vector3(0,1,0);
-  let aspect=1,lastW=0,lastH=0,slow=0,scale=1;
+  let aspect=1,lastW=0,lastH=0,slow=0,scale=1,crane=0;
   function project(target:Point){
     v.set(target.x,.75,target.z).project(camera);
     if(v.z>1){v.x*=-1;v.y=-5}
@@ -119,12 +122,14 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     const shake=hit&&!reduced?.128*Math.max(0,1-(g.time-hit.time)*4):0;
     const intro=brief?1:reduced?0:1-T.MathUtils.smoothstep(transition,0,1.4);
     const portrait=aspect<.8;
-    const lead=portrait?1.25:2.48;
+    const boss=g.boss;
+    crane=T.MathUtils.damp(crane,boss&&!reduced?1:0,3,dt);
+    const lead=(portrait?1.25:2.48)-crane*.87;
     const sway=reduced?0:Math.sin(t*.26);
     camera.fov=T.MathUtils.lerp(portrait?65:51,portrait?59:46,intro);
     camera.updateProjectionMatrix();
     camera.position.set(p.x+(portrait?1.35:1.75+sway*.46)*intro+shake*Math.sin(t*139),
-      T.MathUtils.lerp(portrait?8.5:6.25,portrait?1.6:1.52,intro)+shake*Math.cos(t*182),
+      T.MathUtils.lerp((portrait?8.5:6.25)+crane*3.75,portrait?1.6:1.52,intro)+shake*Math.cos(t*182),
       p.z+T.MathUtils.lerp(portrait?7.65:7.25,portrait?4.3:3.55,intro));
     camera.lookAt(p.x-(portrait?Math.min(.97,aspect*1.93):2.2)*intro,.28+intro*(portrait?.87:1.07),p.z-T.MathUtils.lerp(lead,portrait?.68:1.47,intro));
     suit(g,t,dt,brief);
@@ -140,12 +145,21 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       const o=enemies[d.heavy?10:index++]!;
       o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=true;
       const y=(d.heavy?2.14:1.16)+.135*Math.sin(t*4+d.id);
-      o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?2.36:.93);
+      o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?2.05:.93);
       o.model.rotation.set(d.hit>0?-.24:.08,Math.atan2(p.x-d.x,p.z-d.z),.11*Math.sin(t*4+d.id),'YXZ');
       o.disk.position.set(d.x,.019,d.z);o.mark.position.set(d.x,.042,d.z);
       o.mark.scale.setScalar(d.heavy?1.55:.62);
       o.lamp.position.set(d.x,y,d.z+.18);o.lamp.material.color.setHex(d.hit>0?0xffffff:red);
+      if(d.heavy){
+        // Distance to the camera-to-officer ray at rotor height.
+        const offset=(y-1)*(camera.position.z-p.z)/(camera.position.y-1);
+        const gap=Math.hypot(d.x-p.x,d.z-p.z-offset);
+        const opacity=.22+.78*T.MathUtils.smoothstep(gap,1.6,2.45);
+        for(const part of heavyParts)part.material.opacity=opacity;
+        o.lamp.material.opacity=opacity;
+      }
     }
+    spin(vehicles,reduced?0:t);
     zones.forEach((a,i)=>{
       const point=g.targets[i];
       a.group.visible=!!point&&!g.boss;
@@ -216,6 +230,8 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       }
     });
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
-    dock.deck.dispose();images.forEach(tex=>tex.dispose());halo.dispose();gl.dispose();
+    dock.deck.dispose();images.forEach(tex=>tex.dispose());halo.dispose();
+    scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
+    gl.dispose();
   }};
 }

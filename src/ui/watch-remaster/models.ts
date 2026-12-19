@@ -148,15 +148,49 @@ export function drone(heavy=false,friendly=false){
       b.box(s*.38,.041,.236*k,.504,.074,.091,slate,0,0,-k*s*.51);
       b.tube(s*.554,.105,k*.345,.169,.127,.174,carbon);
       light.tube(s*.554,.045,k*.345,.151,.145,.04,color);
-      b.tube(s*.554,.208,k*.345,.252,.247,.022,slate);
-      b.tube(s*.554,.243,k*.345,.057,.068,.054,orange);
+      const x=s*.554,z=k*.345;
+      b.tube(x,.217,z,.263,.263,.046,carbon);
+      b.tube(x,.243,z,.231,.231,.017,ink);
+      b.tube(x,.266,z,.053,.066,.048,orange);
+      b.tube(x,.296,z,.029,.029,.018,silver);
+      light.box(x,.278,z+.244,.084,.012,.025,color);
     }
     if(heavy){
       b.box(s*.42,0,0,.23,.46,.46,orange);
       b.box(s*.42,.19,.032,.32,.101,.43,ink);
       light.box(s*.42,0,.24,.079,.24,.02,color);
+      b.box(s*.303,.215,0,.047,.03,.428,ivory);
+      for(let i=-2;i<=2;i++)b.box(s*.421,.249,i*.061,.143,.018,.022,slate,0,0,.22*s);
+      b.box(s*.16,.218,-.116,.056,.029,.236,ink);
+      light.box(s*.16,.234,-.097,.025,.014,.142,color);
+      b.box(s*.19,.043,-.293,.15,.166,.077,slate);
+      light.box(s*.19,.046,-.34,.092,.055,.031,color);
+      b.tube(s*.266,-.23,-.15,.102,.125,.197,carbon);
+      light.tube(s*.266,-.331,-.15,.117,.108,.05,color);
     }
   }
   b.build(frame);light.build(frame,true);
   return frame;
+}
+
+// Spin all four blades per vehicle in one draw call.
+export function rotors(scene:T.Scene){
+  const blades=new T.InstancedMesh(new T.BoxGeometry(.439,.011,.047),new T.MeshPhongMaterial({color:silver}),48);
+  blades.frustumCulled=false;
+  scene.add(blades);
+  const hub=new T.Object3D();
+  return (models:T.Group[],t:number)=>{
+    let n=0;
+    for(const frame of models){
+      if(!frame.visible)continue;
+      frame.updateMatrix();
+      for(const s of [-1,1])for(const k of [-1,1]){
+        hub.position.set(.554*s,.263,k*.345);
+        hub.rotation.y=t*30*s*k+n;
+        hub.updateMatrix();
+        blades.setMatrixAt(n++,hub.matrix.premultiply(frame.matrix));
+      }
+    }
+    blades.count=n;blades.instanceMatrix.needsUpdate=true;
+  };
 }
