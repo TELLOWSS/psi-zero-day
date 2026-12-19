@@ -5,15 +5,15 @@
 .wr .wr-stars{color:var(--gold)}
 .wr .wr-order strong{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 7px);text-shadow:0 1px 4px #000;color:#ffdab6}
 .wr .wr-order{max-width:95vw;text-align:center;white-space:normal;word-break:keep-all}
-.wr-sites,.wr-draft{
+.wr-sites{
   position:absolute;inset:0;background:linear-gradient(120deg,#031625ec,#041021ba);
   display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
   padding:62px 5vw 16px;overflow:auto;touch-action:pan-y;
 }
-.wr-sites>small,.wr-draft>small{color:var(--mint);font:800 13px monospace;letter-spacing:.15em}
-.wr-sites h2,.wr-draft h2{font-size:clamp(25px,4vw,52px);line-height:1.1;letter-spacing:-.055em;margin:10px 0 3vh;color:white}
-.wr-sites>div,.wr-draft>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(960px,100%)}
-.wr-sites button,.wr-draft button{
+.wr-sites>small{color:var(--mint);font:800 13px monospace;letter-spacing:.15em}
+.wr-sites h2{font-size:clamp(25px,4vw,52px);line-height:1.1;letter-spacing:-.055em;margin:10px 0 3vh;color:white}
+.wr-sites>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(960px,100%)}
+.wr-sites button{
   display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;
   text-align:left;gap:6px;padding:clamp(12px,1.5vw,24px);position:relative;color:white;
   border-radius:7px;box-shadow:0 8px 32px #0004;transition:border-color .15s,background-color .15s;
@@ -21,21 +21,11 @@
 .wr-sites button{background-size:cover;background-position:center;height:clamp(90px,22vh,218px);text-shadow:0 2px 5px #000}
 .wr-sites button[aria-pressed=true]{border:2px solid var(--mint)}
 .wr-sites button small{color:#c9f6ff;font:800 clamp(10px,1vw,13px) monospace;letter-spacing:.09em}
-.wr-sites button b,.wr-draft button b{font-size:clamp(17px,1.9vw,26px);line-height:1.16;letter-spacing:-.04em}
+.wr-sites button b{font-size:clamp(17px,1.9vw,26px);line-height:1.16;letter-spacing:-.04em}
 .wr-sites button span{display:flex;gap:4px;color:var(--gold)}
-.wr-sites p,.wr-draft p{font-size:14px;margin:2vh 0 0;font-weight:700;color:#d0e5ef}
-.wr-sites p b,.wr-draft strong{color:var(--gold)}
+.wr-sites p{font-size:14px;margin:2vh 0 0;font-weight:700;color:#d0e5ef}
+.wr-sites p b{color:var(--gold)}
 .wr-sites footer{margin-top:6px;font-size:12px;color:#bdd6e2;word-break:keep-all}
-.wr-draft button{
-  border:1px solid #58969e;background:linear-gradient(140deg,#163b48,#071522 72%);
-  justify-content:flex-start;min-height:clamp(200px,31vh,275px);gap:12px;word-break:keep-all;
-}
-.wr-draft button[data-evolution=true]{background:linear-gradient(140deg,#534022,#211c21);border-color:#ffba59}
-.wr-draft button em{position:absolute;right:14px;top:10px;color:#bdebf6;font:800 14px monospace}
-.wr-draft button svg{color:var(--mint);width:36px;height:36px;margin-bottom:12px}
-.wr-draft button[data-evolution=true] svg{color:var(--gold)}
-.wr-draft span,.wr-draft strong{font-size:14px;line-height:1.4;font-weight:650}
-.wr-draft span{color:#d8e8f6}
 .wr-mix-layer{position:absolute;inset:0;z-index:9}
 .wr-mix{
   position:absolute;z-index:9;right:3vw;top:max(64px,calc(env(safe-area-inset-top) + 50px));
@@ -64,38 +54,29 @@
   .wr .wr-row{gap:6px}
   .wr .wr-row button,.wr .wr-row .wr-select{width:auto;font-size:13px;padding-inline:12px;gap:10px}
   .wr .wr-row button.wr-go{flex:1;white-space:nowrap}
-  .wr-sites>div,.wr-draft>div{gap:8px}
-  .wr-sites,.wr-draft{padding:54px 4vw 10px}
-  .wr-sites>small,.wr-draft>small{display:none}
-  .wr-sites h2,.wr-draft h2{margin:0 0 12px}
-  .wr-sites p,.wr-draft p,.wr-sites footer{font-size:11px;line-height:1.4}
+  .wr-sites>div{gap:8px}
+  .wr-sites{padding:54px 4vw 10px}
+  .wr-sites>small{display:none}
+  .wr-sites h2{margin:0 0 12px}
+  .wr-sites p,.wr-sites footer{font-size:11px;line-height:1.4}
   .wr-sites button{gap:4px;padding:10px}
-  .wr-draft button{gap:7px}
-  .wr-draft span,.wr-draft strong{font-size:12px}
 }
 @media(max-width:680px) and (orientation:portrait){
   .wr-sites>div{grid-template-columns:repeat(2,minmax(0,1fr))}
   .wr-sites button{height:clamp(92px,18vh,158px)}
   .wr-sites button b{font-size:15px}
-  .wr-draft>div{grid-template-columns:1fr}
-  .wr-draft button{padding:14px 14px 14px 64px;min-height:clamp(90px,16vh,128px);justify-content:center}
-  .wr-draft button svg{position:absolute;left:15px;width:30px;height:30px;margin:0}
-  .wr-draft button em{font-size:11px}
   .wr-badges{bottom:17vh}
 }
 @media(max-height:510px) and (orientation:landscape){
-  .wr-sites,.wr-draft{padding:8px 6vw}
+  .wr-sites{padding:8px 6vw}
   .wr-sites button{height:26vh;min-height:70px}
   .wr-sites button b{font-size:14px}
-  .wr-sites h2,.wr-draft h2{margin:0 0 8px;font-size:21px}
+  .wr-sites h2{margin:0 0 8px;font-size:21px}
   .wr-sites p,.wr-sites footer{margin:4px 0 0}
-  .wr-draft button{min-height:47vh;padding:10px}
-  .wr-draft button svg{width:26px;height:26px;margin:0}
   .wr-mix{top:10px;max-height:96dvh;padding:12px 16px}
   .wr-mix div{margin-top:6px}
   .wr-badges{bottom:19vh}
 }
-
 /* Keep the field visible while preparing. Use the full dialog for the six portraits. */
 .wr .wr-crew-button{display:flex;justify-content:flex-start;text-align:left;gap:12px;width:min(100%,385px);padding:5px 14px 5px 6px;margin:0 0 14px;border-left:3px solid var(--mint);background:linear-gradient(100deg,#102937f2,#03111fe0)}
 .wr-crew-button img{width:52px;height:52px;border-radius:3px;object-fit:cover;object-position:50% 20%;background:#224254}
@@ -125,8 +106,6 @@
 .wr-profile .wr-stats{color:var(--gold);margin:14px 0 6px;font-size:14px}
 .wr-profile>small{color:#c3d9e3;font-size:12px}
 .wr-profile .wr-go{width:100%;margin-top:26px}
-.wr-draft button[data-final=true]{background:linear-gradient(145deg,#26367b,#14182f);border-color:#b7c8ff}
-.wr-draft button[data-final=true] strong{color:#c7d6ff}
 @media(max-width:760px) and (orientation:portrait){
   .wr-crew{padding:62px 5vw 16px}
   .wr-crew-inner{grid-template-columns:1fr;gap:18px}
@@ -153,8 +132,6 @@
   .wr .wr-crew-button{padding:3px 8px;gap:8px;margin-bottom:6px;width:min(100%,300px)}
   .wr-crew-button img{height:36px;width:36px}
   .wr-crew-button b{font-size:13px}
-  .wr-draft button{gap:5px}
-  .wr-draft span,.wr-draft strong{font-size:11px}
 }
 @media(max-height:360px) and (orientation:landscape){
   .wr-brief>small,.wr-brief>strong{display:none}

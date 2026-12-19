@@ -38,8 +38,20 @@ export function draft(seed:number,owned:Gear[]){
     [deck[i],deck[n]]=[deck[n]!,deck[i]!];
   }
   // Keep the random alternatives, but never hide the last component of a build.
+  if(!owned.length){
+    return deck.filter((item,i)=>deck.indexOf(partnerFor(item).partner)>i);
+  }
   const pair=evolution(owned);
-  const match=pair?catalysts[pair]:deck.find(g=>evolution([...owned,g]));
+  if(pair&&owned.length===2){
+    const a=catalysts[pair],b=alternates[pair].item;
+    const other=deck.find(item=>item!==a&&item!==b)!;
+    return deck.filter(item=>item===a||item===b||item===other);
+  }
+  if(owned.length===2){
+    const completions=deck.filter(item=>evolution([...owned,item]));
+    return [...completions,...deck.filter(item=>!completions.includes(item))].slice(0,3);
+  }
+  const match=deck.find(g=>evolution([...owned,g]));
   if(match&&deck.includes(match)&&!deck.slice(0,3).includes(match))deck[1]=match;
   return deck.slice(0,3);
 }
@@ -85,7 +97,15 @@ export function partnerFor(item:Gear){
   return {path,partner:evolutions[path].find(id=>id!==item)!};
 }
 export const catalysts:Record<Evolution,Gear>={storm:'scanner',nova:'boost',aegis:'capacitor'};
-export function finalEvolution(items:Gear[]){
+export const alternates={
+  storm:{item:'capacitor',form:'salvo'},
+  nova:{item:'shield',form:'stasis'},
+  aegis:{item:'scanner',form:'repulse'}
+} as const;
+export type Final=Evolution|typeof alternates[Evolution]['form'];
+export function finalEvolution(items:Gear[]):Final|undefined{
   const pair=evolution(items);
-  return pair&&items.includes(catalysts[pair])?pair:undefined;
+  if(!pair)return;
+  if(items.includes(catalysts[pair]))return pair;
+  if(items.includes(alternates[pair].item))return alternates[pair].form;
 }

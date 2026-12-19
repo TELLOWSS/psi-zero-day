@@ -1,31 +1,14 @@
 import {Activity,ArrowRight,BatteryCharging,ChevronsRight,Crosshair,Headphones,Heart,RadioTower,Scan,ShieldCheck,Star,Zap} from 'lucide-react';
 import type {ReactNode} from 'react';
 import levels from '../../../content/localization/survivors-challenge-ko.json';
-import {catalysts,partnerFor,finalEvolution,type Difficulty,evolution,mastery,sites,type Gear,type Site,type Records} from '../../engine/watch-campaign';
+import {type Difficulty,mastery,sites,type Site,type Records} from '../../engine/watch-campaign';
 import type {WestGate} from '../../engine/watch-remaster';
 import c from '../../../content/localization/watch-remaster-ko.json';
 import type {Bus,Mix} from './score';
 
 const icons={split:Crosshair,boots:ChevronsRight,boost:Zap,capacitor:BatteryCharging,scanner:Scan,shield:ShieldCheck};
 export const numberOf=(site:Site)=>'0'+(sites.indexOf(site)+1);
-export function Draft({g,pick}:{g:WestGate;pick:(item:Gear)=>void}){
-  return <section className="wr-draft">
-    <small>{c.wave} 0{g.wave} / 03</small>
-    <h2>{c.pick}</h2>
-    <div>{g.choices.map((item,i)=>{
-      const Icon=icons[item],items=[...g.loot,item];
-      const combo=!g.combo&&evolution(items),final=finalEvolution(items);
-      const {path,partner}=partnerFor(item);
-      return <button key={item} data-evolution={!!combo||!!final} data-final={!!final} onClick={()=>pick(item)}>
-        <em>0{i+1}</em><Icon/><b>{c.gear[item][0]}</b><span>{c.gear[item][1]}</span>
-        {final?<strong>{c.ultimate} · {c.final[final]}</strong>:
-          combo?<strong>{c.evolve} · {c.evo[combo]}</strong>:
-          g.wave===1?<span>+ {c.gear[partner][0]} → {c.evo[path].split(' · ')[0]}</span>:null}
-      </button>;
-    })}</div>
-    <p>{g.combo?c.path+' · '+c.evo[g.combo].split(' · ')[0]+' + '+c.gear[catalysts[g.combo]][0]+' → '+c.final[g.combo].split(' · ')[0]:c.pickHelp}</p>
-  </section>;
-}
+export {Draft} from './Draft';
 
 export function SiteMenu({site,records,select,difficulty}:{difficulty:Difficulty;site:Site;records:Records;select:(s:Site)=>void}){
   const stats=mastery(records);

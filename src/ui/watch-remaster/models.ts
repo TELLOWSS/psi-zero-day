@@ -1,5 +1,6 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+import {maxEscorts,type Role} from '../../engine/watch-encounters';
 import type {Operator} from '../../engine/watch-campaign';
 import {type WestGate, type Point} from '../../engine/watch-remaster';
 
@@ -158,9 +159,10 @@ export function officer(parent:T.Object3D,operator?:Operator){
   };
 }
 
-export function drone(heavy=false,friendly=false,variant=0){
+export const beacons:Record<Role,number>={scout:red,lancer:0xff9927,mortar:0xe858ff,armor:0xffdd65};
+export function drone(heavy=false,friendly=false,variant=0,role:Role='scout'){
   const frame=new T.Group(),b=new Parts(),light=new Parts();
-  const color=friendly?ice:red;
+  const color=friendly?ice:beacons[role];
   b.box(0,0,0,.66,.28,.59,ink);
   b.box(0,.135,0,.59,.142,.46,friendly?ivory:orange);
   b.box(0,-.116,.26,.42,.23,.15,carbon);
@@ -204,13 +206,30 @@ export function drone(heavy=false,friendly=false,variant=0){
     }
     for(let k=0;k<=variant;k++)light.box(.05*k-.025*variant,.25,0,.023,.03,.108,paint);
   }
+  if(role==='lancer'){
+    for(const side of [-1,1]){
+      b.box(.24*side,0,.41,.13,.18,.78,orange,0,0,-side*.28);
+      light.box(.14*side,.095,.71,.07,.018,.24,color,0,0,-side*.28);
+    }
+  }else if(role==='armor'){
+    for(const side of [-1,1]){
+      b.box(side*.32,0,.35,.48,.57,.17,slate,0,0,side*.38);
+      light.box(side*.32,.09,.45,.46,.083,.04,color,0,0,side*.38);
+      b.box(side*.32,.02,-.14,.19,.48,.47,ink);
+    }
+  }else if(role==='mortar'){
+    b.tube(0,.36,0,.27,.18,.33,slate);
+    light.tube(0,.53,0,.26,.26,.06,color);
+    b.tube(0,.57,0,.15,.15,.03,ink);
+    for(const side of [-1,1])light.box(.22*side,.64,0,.04,.23,.04,color);
+  }
   b.build(frame);light.build(frame,true);
   return frame;
 }
 
 // Spin all four blades per vehicle in one draw call.
 export function rotors(scene:T.Scene){
-  const blades=new T.InstancedMesh(new T.BoxGeometry(.439,.011,.047),new T.MeshPhongMaterial({color:silver}),48);
+  const blades=new T.InstancedMesh(new T.BoxGeometry(.439,.011,.047),new T.MeshPhongMaterial({color:silver}),(maxEscorts+2)*4);
   blades.frustumCulled=false;
   scene.add(blades);
   const hub=new T.Object3D();

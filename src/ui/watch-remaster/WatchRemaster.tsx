@@ -210,9 +210,11 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
   const side:{point:Point;label:string}[]=[];
   if(g.showWorker&&g.rescue==='waiting')side.push({point:g.worker,label:copy.rescue});
   if(g.showPanel)side.push({point:g.panel,label:copy.sites[site][4]!});
-  const order=g.weak>0&&g.boss?copy.weak:g.hazardActive?copy.sites[site][3]:
+  const order=g.shields?copy.protectors+' ×'+g.shields:
+    g.boss&&g.attackName&&g.time<g.alertUntil?copy.moves[g.attackName]:
+    g.weak>0&&g.boss?copy.weak:g.hazardActive?copy.sites[site][3]:
     g.rescue==='escort'&&g.objective!=='exit'?copy.escort:
-    g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:copy.sweep):g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
+    g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:g.intense?copy.waveHint:copy.sweep):g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
   const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
   return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode}
     onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew')choose(site);else if(mode!=='paused'&&mode!=='draft')close()}}>
@@ -276,7 +278,7 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
       {joy.current.id>=0&&<div className="wr-stick" style={{left:joy.current.x,top:joy.current.y}}>
         <i style={{transform:'translate('+input.current.x*32+'px,'+input.current.z*32+'px)'}}/></div>}
       <div className="wr-controls">
-        <div><b>{copy.tutorial}</b><span>{copy.auto} · {copy.count} {g.kills}</span></div>
+        <div><b>{copy.tutorial}</b><span>{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
         <button disabled={g.dash>0} onClick={()=>input.current.dash=true}>
           <ChevronRight/>{copy.dash}<small>{g.dash>0?g.dash.toFixed(1):'SPACE'}</small>
         </button>
@@ -289,7 +291,7 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
       <small>{copy.crew[g.operator][0]} / {levels[g.difficulty]} ×{g.rules.reward}</small>
       <h2>{mode==='paused'||g.status==='active'?copy.pause:copy[g.status]}</h2>
       <p>{copy.wave} {g.wave}/3　 {copy.count} {g.kills}　 {copy.score} {g.score}</p>
-      <p>{mode==='paused'?copy.help:copy.record+' '+best}</p>
+      <p>{mode==='paused'?(g.intense?copy.eliteTip:copy.help):copy.record+' '+best}</p>
       {mode==='result'&&<p className="wr-stars">{g.status==='clear'?'★'.repeat(g.stars)+'☆'.repeat(3-g.stars):''}　{copy.objectives}</p>}
       {g.combo&&<p className="wr-stars">{g.final?copy.final[g.final]:copy.evo[g.combo]}</p>}
       {mode==='paused'&&g.loot.length>0&&<p>{g.loot.map(k=>copy.gear[k][0]).join(' · ')}</p>}
