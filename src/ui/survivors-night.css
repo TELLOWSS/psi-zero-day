@@ -208,7 +208,7 @@
 .night-intel .survivors-mission-brief {margin:0}
 .night-plan {border:1px solid #51737f;background:#0b2434;border-radius:6px;overflow:hidden}
 .night-overview {position:relative;aspect-ratio:14/9}
-.night-overview img {display:block;width:100%;height:100%;position:absolute}
+.night-room.survivors-ready-dialog[data-preflight] .night-overview .survivors-stage-preview {display:block;width:100%;height:100%;position:absolute;margin:0;float:none;object-fit:fill}
 .night-overview span {
   position:absolute;transform:translate(-50%,-50%);display:grid;place-items:center;
   width:30px;height:30px;background:#001625;border-radius:50%;color:var(--sea);

@@ -58,7 +58,7 @@ export function RelayMap({state, ground, night}: {
   const route = relayRoute(state.stage.stageNumber);
   return <section className="night-plan" aria-label={state.stage.name}>
     <div className="night-overview">
-      <img src={ground} alt={state.stage.name}/>
+      <img className="survivors-stage-preview" src={ground} alt={state.stage.name}/>
       {night && (['aid','power'] as const).map(channel=>{
         const {x,y} = r.stations[channel];
         return <span key={channel} data-channel={channel} aria-label={copy[channel]}

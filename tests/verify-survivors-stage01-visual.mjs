@@ -18,8 +18,10 @@ try {
   });
   await page.goto(process.env.PSI_PREVIEW_URL??'http://127.0.0.1:5173/',{waitUntil:'networkidle'});
   await page.locator('button.rg-card.is-watch,button.is-survivors-entry').click();
+  await page.locator('.night-more').click();
   await page.getByRole('button',{name:copy.briefBrowse,exact:true}).click();
   await page.getByRole('button',{name:copy.close,exact:true}).click();
+  await page.locator('.night-more').click();
   await page.evaluate(async()=>{
    const {SurvivorsEngine}=await import('/src/engine/patrol-survivors-engine.ts'),update=SurvivorsEngine.prototype.update;
    SurvivorsEngine.prototype.update=function(dt,input){window.visualEngine=this;return update.call(this,dt,input);};
@@ -35,10 +37,10 @@ try {
   await page.waitForTimeout(500);
   const snapshot=await page.evaluate(()=>{
    const e=window.visualEngine,c=document.querySelector('.survivors-canvas');
-   return {stage:e.state.stageId,phase:e.state.phase,x:e.state.player.x,y:e.state.player.y,time:e.state.gameTime,shadow:c.dataset.heroCastShadow??null,contactArt:c.dataset.contactArt,stretch:Number(c.dataset.contactLegStretch),overflow:document.documentElement.scrollWidth>innerWidth+1,groundLoaded:performance.getEntriesByType('resource').some(r=>r.name.includes('stage-01-ground-v3.webp'))};
+   return {stage:e.state.stageId,phase:e.state.phase,x:e.state.player.x,y:e.state.player.y,time:e.state.gameTime,shadow:c.dataset.heroCastShadow??null,contactArt:c.dataset.contactArt,stretch:Number(c.dataset.contactLegStretch),overflow:document.documentElement.scrollWidth>innerWidth+1,relay:e.state.relay?.wave,groundLoaded:performance.getEntriesByType('resource').some(r=>r.name.includes('west-gate-night.webp'))};
   });
   if(errors.length||snapshot.stage!=='stage_01'||snapshot.phase!=='paused'||snapshot.overflow||snapshot.stretch>1.080001)throw Error(JSON.stringify({width,height,snapshot,errors}));
-  if(!process.env.PSI_BASELINE&&(!snapshot.groundLoaded||snapshot.shadow!=='authored-pose'))throw Error('Production candidate missing: '+JSON.stringify(snapshot));
+  if(!process.env.PSI_BASELINE&&(!snapshot.groundLoaded||snapshot.relay!==1||snapshot.shadow!=='authored-pose'))throw Error('Production candidate missing: '+JSON.stringify(snapshot));
   if(process.env.PSI_CROWD){
    await page.evaluate(()=>{
     const e=window.visualEngine;e.setPaused(false);e.state.player.invincibleTime=999;e.state.nextLevelExp=1e9;
