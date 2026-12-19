@@ -1,6 +1,6 @@
 import * as T from 'three';
 import {radius,type Point,type WestGate} from '../../engine/watch-remaster';
-import {sites,type Site} from '../../engine/watch-campaign';
+import {sites,type Site,type Operator} from '../../engine/watch-campaign';
 import {drone,officer,ice,amber,red,Parts,rotors} from './models';
 import {quay} from './quay';
 
@@ -19,7 +19,7 @@ function radial(){
   return tex;
 }
 
-export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean,site:Site){
+export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean,site:Site,operator:Operator){
   const compact=canvas.clientWidth<860||matchMedia('(pointer: coarse)').matches;
   const gl=new T.WebGLRenderer({canvas,antialias:!compact,powerPreference:'high-performance'});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.09,125);
@@ -33,7 +33,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const idx=sites.indexOf(site);
   fill.color.setHex([0xffbe8d,0xea9053,0xff7fcd,0x6dfc90,0xff692f,0x61baff][idx]!);
   const dock=quay(scene,images[0]!,images[1]!,compact,site);
-  const suit=officer(scene),worker=officer(scene),halo=radial();
+  const suit=officer(scene,operator),worker=officer(scene),halo=radial();
   const consoleUnit=new T.Group(),cabinet=new Parts();
   cabinet.box(0,.56,0,.72,1.12,.64,0xe09112);
   cabinet.box(0,1.18,0,.79,.3,.67,0x223248);

@@ -1,16 +1,17 @@
 import {describe,it,expect} from 'vitest';
 import {WestGate,distance,gate,type Point} from '../src/engine/watch-remaster';
-import {draft,evolution,gear,mastery,readRecords,saveClear,sites,type Site} from '../src/engine/watch-campaign';
+import {operators,difficulties,finalEvolution,type Loadout,draft,evolution,gear,mastery,readRecords,saveClear,sites,type Site} from '../src/engine/watch-campaign';
 
-function play(site:Site,seed:number){
-  const g=new WestGate(site,seed);
+function play(site:Site,seed:number,loadout?:Loadout){
+  const g=new WestGate(site,seed,{},loadout);
   const seen=new Set<string>();
   for(let i=0;i<60*120&&g.status==='active';i++){
     if(g.choices.length){
       const now=g.time;
       g.step(.15,{x:1,z:0,dash:true,pulse:true});
       expect(g.time).toBe(now);
-      const pick=g.choices.find(item=>evolution([...g.loot,item]))??g.choices.find(item=>item==='boost')??g.choices[0]!;
+      const finish=loadout&&g.choices.find(item=>finalEvolution([...g.loot,item]));
+      const pick=finish??g.choices.find(item=>evolution([...g.loot,item]))??g.choices.find(item=>item==='boost')??g.choices[0]!;
       expect(g.equip(pick)).toBe(true);expect(g.equip(pick)).toBe(false);
     }
     let dest:Point|undefined;
@@ -43,6 +44,15 @@ describe('Signal Watch campaign',()=>{
     expect(g.loot.length).toBe(3);
     expect(g.combo).toBeDefined();
   });
+  it.each(difficulties)('has a three-star input route for every operator and site on %s',difficulty=>{
+    for(const operator of operators)for(const site of sites){
+      const completed=[71,42,137,509,103].some(seed=>{
+        const {g}=play(site,seed,{operator,difficulty});
+        return g.stars===3&&!!g.final;
+      });
+      expect(completed,operator+' / '+site).toBe(true);
+    }
+  },30000);
   it('offers one available matching evolution and three unique items',()=>{
     for(const item of gear)for(let seed=0;seed<120;seed++){
       const options=draft(seed,[item]);

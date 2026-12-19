@@ -1,6 +1,7 @@
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
-import {dashPeriod, type WestGate, type Point} from '../../engine/watch-remaster';
+import type {Operator} from '../../engine/watch-campaign';
+import {type WestGate, type Point} from '../../engine/watch-remaster';
 
 // Batch painted parts by articulation, not by paint colour.
 export class Parts {
@@ -38,19 +39,26 @@ export class Parts {
 }
 export const ice=0x55ffff, amber=0xffae32,red=0xff3422;
 const ink=0x101827,slate=0x354460,carbon=0x152333,ivory=0xfff7dd,orange=0xf95c0a,silver=0x92a9b6;
-export function officer(parent:T.Object3D){
+const vests:Record<Operator,number>={
+  player:0x3265ee,kang_taesik:orange,yoon_sungho:0xd6a567,
+  lee_jaehoon:0x2795ff,lim_junho:0x80c144,safety_monitor:0xc5eb25
+};
+export function officer(parent:T.Object3D,operator?:Operator){
+  const vest=operator?vests[operator]:0xb0becd;
+  const helmet=operator==='kang_taesik'?orange:
+    operator==='lim_junho'||operator==='yoon_sungho'?0xffbc22:ivory;
   const root=new T.Group(),hips=new T.Group(),body=new T.Group();
   parent.add(root);root.add(hips);hips.add(body);
   const suit=new Parts(), led=new Parts();
   // Waterproof suit, segmented rescue vest, harness and portable radio.
   suit.oval(0,.07,0,.235,.173,.149,ink);
   suit.tube(0,.34,0,.235,.182,.43,slate);
-  suit.box(0,.405,0,.473,.39,.315,orange);
+  suit.box(0,.405,0,.473,.39,.315,vest);
   suit.box(0,.22,0,.45,.115,.335,ink);
   suit.box(0,.23,.175,.116,.078,.021,silver);
   suit.box(0,.39,.17,.025,.34,.025,carbon);
   suit.tube(0,.625,0,.164,.17,.13,carbon);
-  suit.oval(0,.554,0,.32,.107,.154,orange);
+  suit.oval(0,.554,0,.32,.107,.154,vest);
   for(const s of [-1,1]){
     suit.box(s*.148,.439,0,.058,.39,.335,ivory,0,-s*.115);
     suit.box(s*.208,.189,-.041,.122,.15,.184,carbon);
@@ -64,24 +72,38 @@ export function officer(parent:T.Object3D){
   suit.box(0,.428,-.299,.284,.373,.054,slate);
   suit.box(0,.532,-.328,.244,.107,.042,carbon);
   suit.box(.112,.73,-.22,.014,.265,.014,ink);
-  suit.box(0,.293,-.332,.29,.064,.038,orange);
+  suit.box(0,.293,-.332,.29,.064,.038,vest);
   led.box(0,.545,-.353,.179,.029,.014,ice);
   for(let i=0;i<3;i++)led.box(.08-.08*i,.406,-.334,.045,.017,.014,i===2?amber:ice);
   // Helmet rim, illuminated torch, protective visor, ear defenders and mask.
   suit.oval(0,.763,.013,.175,.203,.171,carbon);
   suit.oval(0,.78,.098,.172,.105,.129,0x0c3950);
   suit.oval(0,.695,.157,.11,.079,.063,ink);
-  suit.oval(0,.885,0,.206,.166,.212,ivory);
-  suit.oval(0,.857,.032,.23,.033,.263,ivory);
-  suit.oval(0,.927,0,.055,.14,.186,ivory);
+  suit.oval(0,.885,0,.206,.166,.212,helmet);
+  suit.oval(0,.857,.032,.23,.033,.263,helmet);
+  suit.oval(0,.927,0,.055,.14,.186,helmet);
   suit.box(0,.916,.207,.153,.074,.04,ink);
   led.box(0,.916,.229,.115,.046,.01,0xf3ffff);
   led.box(0,.801,.223,.133,.012,.008,ice);
   for(const s of [-1,1]){
     suit.oval(.178*s,.759,0,.045,.093,.07,ink);
-    suit.box(.215*s,.772,0,.023,.105,.078,orange);
+    suit.box(.215*s,.772,0,.023,.105,.078,vest);
     suit.box(s*.084,.688,.204,.042,.042,.015,silver);
-    suit.box(s*.12,.94,-.144,.027,.035,.062,orange);
+    suit.box(s*.12,.94,-.144,.027,.035,.062,vest);
+  }
+  // The back of the rig is visible in the chase camera.
+  if(operator==='kang_taesik'){
+    for(const side of [-1,1])suit.tube(side*.195,.42,-.27,.073,.073,.41,vest);
+  }else if(operator==='yoon_sungho'){
+    for(let i=0;i<3;i++)suit.box(0,.34+i*.092,-.368,.37,.058,.055,vest);
+  }else if(operator==='lee_jaehoon'){
+    suit.box(0,.75,-.22,.44,.092,.11,ink);
+    for(const side of [-1,1])led.box(side*.14,.75,-.28,.117,.06,.025,ice);
+  }else if(operator==='lim_junho'){
+    for(const side of [-1,1])led.box(side*.067,.418,-.37,.034,.178,.016,vest,0,side*.7);
+  }else if(operator==='safety_monitor'){
+    suit.tube(-.165,.72,-.22,.019,.019,.37,ink);
+    led.oval(-.165,.93,-.22,.04,.052,.04,amber);
   }
   suit.build(body);led.build(body,true);
   const limbs=[-1,1].map(s=>{
@@ -92,20 +114,20 @@ export function officer(parent:T.Object3D){
     thigh.oval(0,-.37,.038,.097,.113,.094,ink);
     shin.tube(0,-.162,0,.091,.076,.334,slate);
     shin.tube(0,-.196,0,.093,.091,.043,ivory);
-    shin.tube(0,-.244,0,.092,.085,.046,orange);
+    shin.tube(0,-.244,0,.092,.085,.046,vest);
     shin.tube(0,-.316,0,.094,.092,.126,carbon);
     shin.oval(0,-.382,.045,.104,.074,.16,ink);
     shin.box(0,-.42,.044,.195,.047,.29,0x070b15);
     arm.oval(0,-.024,0,.115,.115,.119,slate);
     arm.tube(0,-.145,0,.105,.079,.273,slate);
     arm.tube(0,-.11,0,.106,.103,.043,ivory);
-    arm.tube(0,-.153,0,.103,.098,.043,orange);
+    arm.tube(0,-.153,0,.103,.098,.043,vest);
     arm.oval(0,-.28,0,.089,.092,.093,ink);
     hand.tube(0,-.113,0,.092,.071,.237,slate);
     hand.tube(0,-.204,0,.083,.08,.075,carbon);
     hand.oval(0,-.28,.005,.077,.102,.079,ink);
     if(s===1){
-      hand.box(0,-.34,.083,.11,.24,.083,orange);
+      hand.box(0,-.34,.083,.11,.24,.083,vest);
       hand.box(0,-.34,.127,.083,.165,.015,ice);
     }
     const upper=thigh.build(hips),lower=shin.build(upper),shoulder=arm.build(body),elbow=hand.build(shoulder);
@@ -116,7 +138,7 @@ export function officer(parent:T.Object3D){
   let phase=0,blend=0,yaw=Math.PI;
   return (g:WestGate,t:number,dt:number,brief:boolean,escort?:Point)=>{
     const p=escort?{...escort,yaw:Math.atan2(g.player.x-escort.x,g.player.z-escort.z),moving:g.rescue==='escort'&&g.player.moving}:g.player;
-    const fast=!escort&&g.dash>dashPeriod-.16;
+    const fast=!escort&&g.dash>g.dodgePeriod-.16;
     root.visible=!escort||g.showWorker||g.rescue==='escort';
     if(escort)root.scale.setScalar(.91);
     blend=T.MathUtils.damp(blend,p.moving||fast?1:0,18,dt);

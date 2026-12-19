@@ -95,3 +95,68 @@
   .wr-mix div{margin-top:6px}
   .wr-badges{bottom:19vh}
 }
+
+/* Keep the field visible while preparing. Use the full dialog for the six portraits. */
+.wr .wr-crew-button{display:flex;justify-content:flex-start;text-align:left;gap:12px;width:min(100%,385px);padding:5px 14px 5px 6px;margin:0 0 14px;border-left:3px solid var(--mint);background:linear-gradient(100deg,#102937f2,#03111fe0)}
+.wr-crew-button img{width:52px;height:52px;border-radius:3px;object-fit:cover;object-position:50% 20%;background:#224254}
+.wr-crew-button span{display:grid;gap:4px}
+.wr .wr-crew-button small{font-weight:700;line-height:1.2;letter-spacing:.04em;font-size:11px}
+.wr-crew-button b{font-size:16px}
+.wr-crew-button em{font-style:normal;margin-left:auto;font-size:13px;color:var(--mint)}
+.wr .wr-brief p{margin:1.25em 0}
+.wr-crew{position:absolute;inset:0;display:flex;overflow:auto;touch-action:pan-y;padding:72px 5vw 24px;background:linear-gradient(120deg,#031522f5,#02121cce);word-break:keep-all}
+.wr-crew-inner{width:min(100%,1140px);margin:auto;display:grid;grid-template-columns:1.4fr 1fr;gap:clamp(18px,4vw,60px);align-items:center}
+.wr-roster{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.wr-roster button{position:relative;isolation:isolate;overflow:hidden;align-items:flex-end;padding:10px 4px;height:clamp(126px,30vh,275px);background:linear-gradient(145deg,#536c7b,#162434);font-size:clamp(13px,1.3vw,20px)}
+.wr-roster img,.wr-roster button:after{inset:0;width:100%;height:100%;position:absolute;z-index:-1}
+.wr-roster img{object-fit:cover;object-position:center 17%}
+.wr-roster button:last-child img{object-position:50% 0;transform-origin:50% 0;transform:scale(1.72)}
+.wr-roster button:after{content:'';background:linear-gradient(#04111f66,transparent 27%,transparent 56%,#02101bfa)}
+.wr-roster small,.wr-roster svg{position:absolute;top:9px;left:10px;font:800 12px monospace;text-shadow:0 1px 4px #000}
+.wr-roster svg{left:auto;right:8px;background:var(--mint);color:var(--ink);border-radius:50%;padding:2px}
+.wr-crew button[aria-pressed=true]{border-color:var(--mint);box-shadow:inset 0 0 0 1px var(--mint);color:var(--mint)}
+.wr-profile h2{margin:0;letter-spacing:-.055em;font-size:clamp(30px,3.2vw,50px);line-height:1.2}
+.wr-profile h2 small{display:inline-block;color:var(--mint);font-size:15px;letter-spacing:0}
+.wr-profile p{font-size:clamp(14px,1.25vw,19px);margin:10px 0 28px}
+.wr-levels{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+.wr-levels button{display:flex;flex-direction:column;gap:6px;padding:12px 1px;font-size:14px}
+.wr-levels button[aria-pressed=true]{background:#0c3f48}
+.wr-levels small{font:bold 13px monospace}
+.wr-profile .wr-stats{color:var(--gold);margin:14px 0 6px;font-size:14px}
+.wr-profile>small{color:#c3d9e3;font-size:12px}
+.wr-profile .wr-go{width:100%;margin-top:26px}
+.wr-draft button[data-final=true]{background:linear-gradient(145deg,#26367b,#14182f);border-color:#b7c8ff}
+.wr-draft button[data-final=true] strong{color:#c7d6ff}
+@media(max-width:760px) and (orientation:portrait){
+  .wr-crew{padding:62px 5vw 16px}
+  .wr-crew-inner{grid-template-columns:1fr;gap:18px}
+  .wr-roster{gap:6px}
+  .wr-roster button{height:clamp(95px,17vh,170px);font-size:13px}
+  .wr-profile p{margin:6px 0 14px}
+  .wr-profile .wr-go{margin-top:14px}
+  .wr-profile .wr-stats{font-size:12px;margin:10px 0 4px}
+  .wr-profile>small{font-size:11px}
+  .wr .wr-crew-button{margin-bottom:8px}
+}
+@media(max-height:540px) and (orientation:landscape){
+  .wr-crew{padding:55px 4vw 10px}
+  .wr-crew-inner{grid-template-columns:1.15fr 1fr;gap:3vw}
+  .wr-roster{gap:6px}
+  .wr-roster button{height:clamp(92px,34vh,161px);padding:5px 0;font-size:12px}
+  .wr-profile h2{font-size:24px}
+  .wr-profile p,.wr-profile .wr-stats{font-size:12px;margin:5px 0 10px}
+  .wr-profile>small{font-size:10px}
+  .wr-levels button{font-size:12px;padding:6px 1px;gap:3px}
+  .wr-profile .wr-go{margin-top:10px;min-height:44px}
+  .wr .wr-brief{top:calc(50% + 22px)}
+  .wr .wr-brief p{margin:.55em 0;line-height:1.45}
+  .wr .wr-crew-button{padding:3px 8px;gap:8px;margin-bottom:6px;width:min(100%,300px)}
+  .wr-crew-button img{height:36px;width:36px}
+  .wr-crew-button b{font-size:13px}
+  .wr-draft button{gap:5px}
+  .wr-draft span,.wr-draft strong{font-size:11px}
+}
+@media(max-height:360px) and (orientation:landscape){
+  .wr-brief>small,.wr-brief>strong{display:none}
+  .wr-brief h1{font-size:26px}
+}

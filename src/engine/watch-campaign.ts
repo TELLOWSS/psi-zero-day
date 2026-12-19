@@ -37,8 +37,10 @@ export function draft(seed:number,owned:Gear[]){
     const i=state%(n+1);
     [deck[i],deck[n]]=[deck[n]!,deck[i]!];
   }
-  const match=deck.find(g=>evolution([...owned,g])&&!evolution(owned));
-  if(match&&!deck.slice(0,3).includes(match))deck[1]=match;
+  // Keep the random alternatives, but never hide the last component of a build.
+  const pair=evolution(owned);
+  const match=pair?catalysts[pair]:deck.find(g=>evolution([...owned,g]));
+  if(match&&deck.includes(match)&&!deck.slice(0,3).includes(match))deck[1]=match;
   return deck.slice(0,3);
 }
 
@@ -54,3 +56,36 @@ export const patterns=[
   [[0,-4],[-7,4],[-9,-6],[8,1],[1,7],[6,-7]],
   [[-5,2],[6,0],[9,-6],[-9,-6],[-9,6],[9,6]]
 ] as const;
+
+export const operators=['player','kang_taesik','yoon_sungho','lee_jaehoon','lim_junho','safety_monitor'] as const;
+export type Operator=typeof operators[number];
+export const difficulties=['story','standard','hard','extreme'] as const;
+export type Difficulty=typeof difficulties[number];
+export type Loadout={operator:Operator;difficulty:Difficulty};
+export const defaultLoadout:Loadout={operator:'player',difficulty:'standard'};
+
+export function readLoadout(value:unknown):Loadout{
+  const data=value as Partial<Loadout>|null;
+  return {
+    operator:operators.find(id=>id===data?.operator)??defaultLoadout.operator,
+    difficulty:difficulties.find(id=>id===data?.difficulty)??defaultLoadout.difficulty
+  };
+}
+
+export const challenge={
+  story:    {damage:.65,boss:.8,interval:1.25,reward:.8},
+  standard: {damage:1,boss:1,interval:1,reward:1},
+  hard:     {damage:1.2,boss:1.2,interval:.88,reward:1.3},
+  extreme:  {damage:1.45,boss:1.45,interval:.76,reward:1.6}
+} as const;
+
+export type Evolution=keyof typeof evolutions;
+export function partnerFor(item:Gear){
+  const path=(Object.keys(evolutions) as Evolution[]).find(k=>evolutions[k].some(id=>id===item))!;
+  return {path,partner:evolutions[path].find(id=>id!==item)!};
+}
+export const catalysts:Record<Evolution,Gear>={storm:'scanner',nova:'boost',aegis:'capacitor'};
+export function finalEvolution(items:Gear[]){
+  const pair=evolution(items);
+  return pair&&items.includes(catalysts[pair])?pair:undefined;
+}
