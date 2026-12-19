@@ -1,7 +1,8 @@
 import * as T from 'three';
 import {radius,type Point,type WestGate} from '../../engine/watch-remaster';
-import {sites,type Site} from '../../engine/watch-campaign';
-import {drone,officer,ice,amber,red,Parts,rotors} from './models';
+import {sites,type Site,type Operator} from '../../engine/watch-campaign';
+import {maxEscorts,maxWarnings} from '../../engine/watch-encounters';
+import {beacons,drone,officer,ice,amber,red,Parts,rotors} from './models';
 import {quay} from './quay';
 
 export function loadPort(site:Site){
@@ -19,7 +20,7 @@ function radial(){
   return tex;
 }
 
-export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean,site:Site){
+export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean,site:Site,operator:Operator){
   const compact=canvas.clientWidth<860||matchMedia('(pointer: coarse)').matches;
   const gl=new T.WebGLRenderer({canvas,antialias:!compact,powerPreference:'high-performance'});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.09,125);
@@ -33,7 +34,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const idx=sites.indexOf(site);
   fill.color.setHex([0xffbe8d,0xea9053,0xff7fcd,0x6dfc90,0xff692f,0x61baff][idx]!);
   const dock=quay(scene,images[0]!,images[1]!,compact,site);
-  const suit=officer(scene),worker=officer(scene),halo=radial();
+  const suit=officer(scene,operator),worker=officer(scene),halo=radial();
   const consoleUnit=new T.Group(),cabinet=new Parts();
   cabinet.box(0,.56,0,.72,1.12,.64,0xe09112);
   cabinet.box(0,1.18,0,.79,.3,.67,0x223248);
@@ -59,10 +60,16 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   cast.scale.y=2.45;cast.rotation.z=-.35;cast.material.opacity=.72;
   const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.51);
   const friendGlow=glow(ice,1),small=drone();
-  const enemies=Array.from({length:11},(_,i)=>{
-    const heavy=i===10,model=heavy?drone(true,false,idx):small.clone();
+  const shells={scout:small,lancer:drone(false,false,0,'lancer'),mortar:drone(false,false,0,'mortar'),armor:drone(false,false,0,'armor')};
+  // Keep shared geometry attached to the scene for disposal, never allocate it during a wave.
+  for(const shell of Object.values(shells)){shell.visible=false;scene.add(shell)}
+  const enemies=Array.from({length:maxEscorts+1},(_,i)=>{
+    const heavy=i===maxEscorts,model=heavy?drone(true,false,idx):small.clone();
     scene.add(model);
-    return {model,disk:shadow(heavy?5:2.2),lamp:glow(red,heavy?4:1.6),mark:flat(new T.RingGeometry(.95,1,32),red,.64)};
+    const path=flat(new T.PlaneGeometry(1,1),amber,.57,false);
+    const tether=new T.Mesh(new T.CylinderGeometry(.04,.04,1,5),new T.MeshBasicMaterial({color:0x82ebff,transparent:true,opacity:.86}));
+    scene.add(tether);
+    return {model,path,tether,disk:shadow(heavy?5:2.2),lamp:glow(red,heavy?4:1.6),mark:flat(new T.RingGeometry(.95,1,32),red,.64)};
   });
   const spin=rotors(scene),vehicles=[buddy,...enemies.map(o=>o.model)];
   const heavyParts=vehicles[vehicles.length-1]!.children.filter((o):o is T.Mesh<T.BufferGeometry,T.Material>=>o instanceof T.Mesh);
@@ -88,7 +95,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const aidCircle=flat(new T.RingGeometry(1.43,1.5,48),0x92ffa8,.92);
   const panelCircle=flat(new T.RingGeometry(1.43,1.5,48),0x92ffa8,.92);
   const gas=flat(new T.CircleGeometry(3.25,48),0x74ff1f,.38,false);
-  const warnings=Array.from({length:12},()=>[
+  const warnings=Array.from({length:maxWarnings},()=>[
     flat(new T.CircleGeometry(1,48),0xff2011,.35,false),
     flat(new T.RingGeometry(.956,1,48),0xff2816,1),
     flat(new T.RingGeometry(.93,1,48),0xffb13c,1)
@@ -161,17 +168,37 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     buddy.rotation.set(.084,t*.4,.09*Math.sin(t*3.7));
     friendGlow.position.copy(buddy.position);
     let index=0;
-    for(const o of enemies)o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=false;
+    for(const o of enemies)o.path.visible=o.tether.visible=o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=false;
     for(const d of g.drones){
-      const o=enemies[d.heavy?10:index++]!;
+      const o=enemies[d.heavy?maxEscorts:index++]!;
+      const role=d.role??'scout',paint=d.relayGuard||d.frozen?ice:beacons[role];
+      if(!d.heavy){
+        const shell=shells[role];
+        for(let i=0;i<2;i++)(o.model.children[i] as T.Mesh).geometry=(shell.children[i] as T.Mesh).geometry;
+      }
       o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=true;
       const y=(d.heavy?2.14:1.16)+.135*Math.sin(t*4+d.id);
-      o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?2.05:.93);
-      o.model.rotation.set(d.hit>0?-.24:.08,Math.atan2(p.x-d.x,p.z-d.z),.11*Math.sin(t*4+d.id),'YXZ');
+      o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?2.05:d.relayGuard?1.24:role==='armor'?1.08:role==='lancer'?.81:.91);
+      if(d.aim){
+        const dx=d.aim.x-d.x,dz=d.aim.z-d.z;
+        o.path.visible=true;
+        o.path.position.set(d.x+dx/2,.089,d.z+dz/2);
+        o.path.scale.set(.32+Math.max(0,d.windup??0),Math.hypot(dx,dz),1);
+        o.path.rotation.z=Math.atan2(dx,dz);
+        o.path.material.opacity=reduced?.68:.52+.22*Math.sin(t*21);
+      }
+      if(d.relayGuard&&boss){
+        const end=v.set(boss.x,2.1,boss.z);
+        o.tether.visible=true;
+        o.tether.position.copy(o.model.position).lerp(end,.5);
+        o.tether.scale.y=end.distanceTo(o.model.position);
+        o.tether.quaternion.setFromUnitVectors(up,end.sub(o.model.position).normalize());
+      }
+      o.model.rotation.set(d.hit>0?-.24:.08,Math.atan2((d.aim??p).x-d.x,(d.aim??p).z-d.z),.11*Math.sin(t*4+d.id),'YXZ');
       o.disk.position.set(d.x,.019,d.z);o.mark.position.set(d.x,.042,d.z);
       o.mark.scale.setScalar(d.heavy?1.55:.62);
-      o.lamp.position.set(d.x,y,d.z+.18);o.lamp.material.color.setHex(d.hit>0?0xffffff:d.heavy&&g.weak>0?ice:red);
-      if(d.heavy)o.mark.material.color.setHex(g.weak>0?ice:g.secondPhase?amber:red);
+      o.lamp.position.set(d.x,y,d.z+.18);o.lamp.material.color.setHex(d.hit>0?0xffffff:d.heavy&&g.weak>0?ice:paint);
+      o.mark.material.color.setHex(d.heavy?(g.weak>0?ice:g.secondPhase?amber:red):paint);
       if(d.heavy){
         // Distance to the camera-to-officer ray at rotor height.
         const offset=(y-1)*(camera.position.z-p.z)/(camera.position.y-1);
@@ -195,6 +222,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       if(!s)return;
       obj.position.set(s.x,.078,s.z);
       obj.scale.setScalar(s.radius*(j===2?s.delay/s.duration:1));
+      obj.material.color.setHex(s.source==='mortar'?0xcb4bff:j===2?0xffb13c:0xff2816);
       if(!j)obj.material.opacity=.25+.14*Math.sin(t*23);
     }));
     let n=0;
@@ -215,13 +243,14 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       if(laser&&age<.137){
         const end=v.set(e.x,g.boss&&Math.hypot(e.x-g.boss.x,e.z-g.boss.z)<.55?2.1:1.17,e.z);
         beam.visible=true;
+        beam.material.color.setHex(g.final==='salvo'?0xffba58:g.final==='repulse'?0x81ff96:g.final==='storm'?0xa994ff:0xcfffff);
         beam.position.copy(end).lerp(buddy.position,.5);
         beam.scale.y=end.distanceTo(buddy.position);
         beam.quaternion.setFromUnitVectors(up,end.sub(buddy.position).normalize());
         beam.material.opacity=1-age/.14;
       }
       if(!laser&&age<.61){
-        ring.visible=true;ring.material.color.setHex(c);
+        ring.visible=true;ring.material.color.setHex(shock&&g.final==='stasis'?0x64baff:shock&&g.final==='nova'?0xff8fff:c);
         ring.position.set(e.x,.095,e.z);
         ring.scale.setScalar(shock?(g.combo==='nova'?24:8)*Math.min(1,age*2.7):.35+age*(strike?5:3));
         ring.material.opacity=1-age/.62;

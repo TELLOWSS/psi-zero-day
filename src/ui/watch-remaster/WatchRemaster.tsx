@@ -1,20 +1,30 @@
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
 import {ArrowRight,ArrowLeft,AudioLines,ChevronRight,Cross,Pause,Shield,VolumeX,Zap} from 'lucide-react';
-import {WestGate,holdTime,totalTime,type Point} from '../../engine/watch-remaster';
+import {WestGate,totalTime,type Point} from '../../engine/watch-remaster';
 import copy from '../../../content/localization/watch-remaster-ko.json';
 import './watch.css';
 import './operations.css';
-import {readRecords,saveClear,sites,type Gear,type Site} from '../../engine/watch-campaign';
+import {Crew,CrewButton} from './Crew';
+import levels from '../../../content/localization/survivors-challenge-ko.json';
+import {readLoadout,type Loadout,type Difficulty,readRecords,saveClear,sites,type Gear,type Site} from '../../engine/watch-campaign';
 import {Soundtrack,loadMix,saveMix,type Scene} from './score';
 import {Badges,Brief,Draft,SiteMenu,MixPanel} from './Operations';
 
-type Mode='loading'|'menu'|'draft'|'brief'|'run'|'paused'|'result'|'error';
+type Mode='crew'|'loading'|'menu'|'draft'|'brief'|'run'|'paused'|'result'|'error';
 type View=ReturnType<typeof import('./renderer').createView>;
 const recordKey='psi.watch.remaster.west.v1';
 const readBest=()=>{try{return Number(localStorage.getItem(recordKey))||0}catch{return 0}};
 function format(n:number){return String(n).padStart(2,'0')}
-const campaignKey='psi.watch.remaster.campaign.v2';
-function loadRecords(){
+const selectionKey='psi.watch.remaster.crew.v1';
+function loadSelection(){
+  try{return readLoadout(JSON.parse(localStorage.getItem(selectionKey)??'{}'))}
+  catch{return readLoadout(null)}
+}
+function keyFor(level:Difficulty){
+  const key='psi.watch.remaster.campaign.v2';
+  return level==='standard'?key:key+'.'+level;
+}
+function loadRecords(campaignKey:string){
   try{return readRecords(JSON.parse(localStorage.getItem(campaignKey)??'{}'))}
   catch{return {}}
 }
@@ -29,18 +39,24 @@ function musicFor(mode:Mode,g:WestGate):Scene{
 }
 type Props={muted:boolean;close:()=>void};
 export function WatchRemaster(props:Props){
+  const [loadout,setLoadout]=useState(loadSelection);
   const [site,setSite]=useState<Site>('harbor');
   const [enabled,setEnabled]=useState(()=>{try{return localStorage.getItem('psi.watch.remaster.quiet')!=='1'}catch{return true}});
-  return <Mission {...props} key={site} site={site} select={setSite} enabled={enabled} setEnabled={v=>{
+  return <Mission {...props} key={[site,loadout.operator,loadout.difficulty].join('/')} loadout={loadout}
+    configure={next=>{
+      setLoadout(next);
+      try{localStorage.setItem(selectionKey,JSON.stringify(next))}catch{/* session only */}
+    }} site={site} select={setSite} enabled={enabled} setEnabled={v=>{
     setEnabled(v);try{localStorage.setItem('psi.watch.remaster.quiet',v?'0':'1')}catch{/* session only */}
   }}/>;
 }
-function Mission({muted,close,site,select,enabled,setEnabled}:Props&{site:Site;select:(id:Site)=>void;enabled:boolean;setEnabled:(v:boolean)=>void}){
+function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:Props&{loadout:Loadout;configure:(next:Loadout)=>void;site:Site;select:(id:Site)=>void;enabled:boolean;setEnabled:(v:boolean)=>void}){
   const dialog=useRef<HTMLDialogElement>(null),canvas=useRef<HTMLCanvasElement>(null);
-  const [records,setRecords]=useState(loadRecords);
+  const campaignKey=keyFor(loadout.difficulty);
+  const [records,setRecords]=useState(()=>loadRecords(campaignKey));
   const latest=useRef(records);
   const allowed=useRef(enabled&&!muted);
-  const [game]=useState(()=>({current:new WestGate(site,1,records)}));
+  const [game]=useState(()=>({current:new WestGate(site,1,records,loadout)}));
   const [mix,setMix]=useState(loadMix);
   const [mixOpen,setMixOpen]=useState(false);
   const openRef=useRef(false);
@@ -50,7 +66,7 @@ function Mission({muted,close,site,select,enabled,setEnabled}:Props&{site:Site;s
   const [mode,setMode]=useState<Mode>('loading'),current=useRef<Mode>('loading');
   const [,paint]=useState(0);
   const [legacy]=useState(readBest);
-  const best=Math.max(records[site]?.best??0,site==='harbor'?legacy:0);
+  const best=Math.max(records[site]?.best??0,site==='harbor'&&loadout.difficulty==='standard'?legacy:0);
   const keys=useRef(new Set<string>()),input=useRef({x:0,z:0,dash:false,pulse:false});
   const joy=useRef({id:-1,x:0,y:0});
   function switchMode(next:Mode){
@@ -77,13 +93,13 @@ function Mission({muted,close,site,select,enabled,setEnabled}:Props&{site:Site;s
     openRef.current=open;setMixOpen(open);
   }
   function start(){
-    game.current=new WestGate(site,Math.floor(Math.random()*1000000),records);unlock();switchMode('run');
+    game.current=new WestGate(site,Math.floor(Math.random()*1000000),records,loadout);unlock();switchMode('run');
   }
   function pick(item:Gear){
     if(game.current.equip(item))switchMode('run');
   }
   function choose(id:Site){
-    if(site===id){game.current=new WestGate(site,1,latest.current);switchMode('brief')}
+    if(site===id){game.current=new WestGate(site,1,latest.current,loadout);switchMode('brief')}
     else select(id);
   }
   useEffect(()=>{
@@ -143,7 +159,7 @@ function Mission({muted,close,site,select,enabled,setEnabled}:Props&{site:Site;s
             setRecords(updated);
             try{
               localStorage.setItem(campaignKey,JSON.stringify(updated));
-              if(site==='harbor'&&g.score>readBest())localStorage.setItem(recordKey,String(g.score));
+              if(site==='harbor'&&loadout.difficulty==='standard'&&g.score>readBest())localStorage.setItem(recordKey,String(g.score));
             }catch{/* Private storage. */}
           }
           switchMode('result');
@@ -165,7 +181,7 @@ function Mission({muted,close,site,select,enabled,setEnabled}:Props&{site:Site;s
       if(disposed)return;
       const images=await mod.loadPort(site);
       if(disposed){images.forEach(tex=>tex.dispose());return}
-      view.current=mod.createView(el,images,reduced,site);
+      view.current=mod.createView(el,images,reduced,site,loadout.operator);
       view.current.render(game.current,0,.1,true,0);
       switchMode('brief');
       if(navigator.userActivation?.hasBeenActive&&allowed.current&&!document.hidden)unlock();
@@ -194,12 +210,14 @@ function Mission({muted,close,site,select,enabled,setEnabled}:Props&{site:Site;s
   const side:{point:Point;label:string}[]=[];
   if(g.showWorker&&g.rescue==='waiting')side.push({point:g.worker,label:copy.rescue});
   if(g.showPanel)side.push({point:g.panel,label:copy.sites[site][4]!});
-  const order=g.weak>0&&g.boss?copy.weak:g.hazardActive?copy.sites[site][3]:
+  const order=g.shields?copy.protectors+' ×'+g.shields:
+    g.boss&&g.attackName&&g.time<g.alertUntil?copy.moves[g.attackName]:
+    g.weak>0&&g.boss?copy.weak:g.hazardActive?copy.sites[site][3]:
     g.rescue==='escort'&&g.objective!=='exit'?copy.escort:
-    g.objective==='sweep'?(g.wave===1?copy.rescueHint:copy.panelHint):g.secondPhase?copy.phase:copy[g.objective];
+    g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:g.intense?copy.waveHint:copy.sweep):g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
   const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
   return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode}
-    onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(active)switchMode('paused');else if(mode==='menu')choose(site);else if(mode!=='paused'&&mode!=='draft')close()}}>
+    onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew')choose(site);else if(mode!=='paused'&&mode!=='draft')close()}}>
     <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
       if(!active||joy.current.id!==-1)return;
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
@@ -208,7 +226,7 @@ function Mission({muted,close,site,select,enabled,setEnabled}:Props&{site:Site;s
     <header>
       {active?<div className="wr-hp"><Shield size={18}/><b>{g.player.hp}</b>
         <progress aria-label={copy.health} value={g.player.hp} max={g.maxHP}/>
-      </div>:<button type="button" onClick={()=>mode==='menu'?choose(site):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
+      </div>:<button type="button" onClick={()=>mode==='menu'||mode==='crew'?choose(site):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
       {active&&<time aria-label={copy.clock}>{format(Math.floor(left/60))}:{format(left%60)}</time>}
       <div>
         {!muted&&<button aria-label={copy.mix} aria-expanded={mixOpen} onClick={()=>mixer(!mixOpen)}>
@@ -225,8 +243,13 @@ function Mission({muted,close,site,select,enabled,setEnabled}:Props&{site:Site;s
     {(mode==='loading'||mode==='error')&&<section className="wr-brief">
       <p role="status">{mode==='error'?copy.failed:copy.loading}</p>
     </section>}
-    {mode==='brief'&&<Brief site={site} best={best} showMenu={()=>switchMode('menu')} start={start}/>}
-    {mode==='menu'&&<SiteMenu site={site} records={records} select={choose}/>}
+    {mode==='crew'&&<Crew value={loadout} apply={next=>{
+      if(next.operator===loadout.operator&&next.difficulty===loadout.difficulty)choose(site);
+      else configure(next);
+    }}/>}
+    {mode==='brief'&&<Brief site={site} best={best} relayTime={g.relayTime}
+      crew={<CrewButton value={loadout} open={()=>switchMode('crew')}/>} showMenu={()=>switchMode('menu')} start={start}/>}
+    {mode==='menu'&&<SiteMenu site={site} records={records} difficulty={loadout.difficulty} select={choose}/>}
     {mode==='draft'&&<Draft g={g} pick={pick}/>}
     {active&&<>
       {g.effects.some(e=>e.kind==='hit'&&g.time-e.time<.24)&&<div className="wr-damage"/>}
@@ -249,13 +272,13 @@ function Mission({muted,close,site,select,enabled,setEnabled}:Props&{site:Site;s
           style={{left:pos.x+'%',top:pos.y+'%',marginTop:g.channel===i?'-13vh':0}}>
           {pos.off?<ChevronRight style={{transform:'rotate('+pos.angle+'rad)'}}/>:i?<Zap size={16}/>:<Cross size={16}/>}
           {g.boss?copy.sites[site][6]:g.objective==='exit'?copy.north:i?copy.power:copy.aid}
-          {g.channel===i&&<progress value={g.progress} max={holdTime}/>}
+          {g.channel===i&&<progress value={g.progress} max={g.relayTime}/>}
         </div>;
       })}
       {joy.current.id>=0&&<div className="wr-stick" style={{left:joy.current.x,top:joy.current.y}}>
         <i style={{transform:'translate('+input.current.x*32+'px,'+input.current.z*32+'px)'}}/></div>}
       <div className="wr-controls">
-        <div><b>{copy.tutorial}</b><span>{copy.auto} · {copy.count} {g.kills}</span></div>
+        <div><b>{copy.tutorial}</b><span>{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
         <button disabled={g.dash>0} onClick={()=>input.current.dash=true}>
           <ChevronRight/>{copy.dash}<small>{g.dash>0?g.dash.toFixed(1):'SPACE'}</small>
         </button>
@@ -265,11 +288,12 @@ function Mission({muted,close,site,select,enabled,setEnabled}:Props&{site:Site;s
       </div>
     </>}
     {!mixOpen&&(mode==='result'||mode==='paused')&&<section className="wr-end">
-      <small>{copy.series} / {copy.tag}</small>
+      <small>{copy.crew[g.operator][0]} / {levels[g.difficulty]} ×{g.rules.reward}</small>
       <h2>{mode==='paused'||g.status==='active'?copy.pause:copy[g.status]}</h2>
       <p>{copy.wave} {g.wave}/3　 {copy.count} {g.kills}　 {copy.score} {g.score}</p>
-      <p>{mode==='paused'?copy.help:copy.record+' '+best}</p>
+      <p>{mode==='paused'?(g.intense?copy.eliteTip:copy.help):copy.record+' '+best}</p>
       {mode==='result'&&<p className="wr-stars">{g.status==='clear'?'★'.repeat(g.stars)+'☆'.repeat(3-g.stars):''}　{copy.objectives}</p>}
+      {g.combo&&<p className="wr-stars">{g.final?copy.final[g.final]:copy.evo[g.combo]}</p>}
       {mode==='paused'&&g.loot.length>0&&<p>{g.loot.map(k=>copy.gear[k][0]).join(' · ')}</p>}
       <div className="wr-row">
       <button className="wr-go" onClick={()=>mode==='paused'?switchMode('run'):start()}>

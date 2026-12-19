@@ -1,31 +1,20 @@
 import {Activity,ArrowRight,BatteryCharging,ChevronsRight,Crosshair,Headphones,Heart,RadioTower,Scan,ShieldCheck,Star,Zap} from 'lucide-react';
-import {evolution,mastery,sites,type Gear,type Site,type Records} from '../../engine/watch-campaign';
+import type {ReactNode} from 'react';
+import levels from '../../../content/localization/survivors-challenge-ko.json';
+import {type Difficulty,mastery,sites,type Site,type Records} from '../../engine/watch-campaign';
 import type {WestGate} from '../../engine/watch-remaster';
 import c from '../../../content/localization/watch-remaster-ko.json';
 import type {Bus,Mix} from './score';
 
 const icons={split:Crosshair,boots:ChevronsRight,boost:Zap,capacitor:BatteryCharging,scanner:Scan,shield:ShieldCheck};
 export const numberOf=(site:Site)=>'0'+(sites.indexOf(site)+1);
-export function Draft({g,pick}:{g:WestGate;pick:(item:Gear)=>void}){
-  return <section className="wr-draft">
-    <small>{c.wave} 0{g.wave} / 03</small>
-    <h2>{c.pick}</h2>
-    <div>{g.choices.map((item,i)=>{
-      const Icon=icons[item],combo=!g.combo&&evolution([...g.loot,item]);
-      return <button key={item} data-evolution={!!combo} onClick={()=>pick(item)}>
-        <em>0{i+1}</em><Icon/><b>{c.gear[item][0]}</b><span>{c.gear[item][1]}</span>
-        {combo&&<strong>{c.evolve} · {c.evo[combo]}</strong>}
-      </button>;
-    })}</div>
-    <p>{c.pickHelp}</p>
-  </section>;
-}
+export {Draft} from './Draft';
 
-export function SiteMenu({site,records,select}:{site:Site;records:Records;select:(s:Site)=>void}){
+export function SiteMenu({site,records,select,difficulty}:{difficulty:Difficulty;site:Site;records:Records;select:(s:Site)=>void}){
   const stats=mastery(records);
   return <section className="wr-sites">
     <small>{c.series} / {c.tag}</small>
-    <h2>{c.mission}</h2>
+    <h2>{c.mission} · {levels[difficulty]}</h2>
     <div>{sites.map(id=><button key={id} aria-pressed={id===site} onClick={()=>select(id)}
       style={{backgroundImage:'linear-gradient(0deg,#030e19fa,transparent 93%),url(/watch-remaster/'+id+'.webp)'}}>
       <small>{numberOf(id)} / {c.sites[id][1]}</small>
@@ -53,19 +42,20 @@ export function Badges({g}:{g:WestGate}){
   return <div className="wr-badges">
     {g.loot.map(id=>{const Icon=icons[id];return <span title={c.gear[id][0]} key={id}><Icon size={15}/></span>})}
     {!!g.guard&&<ShieldCheck size={17}/>}
-    {g.combo&&<b>{c.evo[g.combo].split(' · ')[0]}</b>}
+    {g.combo&&<b>{(g.final?c.final[g.final]:c.evo[g.combo]).split(' · ')[0]}</b>}
     {g.rescue==='safe'&&<Heart size={16} fill="currentColor"/>}
     {g.switched&&<Activity size={17}/>}
   </div>;
 }
 
-export function Brief({site,best,showMenu,start}:{site:Site;best:number;showMenu:()=>void;start:()=>void}){
+export function Brief({site,best,showMenu,start,crew,relayTime}:{crew:ReactNode;relayTime:number;site:Site;best:number;showMenu:()=>void;start:()=>void}){
   const text=c.sites[site];
   return <section className="wr-brief">
     <small><RadioTower size={16}/>{c.series} <b>{c.tag}</b></small>
     <h1>{text[0]}</h1>
     <strong>{numberOf(site)} / {text[1]}</strong>
-    <p>{c.rule}<br/>{text[2]}</p>
+    <p>{c.rule.replace('{time}',String(relayTime))}<br/>{text[2]}</p>
+    {crew}
     <div className="wr-row">
       <button className="wr-go" onClick={start}>{c.start}<ArrowRight/></button>
       <button className="wr-select" onClick={showMenu}>{c.mission}　{numberOf(site)}/06</button>
