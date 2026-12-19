@@ -1,0 +1,97 @@
+.wr .wr-row{display:flex;align-items:stretch;gap:10px;flex-wrap:wrap}
+.wr-end .wr-row{margin-top:18px;justify-content:center}
+.wr .wr-row button{margin:0}
+.wr .wr-row .wr-select{padding-inline:22px;border-color:#85d5e1a8;font-size:15px}
+.wr .wr-stars{color:var(--gold)}
+.wr .wr-order strong{position:absolute;left:50%;transform:translateX(-50%);top:calc(100% + 7px);text-shadow:0 1px 4px #000;color:#ffdab6}
+.wr .wr-order{max-width:95vw;text-align:center;white-space:normal;word-break:keep-all}
+.wr-sites,.wr-draft{
+  position:absolute;inset:0;background:linear-gradient(120deg,#031625ec,#041021ba);
+  display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;
+  padding:62px 5vw 16px;overflow:auto;touch-action:pan-y;
+}
+.wr-sites>small,.wr-draft>small{color:var(--mint);font:800 13px monospace;letter-spacing:.15em}
+.wr-sites h2,.wr-draft h2{font-size:clamp(25px,4vw,52px);line-height:1.1;letter-spacing:-.055em;margin:10px 0 3vh;color:white}
+.wr-sites>div,.wr-draft>div{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;width:min(960px,100%)}
+.wr-sites button,.wr-draft button{
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-end;
+  text-align:left;gap:6px;padding:clamp(12px,1.5vw,24px);position:relative;color:white;
+  border-radius:7px;box-shadow:0 8px 32px #0004;transition:border-color .15s,background-color .15s;
+}
+.wr-sites button{background-size:cover;background-position:center;height:clamp(90px,22vh,218px);text-shadow:0 2px 5px #000}
+.wr-sites button[aria-pressed=true]{border:2px solid var(--mint)}
+.wr-sites button small{color:#c9f6ff;font:800 clamp(10px,1vw,13px) monospace;letter-spacing:.09em}
+.wr-sites button b,.wr-draft button b{font-size:clamp(17px,1.9vw,26px);line-height:1.16;letter-spacing:-.04em}
+.wr-sites button span{display:flex;gap:4px;color:var(--gold)}
+.wr-sites p,.wr-draft p{font-size:14px;margin:2vh 0 0;font-weight:700;color:#d0e5ef}
+.wr-sites p b,.wr-draft strong{color:var(--gold)}
+.wr-sites footer{margin-top:6px;font-size:12px;color:#bdd6e2;word-break:keep-all}
+.wr-draft button{
+  border:1px solid #58969e;background:linear-gradient(140deg,#163b48,#071522 72%);
+  justify-content:flex-start;min-height:clamp(200px,31vh,275px);gap:12px;word-break:keep-all;
+}
+.wr-draft button[data-evolution=true]{background:linear-gradient(140deg,#534022,#211c21);border-color:#ffba59}
+.wr-draft button em{position:absolute;right:14px;top:10px;color:#bdebf6;font:800 14px monospace}
+.wr-draft button svg{color:var(--mint);width:36px;height:36px;margin-bottom:12px}
+.wr-draft button[data-evolution=true] svg{color:var(--gold)}
+.wr-draft span,.wr-draft strong{font-size:14px;line-height:1.4;font-weight:650}
+.wr-draft span{color:#d8e8f6}
+.wr-mix-layer{position:absolute;inset:0;z-index:9}
+.wr-mix{
+  position:absolute;z-index:9;right:3vw;top:max(64px,calc(env(safe-area-inset-top) + 50px));
+  width:min(370px,94vw);padding:18px 22px;color:#fff;background:#061725f7;border:1px solid #46818a;border-radius:8px;
+  box-shadow:0 0 0 120vmax #010d17a8;max-height:calc(100dvh - 70px);overflow:auto;touch-action:pan-y;
+}
+.wr-mix strong,.wr-mix div{display:flex;align-items:center;gap:9px}
+.wr-mix p{font-size:13px;margin:8px 0 12px;color:var(--mint)}
+.wr-mix label{display:grid;grid-template-columns:62px 1fr 34px;gap:8px;font-size:14px;align-items:center;font-weight:750}
+.wr-mix input{padding:0;margin:0;min-width:0;width:100%;height:38px;accent-color:var(--mint);touch-action:none}
+.wr-mix output{text-align:right;font:700 14px monospace}
+.wr-mix div{justify-content:space-between;margin-top:14px}
+.wr-mix div button{font-size:14px}
+.wr .wr-side{color:#b5ff98;background:#062917d9;font-size:12px;border-style:dashed;transform:translate(-50%,-165%)}
+.wr-badges{position:absolute;left:3vw;top:max(65px,calc(env(safe-area-inset-top) + 46px));display:flex;align-items:center;color:var(--mint);gap:6px;pointer-events:none}
+.wr-badges span,.wr-badges b{display:flex;align-items:center;background:#061222dc;padding:4px;border-radius:3px}
+.wr-badges b{font-size:12px;color:var(--gold)}
+.wr-hazard{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 50px #e0481944}
+.wr-harbor{background:radial-gradient(ellipse,#95d9ff00 23%,#bad9ef66)}
+.wr-tunnel{background:radial-gradient(circle at 50% 58%,transparent 8%,#000819ce 52%,#01040ae8)}
+.wr-tower{background:repeating-linear-gradient(168deg,#cc98ff0f 0 1px,transparent 2px 36px)}
+@media(max-width:680px),(max-height:510px){
+  .wr-badges{top:auto;bottom:15vh;gap:3px}
+  .wr-badges span{padding:3px}
+  .wr .wr-side{font-size:10px;padding:3px;gap:2px}
+  .wr .wr-row{gap:6px}
+  .wr .wr-row button,.wr .wr-row .wr-select{width:auto;font-size:13px;padding-inline:12px;gap:10px}
+  .wr .wr-row button.wr-go{flex:1;white-space:nowrap}
+  .wr-sites>div,.wr-draft>div{gap:8px}
+  .wr-sites,.wr-draft{padding:54px 4vw 10px}
+  .wr-sites>small,.wr-draft>small{display:none}
+  .wr-sites h2,.wr-draft h2{margin:0 0 12px}
+  .wr-sites p,.wr-draft p,.wr-sites footer{font-size:11px;line-height:1.4}
+  .wr-sites button{gap:4px;padding:10px}
+  .wr-draft button{gap:7px}
+  .wr-draft span,.wr-draft strong{font-size:12px}
+}
+@media(max-width:680px) and (orientation:portrait){
+  .wr-sites>div{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .wr-sites button{height:clamp(92px,18vh,158px)}
+  .wr-sites button b{font-size:15px}
+  .wr-draft>div{grid-template-columns:1fr}
+  .wr-draft button{padding:14px 14px 14px 64px;min-height:clamp(90px,16vh,128px);justify-content:center}
+  .wr-draft button svg{position:absolute;left:15px;width:30px;height:30px;margin:0}
+  .wr-draft button em{font-size:11px}
+  .wr-badges{bottom:17vh}
+}
+@media(max-height:510px) and (orientation:landscape){
+  .wr-sites,.wr-draft{padding:8px 6vw}
+  .wr-sites button{height:26vh;min-height:70px}
+  .wr-sites button b{font-size:14px}
+  .wr-sites h2,.wr-draft h2{margin:0 0 8px;font-size:21px}
+  .wr-sites p,.wr-sites footer{margin:4px 0 0}
+  .wr-draft button{min-height:47vh;padding:10px}
+  .wr-draft button svg{width:26px;height:26px;margin:0}
+  .wr-mix{top:10px;max-height:96dvh;padding:12px 16px}
+  .wr-mix div{margin-top:6px}
+  .wr-badges{bottom:19vh}
+}

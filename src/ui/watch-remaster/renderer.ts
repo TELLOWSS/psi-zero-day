@@ -1,11 +1,12 @@
 import * as T from 'three';
 import {radius,type Point,type WestGate} from '../../engine/watch-remaster';
+import {sites,type Site} from '../../engine/watch-campaign';
 import {drone,officer,ice,amber,red,Parts,rotors} from './models';
 import {quay} from './quay';
 
-export function loadPort(){
+export function loadPort(site:Site){
   const loader=new T.TextureLoader();
-  return Promise.all(['harbor','floor'].map(id=>loader.loadAsync('/watch-remaster/'+id+'.webp')));
+  return Promise.all([site,'floor'].map(id=>loader.loadAsync('/watch-remaster/'+id+'.webp')));
 }
 
 function radial(){
@@ -18,7 +19,7 @@ function radial(){
   return tex;
 }
 
-export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean){
+export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean,site:Site){
   const compact=canvas.clientWidth<860||matchMedia('(pointer: coarse)').matches;
   const gl=new T.WebGLRenderer({canvas,antialias:!compact,powerPreference:'high-performance'});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.09,125);
@@ -29,8 +30,17 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   sun.position.set(3,8,-5);fill.position.set(-9,3,6);
   const rim=new T.PointLight(ice,4.3,5);
   scene.add(sun,fill,rim);
-  const dock=quay(scene,images[0]!,images[1]!,compact);
-  const suit=officer(scene),halo=radial();
+  const idx=sites.indexOf(site);
+  fill.color.setHex([0xffbe8d,0xea9053,0xff7fcd,0x6dfc90,0xff692f,0x61baff][idx]!);
+  const dock=quay(scene,images[0]!,images[1]!,compact,site);
+  const suit=officer(scene),worker=officer(scene),halo=radial();
+  const consoleUnit=new T.Group(),cabinet=new Parts();
+  cabinet.box(0,.56,0,.72,1.12,.64,0xe09112);
+  cabinet.box(0,1.18,0,.79,.3,.67,0x223248);
+  cabinet.build(consoleUnit);
+  cabinet.box(0,1.19,.35,.57,.14,.04,0x9bff83);
+  cabinet.box(0,1.341,0,.59,.033,.41,0x9bff83);
+  cabinet.build(consoleUnit,true);scene.add(consoleUnit);
   function glow(c:number,size:number,x=0,y=0,z=0){
     const s=new T.Sprite(new T.SpriteMaterial({map:halo,color:c,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
     s.scale.setScalar(size);s.position.set(x,y,z);scene.add(s);return s;
@@ -50,7 +60,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.51);
   const friendGlow=glow(ice,1),small=drone();
   const enemies=Array.from({length:11},(_,i)=>{
-    const heavy=i===10,model=heavy?drone(true):small.clone();
+    const heavy=i===10,model=heavy?drone(true,false,idx):small.clone();
     scene.add(model);
     return {model,disk:shadow(heavy?5:2.2),lamp:glow(red,heavy?4:1.6),mark:flat(new T.RingGeometry(.95,1,32),red,.64)};
   });
@@ -75,7 +85,10 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     return {group,inner,wash};
   }
   const zones=[zone(ice),zone(amber)];
-  const warnings=Array.from({length:5},()=>[
+  const aidCircle=flat(new T.RingGeometry(1.43,1.5,48),0x92ffa8,.92);
+  const panelCircle=flat(new T.RingGeometry(1.43,1.5,48),0x92ffa8,.92);
+  const gas=flat(new T.CircleGeometry(3.25,48),0x74ff1f,.38,false);
+  const warnings=Array.from({length:12},()=>[
     flat(new T.CircleGeometry(1,48),0xff2011,.35,false),
     flat(new T.RingGeometry(.956,1,48),0xff2816,1),
     flat(new T.RingGeometry(.93,1,48),0xffb13c,1)
@@ -132,7 +145,15 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       T.MathUtils.lerp((portrait?8.5:6.25)+crane*3.75,portrait?1.6:1.52,intro)+shake*Math.cos(t*182),
       p.z+T.MathUtils.lerp(portrait?7.65:7.25,portrait?4.3:3.55,intro));
     camera.lookAt(p.x-(portrait?Math.min(.97,aspect*1.93):2.2)*intro,.28+intro*(portrait?.87:1.07),p.z-T.MathUtils.lerp(lead,portrait?.68:1.47,intro));
-    suit(g,t,dt,brief);
+    suit(g,t,dt,brief);worker(g,t,dt,brief,g.worker);
+    aidCircle.visible=g.showWorker&&g.rescue==='waiting';
+    aidCircle.position.set(g.worker.x,.044,g.worker.z);
+    panelCircle.visible=consoleUnit.visible=g.showPanel;
+    panelCircle.position.set(g.panel.x,.044,g.panel.z);
+    consoleUnit.position.set(g.panel.x,0,g.panel.z);
+    gas.visible=g.hazardActive&&site==='plant';
+    gas.position.set(g.leak.x,.05,g.leak.z);
+    gas.material.opacity=g.hazard>3?.15:.49;
     rim.position.set(p.x-.89,1.83,p.z-.44);rim.intensity=5+flash*40;
     dock.update(reduced?0:t,p.x,p.z,flash);
     feet.position.set(p.x,.016,p.z);cast.position.set(p.x-.19,.013,p.z+.45);
@@ -149,7 +170,8 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       o.model.rotation.set(d.hit>0?-.24:.08,Math.atan2(p.x-d.x,p.z-d.z),.11*Math.sin(t*4+d.id),'YXZ');
       o.disk.position.set(d.x,.019,d.z);o.mark.position.set(d.x,.042,d.z);
       o.mark.scale.setScalar(d.heavy?1.55:.62);
-      o.lamp.position.set(d.x,y,d.z+.18);o.lamp.material.color.setHex(d.hit>0?0xffffff:red);
+      o.lamp.position.set(d.x,y,d.z+.18);o.lamp.material.color.setHex(d.hit>0?0xffffff:d.heavy&&g.weak>0?ice:red);
+      if(d.heavy)o.mark.material.color.setHex(g.weak>0?ice:g.secondPhase?amber:red);
       if(d.heavy){
         // Distance to the camera-to-officer ray at rotor height.
         const offset=(y-1)*(camera.position.z-p.z)/(camera.position.y-1);
@@ -201,7 +223,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       if(!laser&&age<.61){
         ring.visible=true;ring.material.color.setHex(c);
         ring.position.set(e.x,.095,e.z);
-        ring.scale.setScalar(shock?8*Math.min(1,age*2.7):.35+age*(strike?5:3));
+        ring.scale.setScalar(shock?(g.combo==='nova'?24:8)*Math.min(1,age*2.7):.35+age*(strike?5:3));
         ring.material.opacity=1-age/.62;
       }
       flare.visible=age<.32;flare.material.color.setHex(c);
@@ -213,11 +235,13 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       const j=k/6,y=12-(j*11.241+t*13)%12,x=(j*3.52%33)-16.5+y*.17,z=(j*2.33341%32)-12;
       drops[k]=x;drops[k+1]=y;drops[k+2]=z;drops[k+3]=x+.046;drops[k+4]=y+.27;drops[k+5]=z;
     }
-    rain.visible=!reduced;rainGeometry.attributes.position!.needsUpdate=true;
+    rain.visible=!reduced&&(site==='harbor'||site==='offshore');
+    rain.material.opacity=g.hazardActive?.59:.22;rainGeometry.attributes.position!.needsUpdate=true;
     steam.forEach((sprite,i)=>{
       const a=(t*.24+i*.137)%1;
       sprite.position.set((i%2?1:-1)*11.76-a*1.1,.3+a*4,Math.sin(i*7)*8);
       sprite.scale.setScalar(1.7+a*4);sprite.material.opacity=.3*Math.sin(a*Math.PI);
+      sprite.material.color.setHex(site==='plant'?0x72ff70:site==='demolition'?0xf89552:0x98dcf9);
     });
     gl.render(scene,camera);
   }

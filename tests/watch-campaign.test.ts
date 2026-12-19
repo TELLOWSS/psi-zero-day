@@ -1,0 +1,62 @@
+import {describe,it,expect} from 'vitest';
+import {WestGate,distance,gate,type Point} from '../src/engine/watch-remaster';
+import {draft,evolution,gear,mastery,readRecords,saveClear,sites,type Site} from '../src/engine/watch-campaign';
+
+function play(site:Site,seed:number){
+  const g=new WestGate(site,seed);
+  const seen=new Set<string>();
+  for(let i=0;i<60*120&&g.status==='active';i++){
+    if(g.choices.length){
+      const now=g.time;
+      g.step(.15,{x:1,z:0,dash:true,pulse:true});
+      expect(g.time).toBe(now);
+      const pick=g.choices.find(item=>evolution([...g.loot,item]))??g.choices.find(item=>item==='boost')??g.choices[0]!;
+      expect(g.equip(pick)).toBe(true);expect(g.equip(pick)).toBe(false);
+    }
+    let dest:Point|undefined;
+    if(g.showWorker&&g.rescue==='waiting')dest=g.worker;
+    else if(g.showPanel)dest=g.panel;
+    else if(g.objective==='relay')dest=g.targets[g.wave===1?0:1];
+    else if(g.objective==='exit')dest=gate;
+    else if(g.boss&&distance(g.player,g.boss)>6)dest=g.boss;
+    const danger=g.strikes.find(s=>distance(s,g.player)<s.radius+.35&&s.delay<.82);
+    if(danger&&g.channel===-1){
+      const exits=[{x:0,z:1},{x:0,z:-1},{x:1,z:0},{x:-1,z:0}].map(({x,z})=>({x:g.player.x+x*3.6,z:g.player.z+z*3.6}));
+      const escape=exits.find(p=>Math.abs(p.x)<=12&&Math.abs(p.z)<=10&&g.strikes.every(s=>distance(p,s)>s.radius+.2));
+      if(escape)dest=escape;
+    }
+    const move=dest&&distance(g.player,dest)>.5;
+    g.step(1/60,{x:move?dest!.x-g.player.x:0,z:move?dest!.z-g.player.z:0,dash:false,pulse:!!g.boss&&g.charge===100&&distance(g.player,g.boss)<7.5});
+    if(g.hazardActive)seen.add('event');
+    if(g.boss)seen.add('boss');
+    if(g.secondPhase)seen.add('phase');
+  }
+  return {g,seen};
+}
+
+describe('Signal Watch campaign',()=>{
+  it.each(sites)('can rescue, activate the controls and extract through inputs at %s',site=>{
+    const {g,seen}=play(site,71);
+    expect([...seen]).toEqual(['event','boss','phase']);
+    expect(g.status).toBe('clear');
+    expect(g.stars).toBe(3);
+    expect(g.loot.length).toBe(3);
+    expect(g.combo).toBeDefined();
+  });
+  it('offers one available matching evolution and three unique items',()=>{
+    for(const item of gear)for(let seed=0;seed<120;seed++){
+      const options=draft(seed,[item]);
+      expect(new Set(options).size).toBe(3);
+      expect(options).not.toContain(item);
+      expect(options.some(g=>evolution([item,g]))).toBe(true);
+    }
+  });
+  it('awards permanent bonuses once and keeps high scores independent from stars',()=>{
+    const one=saveClear({},'tower',3,5100);
+    const again=saveClear(one,'tower',1,6100);
+    expect(again.tower).toEqual({stars:3,best:6100});
+    expect(mastery(again).health).toBe(105);
+    expect(new WestGate('offshore',1,saveClear(again,'plant',3,3300)).charge).toBe(60);
+    expect(readRecords({tower:{stars:40,best:0},plant:{stars:1,best:NaN}})).toEqual({});
+  });
+});
