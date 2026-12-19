@@ -1,0 +1,204 @@
+import {useEffect,useRef,useState,type PointerEvent} from 'react';
+import {ArrowRight,ArrowLeft,AudioLines,ChevronRight,Cross,Pause,RadioTower,Shield,VolumeX,Zap} from 'lucide-react';
+import {WestGate,bossHp,holdTime,totalTime,type Cue} from '../../engine/watch-remaster';
+import copy from '../../../content/localization/watch-remaster-ko.json';
+import './watch.css';
+
+type Mode='loading'|'brief'|'run'|'paused'|'result'|'error';
+type View=ReturnType<typeof import('./renderer').createView>;
+const recordKey='psi.watch.remaster.west.v1';
+const readBest=()=>{try{return Number(localStorage.getItem(recordKey))||0}catch{return 0}};
+function format(n:number){return String(n).padStart(2,'0')}
+function tone(ctx:AudioContext,kind:Cue['kind']){
+  const osc=ctx.createOscillator(),gain=ctx.createGain(),t=ctx.currentTime;
+  const hz={beam:920,alarm:380,burst:133,hit:123,dash:230,pulse:210,aid:570,power:680,strike:92,clear:980}[kind];
+  const bright=kind==='aid'||kind==='power'||kind==='clear';
+  const length=bright?.48:kind==='beam'?.083:.24;
+  osc.type=kind==='alarm'?'square':'triangle';
+  osc.frequency.setValueAtTime(hz,t);osc.frequency.exponentialRampToValueAtTime(hz*(bright?1.5:.23),t+length);
+  gain.gain.setValueAtTime(kind==='alarm'||kind==='beam'?.035:.13,t);
+  gain.gain.exponentialRampToValueAtTime(.0001,t+length);
+  osc.connect(gain).connect(ctx.destination);osc.start();osc.stop(t+length);
+}
+
+export function WatchRemaster({muted,close}:{muted:boolean;close:()=>void}){
+  const dialog=useRef<HTMLDialogElement>(null),canvas=useRef<HTMLCanvasElement>(null);
+  const [game]=useState(()=>({current:new WestGate()}));
+  const view=useRef<View|null>(null);
+  const audio=useRef<AudioContext|null>(null),sound=useRef(!muted);
+  const [enabled,setEnabled]=useState(!muted);
+  const [mode,setMode]=useState<Mode>('loading'),current=useRef<Mode>('loading');
+  const [,paint]=useState(0);
+  const [best,setBest]=useState(readBest);
+  const keys=useRef(new Set<string>()),input=useRef({x:0,z:0,dash:false,pulse:false});
+  const joy=useRef({id:-1,x:0,y:0});
+  function switchMode(next:Mode){
+    keys.current.clear();joy.current.id=-1;
+    input.current={x:0,z:0,dash:false,pulse:false};
+    current.current=next;setMode(next);
+  }
+  function unlock(){
+    if(!sound.current||!window.AudioContext)return;
+    try{audio.current??=new AudioContext();void audio.current.resume()}catch{/* Audio is optional. */}
+  }
+  function start(){
+    game.current=new WestGate();unlock();switchMode('run');
+  }
+  useEffect(()=>{
+    const box=dialog.current!,el=canvas.current!;
+    box.showModal();
+    let disposed=false,raf=0,last=performance.now(),clock=0,drawAt=0,resized=false;
+    const resize=new ResizeObserver(()=>{resized=true});
+    resize.observe(el);
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const pause=()=>{if(current.current==='run')switchMode('paused')};
+    const hide=()=>{if(document.hidden)pause()};
+    const lost=()=>switchMode('error');
+    function down(e:KeyboardEvent){
+      if(current.current==='paused'&&(e.code==='Escape'||e.code==='KeyP')){
+        e.preventDefault();if(!e.repeat)switchMode('run');return;
+      }
+      if(current.current!=='run')return;
+      if(['Escape','KeyP','Space','ShiftLeft','ShiftRight','KeyE','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
+        e.preventDefault();e.stopPropagation();
+        if(e.repeat)return;
+        keys.current.add(e.code);
+        if(e.code==='Escape'||e.code==='KeyP')pause();
+        if(e.code==='Space'||e.code.startsWith('Shift'))input.current.dash=true;
+        if(e.code==='KeyE')input.current.pulse=true;
+      }
+    }
+    function up(e:KeyboardEvent){keys.current.delete(e.code)}
+    function frame(now:number){
+      if(disposed||!view.current||current.current==='error')return;
+      const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
+      const m=current.current,g=game.current;
+      if(m==='run'||m==='brief')clock+=dt;
+      if(m==='run'){
+        const held=(...codes:string[])=>Number(codes.some(k=>keys.current.has(k)));
+        const u=input.current,before=g.time;
+        g.step(dt,{x:u.x+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),z:u.z+held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),dash:u.dash,pulse:u.pulse});
+        u.dash=u.pulse=false;
+        if(sound.current&&audio.current){
+          const played=new Set<string>();
+          for(const cue of g.effects)if(cue.time>before&&!played.has(cue.kind)){
+            tone(audio.current,cue.kind);played.add(cue.kind);
+          }
+        }
+        if(g.status!=='active'){
+          if(g.status==='clear'&&g.score>readBest()){
+            setBest(g.score);
+            try{localStorage.setItem(recordKey,String(g.score))}catch{/* Private storage. */}
+          }
+          switchMode('result');
+        }
+      }
+      if(m==='brief'||m==='run'||resized){
+        resized=false;
+        view.current.render(g,clock,m==='run'||m==='brief'?dt:0,m==='brief',g.time);
+        if(now-drawAt>33){drawAt=now;if(m==='run')paint(n=>n+1)}
+      }
+      raf=requestAnimationFrame(frame);
+    }
+    el.addEventListener('webglcontextlost',lost);
+    window.addEventListener('blur',pause);
+    document.addEventListener('visibilitychange',hide);
+    window.addEventListener('keydown',down,true);
+    window.addEventListener('keyup',up,true);
+    void import('./renderer').then(async mod=>{
+      if(disposed)return;
+      const images=await mod.loadPort();
+      if(disposed){images.forEach(tex=>tex.dispose());return}
+      view.current=mod.createView(el,images,reduced);
+      view.current.render(game.current,0,.1,true,0);
+      switchMode('brief');raf=requestAnimationFrame(frame);
+    }).catch(err=>{if(!disposed){console.error(err);lost()}});
+    return ()=>{
+      disposed=true;cancelAnimationFrame(raf);resize.disconnect();
+      window.removeEventListener('keydown',down,true);window.removeEventListener('keyup',up,true);
+      window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',hide);
+      el.removeEventListener('webglcontextlost',lost);
+      view.current?.dispose();view.current=null;
+      void audio.current?.close();audio.current=null;
+      box.close();
+    };
+  },[]);
+  const move=(e:PointerEvent<HTMLCanvasElement>)=>{
+    if(joy.current.id!==e.pointerId)return;
+    const x=e.clientX-joy.current.x,z=e.clientY-joy.current.y,d=Math.max(32,Math.hypot(x,z));
+    input.current.x=x/d;input.current.z=z/d;
+  };
+  const end=(e:PointerEvent<HTMLCanvasElement>)=>{
+    if(e.pointerId===joy.current.id){joy.current.id=-1;input.current.x=input.current.z=0}
+  };
+  const g=game.current,left=Math.ceil(totalTime-g.time);
+  const active=mode==='run';
+  const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
+  return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode}
+    onCancel={e=>{e.preventDefault();if(active)switchMode('paused');else if(mode!=='paused')close()}}>
+    <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
+      if(!active||joy.current.id!==-1)return;
+      joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
+    }} onPointerMove={move} onLostPointerCapture={end} onPointerCancel={end} onPointerUp={end}/>
+    <div className="wr-shade"/>
+    <header>
+      {active?<div className="wr-hp"><Shield size={18}/><b>{g.player.hp}</b>
+        <progress aria-label={copy.health} value={g.player.hp} max={100}/>
+      </div>:<button type="button" onClick={close}><ArrowLeft size={19}/>{copy.leave}</button>}
+      {active&&<time aria-label={copy.clock}>{format(Math.floor(left/60))}:{format(left%60)}</time>}
+      <div>
+        {!muted&&<button aria-label={copy.sound} aria-pressed={enabled} onClick={()=>{
+          sound.current=!sound.current;setEnabled(sound.current);unlock();
+        }}>{enabled?<AudioLines size={18}/>:<VolumeX size={18}/>}</button>}
+        {active&&<button aria-label={copy.pause} onClick={()=>switchMode('paused')}><Pause size={18}/></button>}
+      </div>
+    </header>
+    {(mode==='brief'||mode==='loading'||mode==='error')&&<section className="wr-brief">
+      <small><RadioTower size={16}/>{copy.series} <b>{copy.tag}</b></small>
+      <h1>{copy.title}</h1>
+      <strong>{copy.sector}</strong>
+      {mode!=='brief'?<p role="status">{mode==='error'?copy.failed:copy.loading}</p>:<>
+        <p>{copy.intro}<br/>{copy.rule}</p>
+        <button className="wr-go" onClick={start}>{copy.start}<ArrowRight/></button>
+        <footer>{copy.independent}{best>0?'  /  '+copy.best+' '+best:''}</footer>
+      </>}
+    </section>}
+    {active&&<>
+      {g.effects.some(e=>e.kind==='hit'&&g.time-e.time<.24)&&<div className="wr-damage"/>}
+      <div className="wr-order">
+        <b>{copy.wave} {g.wave}/3</b> {recent?(recent.kind==='aid'?copy.heal:copy.upgrade):copy[g.objective]}
+        {g.boss&&<progress aria-label={copy.heavy} max={bossHp} value={g.boss.hp}/>}
+      </div>
+      {g.targets.map((target,i)=>{
+        const pos=view.current!.project(target);
+        if(g.boss&&!pos.off)return null;
+        return <div key={i} className="wr-marker" data-type={g.boss?'boss':i?'power':'aid'}
+          style={{left:pos.x+'%',top:pos.y+'%',marginTop:g.channel===i?'-13vh':0}}>
+          {pos.off?<ChevronRight style={{transform:'rotate('+pos.angle+'rad)'}}/>:i?<Zap size={16}/>:<Cross size={16}/>}
+          {g.boss?copy.heavy:g.objective==='exit'?copy.north:i?copy.power:copy.aid}
+          {g.channel===i&&<progress value={g.progress} max={holdTime}/>}
+        </div>;
+      })}
+      {joy.current.id>=0&&<div className="wr-stick" style={{left:joy.current.x,top:joy.current.y}}>
+        <i style={{transform:'translate('+input.current.x*32+'px,'+input.current.z*32+'px)'}}/></div>}
+      <div className="wr-controls">
+        <div><b>{copy.tutorial}</b><span>{copy.auto} · {copy.count} {g.kills}</span></div>
+        <button disabled={g.dash>0} onClick={()=>input.current.dash=true}>
+          <ChevronRight/>{copy.dash}<small>{g.dash>0?g.dash.toFixed(1):'SPACE'}</small>
+        </button>
+        <button disabled={g.charge<100} onClick={()=>input.current.pulse=true}>
+          <Zap/>{copy.pulse}<small>{g.charge<100?Math.floor(g.charge)+'%':'E'}</small>
+        </button>
+      </div>
+    </>}
+    {(mode==='result'||mode==='paused')&&<section className="wr-end">
+      <small>{copy.series} / {copy.tag}</small>
+      <h2>{mode==='paused'||g.status==='active'?copy.pause:copy[g.status]}</h2>
+      <p>{copy.wave} {g.wave}/3　 {copy.count} {g.kills}　 {copy.score} {g.score}</p>
+      <p>{mode==='paused'?copy.help:copy.record+' '+best}</p>
+      <button className="wr-go" onClick={()=>mode==='paused'?switchMode('run'):start()}>
+        {mode==='paused'?copy.resume:copy.retry}<ArrowRight/>
+      </button>
+    </section>}
+  </dialog>;
+}

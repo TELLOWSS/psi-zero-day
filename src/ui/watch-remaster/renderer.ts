@@ -1,0 +1,221 @@
+import * as T from 'three';
+import {radius,type Point,type WestGate} from '../../engine/watch-remaster';
+import {drone,officer,ice,amber,red,Parts} from './models';
+import {quay} from './quay';
+
+export function loadPort(){
+  const loader=new T.TextureLoader();
+  return Promise.all(['harbor','floor'].map(id=>loader.loadAsync('/watch-remaster/'+id+'.webp')));
+}
+
+function radial(){
+  const pixels=new Uint8Array(64*64*4);
+  for(let i=0;i<4096;i++){
+    const d=Math.hypot(i%64-31.5,Math.floor(i/64)-31.5)/32;
+    pixels.set([255,255,255,255*Math.max(0,1-d)**2.3],i*4);
+  }
+  const tex=new T.DataTexture(pixels,64,64);tex.magFilter=T.LinearFilter;tex.needsUpdate=true;
+  return tex;
+}
+
+export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean){
+  const compact=canvas.clientWidth<860||matchMedia('(pointer: coarse)').matches;
+  const gl=new T.WebGLRenderer({canvas,antialias:!compact,powerPreference:'high-performance'});
+  const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.09,125);
+  scene.background=new T.Color(0x123254);
+  scene.fog=new T.FogExp2(0x235273,.026);
+  scene.add(new T.HemisphereLight(0xb4e5ff,0xffccac,1.31));
+  const sun=new T.DirectionalLight(0xc8efff,2.22),fill=new T.DirectionalLight(0xffbe8d,1.05);
+  sun.position.set(3,8,-5);fill.position.set(-9,3,6);
+  const rim=new T.PointLight(ice,4.3,5);
+  scene.add(sun,fill,rim);
+  const dock=quay(scene,images[0]!,images[1]!,compact);
+  const suit=officer(scene),halo=radial();
+  function glow(c:number,size:number,x=0,y=0,z=0){
+    const s=new T.Sprite(new T.SpriteMaterial({map:halo,color:c,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+    s.scale.setScalar(size);s.position.set(x,y,z);scene.add(s);return s;
+  }
+  for(const l of dock.lamps)glow(l.color,2.85,l.x,l.y,l.z+.23);
+  function flat(g:T.BufferGeometry,c:number,opacity:number,add=true){
+    const mesh=new T.Mesh(g,new T.MeshBasicMaterial({color:c,transparent:true,opacity,depthWrite:false,
+      blending:add?T.AdditiveBlending:T.NormalBlending,side:T.DoubleSide}));
+    mesh.rotation.x=-Math.PI/2;scene.add(mesh);return mesh;
+  }
+  function shadow(size:number){
+    const s=flat(new T.PlaneGeometry(size,size),0x000410,.98,false);
+    s.material.map=halo;return s;
+  }
+  const feet=shadow(2.38),cast=shadow(1.25);
+  cast.scale.y=2.45;cast.rotation.z=-.35;cast.material.opacity=.72;
+  const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.51);
+  const friendGlow=glow(ice,1),small=drone();
+  const enemies=Array.from({length:11},(_,i)=>{
+    const heavy=i===10,model=heavy?drone(true):small.clone();
+    scene.add(model);
+    return {model,disk:shadow(heavy?5:2.2),lamp:glow(red,heavy?4:1.6),mark:flat(new T.RingGeometry(.95,1,32),red,.64)};
+  });
+  function zone(color:number){
+    const group=new T.Group(),beacon=new Parts();
+    scene.add(group);
+    const outer=flat(new T.RingGeometry(radius-.065,radius,64),color,1);
+    const inner=flat(new T.RingGeometry(radius-.23,radius-.205,64),color,.78);
+    const wash=flat(new T.CircleGeometry(radius,48),color,.13);
+    const light=new T.PointLight(color,4.7,4);
+    light.position.y=1.48;
+    group.add(outer,inner,wash,glow(color,4,0,.25,0),light);
+    group.position.y=.037;
+    for(let i=0;i<32;i++){
+      const a=i*Math.PI/16;
+      beacon.box(Math.sin(a)*1.79,.01,Math.cos(a)*1.79,.032,.034,i%4?.09:.25,color,0,0,a);
+    }
+    beacon.build(group,true);
+    return {group,inner,wash};
+  }
+  const zones=[zone(ice),zone(amber)];
+  const warnings=Array.from({length:5},()=>[
+    flat(new T.CircleGeometry(1,48),0xff2011,.35,false),
+    flat(new T.RingGeometry(.956,1,48),0xff2816,1),
+    flat(new T.RingGeometry(.93,1,48),0xffb13c,1)
+  ]);
+  const effects=Array.from({length:16},()=>{
+    const ring=flat(new T.RingGeometry(.957,1,64),ice,.84);
+    const beam=new T.Mesh(new T.CylinderGeometry(.036,.026,1,6),new T.MeshBasicMaterial({color:0xcfffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
+    scene.add(beam);
+    return {ring,beam,flare:glow(ice,2)};
+  });
+  const drops=new Float32Array((compact?400:940)*6),rainGeometry=new T.BufferGeometry();
+  rainGeometry.setAttribute('position',new T.BufferAttribute(drops,3));
+  const rain=new T.LineSegments(rainGeometry,new T.LineBasicMaterial({transparent:true,color:0xa9e6ff,opacity:.27,depthWrite:false}));
+  rain.frustumCulled=false;scene.add(rain);
+  const sparks=new Float32Array(3*650),sparkGeometry=new T.BufferGeometry();
+  sparkGeometry.setAttribute('position',new T.BufferAttribute(sparks,3));
+  const sparksMesh=new T.Points(sparkGeometry,new T.PointsMaterial({color:0xffb545,size:.085,blending:T.AdditiveBlending,depthWrite:false}));
+  sparksMesh.frustumCulled=false;scene.add(sparksMesh);
+  const steam=Array.from({length:compact?9:18},()=>glow(0x98dcf9,3));
+  const v=new T.Vector3(),up=new T.Vector3(0,1,0);
+  let aspect=1,lastW=0,lastH=0,slow=0,scale=1;
+  function project(target:Point){
+    v.set(target.x,.75,target.z).project(camera);
+    if(v.z>1){v.x*=-1;v.y=-5}
+    const maxX=aspect<.8?.69:.84, maxY=aspect>1.8?.51:.62;
+    const div=Math.max(1,Math.abs(v.x)/maxX,Math.abs(v.y)/maxY);
+    return {x:50+50*v.x/div,y:50-50*v.y/div,off:div>1,angle:Math.atan2(-v.y,v.x*aspect)};
+  }
+
+  function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number){
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    if(!w||!h)return;
+    if(dt>.043&&dt<.3)slow++;else slow=Math.max(0,slow-.25);
+    if(slow>26&&scale>.65){scale*=.81;slow=0;lastW=0}
+    if(w!==lastW||h!==lastH){
+      lastW=w;lastH=h;aspect=w/h;
+      gl.setPixelRatio(scale*Math.min(devicePixelRatio,1.65,Math.sqrt((compact?1020000:2100000)/(w*h))));
+      gl.setSize(w,h,false);camera.aspect=aspect;
+    }
+    const p=g.player;
+    const pulse=g.effects.find(e=>e.kind==='pulse');
+    const flash=pulse?Math.max(0,1-(g.time-pulse.time)*2):0;
+    const hit=g.effects.find(e=>e.kind==='hit'||e.kind==='strike'||e.kind==='dash');
+    const shake=hit&&!reduced?.128*Math.max(0,1-(g.time-hit.time)*4):0;
+    const intro=brief?1:reduced?0:1-T.MathUtils.smoothstep(transition,0,1.4);
+    const portrait=aspect<.8;
+    const lead=portrait?1.25:2.48;
+    const sway=reduced?0:Math.sin(t*.26);
+    camera.fov=T.MathUtils.lerp(portrait?65:51,portrait?59:46,intro);
+    camera.updateProjectionMatrix();
+    camera.position.set(p.x+(portrait?1.35:1.75+sway*.46)*intro+shake*Math.sin(t*139),
+      T.MathUtils.lerp(portrait?8.5:6.25,portrait?1.6:1.52,intro)+shake*Math.cos(t*182),
+      p.z+T.MathUtils.lerp(portrait?7.65:7.25,portrait?4.3:3.55,intro));
+    camera.lookAt(p.x-(portrait?Math.min(.97,aspect*1.93):2.2)*intro,.28+intro*(portrait?.87:1.07),p.z-T.MathUtils.lerp(lead,portrait?.68:1.47,intro));
+    suit(g,t,dt,brief);
+    rim.position.set(p.x-.89,1.83,p.z-.44);rim.intensity=5+flash*40;
+    dock.update(reduced?0:t,p.x,p.z,flash);
+    feet.position.set(p.x,.016,p.z);cast.position.set(p.x-.19,.013,p.z+.45);
+    buddy.position.set(p.x-.86,1.65+Math.sin(t*3.5)*.092,p.z+.46);
+    buddy.rotation.set(.084,t*.4,.09*Math.sin(t*3.7));
+    friendGlow.position.copy(buddy.position);
+    let index=0;
+    for(const o of enemies)o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=false;
+    for(const d of g.drones){
+      const o=enemies[d.heavy?10:index++]!;
+      o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=true;
+      const y=(d.heavy?2.14:1.16)+.135*Math.sin(t*4+d.id);
+      o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?2.36:.93);
+      o.model.rotation.set(d.hit>0?-.24:.08,Math.atan2(p.x-d.x,p.z-d.z),.11*Math.sin(t*4+d.id),'YXZ');
+      o.disk.position.set(d.x,.019,d.z);o.mark.position.set(d.x,.042,d.z);
+      o.mark.scale.setScalar(d.heavy?1.55:.62);
+      o.lamp.position.set(d.x,y,d.z+.18);o.lamp.material.color.setHex(d.hit>0?0xffffff:red);
+    }
+    zones.forEach((a,i)=>{
+      const point=g.targets[i];
+      a.group.visible=!!point&&!g.boss;
+      if(!point)return;
+      a.group.position.set(point.x,.03,point.z);
+      a.inner.scale.setScalar(.91+.08*Math.cos(t*3));
+      a.wash.material.opacity=.10+.035*Math.sin(t*4)+(g.channel===i?.2:0);
+    });
+    warnings.forEach((objects,i)=>objects.forEach((obj,j)=>{
+      const s=g.strikes[i];obj.visible=!!s;
+      if(!s)return;
+      obj.position.set(s.x,.078,s.z);
+      obj.scale.setScalar(s.radius*(j===2?s.delay/s.duration:1));
+      if(!j)obj.material.opacity=.25+.14*Math.sin(t*23);
+    }));
+    let n=0;
+    function spark(x:number,y:number,z:number,age:number,j:number){
+      if(n>=sparks.length)return;
+      const a=j*2.4;
+      sparks[n++]=x+Math.sin(a)*age*4;sparks[n++]=y+age*(j%7)-10*age*age;sparks[n++]=z+Math.cos(a)*age*4;
+    }
+    for(let j=0;j<50;j++)spark(-12.45,2.4,-1.1,(t*.9+j*.031)%1,j);
+    const cues=g.effects.slice(-16);
+    effects.forEach(({ring,beam,flare},i)=>{
+      ring.visible=beam.visible=flare.visible=false;
+      const e=cues[i];if(!e||e.kind==='alarm')return;
+      const age=g.time-e.time;
+      const laser=e.kind==='beam',strike=e.kind==='strike',shock=e.kind==='pulse';
+      const c=strike||e.kind==='hit'?red:e.kind==='burst'||e.kind==='power'?amber:ice;
+      if(strike||laser||e.kind==='burst')for(let j=0;j<(laser?9:36);j++)spark(e.x,laser?1.2:.5,e.z,age,j);
+      if(laser&&age<.137){
+        const end=v.set(e.x,g.boss&&Math.hypot(e.x-g.boss.x,e.z-g.boss.z)<.55?2.1:1.17,e.z);
+        beam.visible=true;
+        beam.position.copy(end).lerp(buddy.position,.5);
+        beam.scale.y=end.distanceTo(buddy.position);
+        beam.quaternion.setFromUnitVectors(up,end.sub(buddy.position).normalize());
+        beam.material.opacity=1-age/.14;
+      }
+      if(!laser&&age<.61){
+        ring.visible=true;ring.material.color.setHex(c);
+        ring.position.set(e.x,.095,e.z);
+        ring.scale.setScalar(shock?8*Math.min(1,age*2.7):.35+age*(strike?5:3));
+        ring.material.opacity=1-age/.62;
+      }
+      flare.visible=age<.32;flare.material.color.setHex(c);
+      flare.position.set(e.x,laser?1.16:.69,e.z);
+      flare.scale.setScalar((shock?12:laser?2.7:5)*(1-age/.32));
+    });
+    sparkGeometry.setDrawRange(0,n/3);sparkGeometry.attributes.position!.needsUpdate=true;
+    for(let k=0;k<drops.length;k+=6){
+      const j=k/6,y=12-(j*11.241+t*13)%12,x=(j*3.52%33)-16.5+y*.17,z=(j*2.33341%32)-12;
+      drops[k]=x;drops[k+1]=y;drops[k+2]=z;drops[k+3]=x+.046;drops[k+4]=y+.27;drops[k+5]=z;
+    }
+    rain.visible=!reduced;rainGeometry.attributes.position!.needsUpdate=true;
+    steam.forEach((sprite,i)=>{
+      const a=(t*.24+i*.137)%1;
+      sprite.position.set((i%2?1:-1)*11.76-a*1.1,.3+a*4,Math.sin(i*7)*8);
+      sprite.scale.setScalar(1.7+a*4);sprite.material.opacity=.3*Math.sin(a*Math.PI);
+    });
+    gl.render(scene,camera);
+  }
+  return {render,project,dispose(){
+    const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();
+    scene.traverse(o=>{
+      if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Line||o instanceof T.Points){
+        if(!(o instanceof T.Sprite))geometries.add(o.geometry);
+        materials.add(o.material);
+      }
+    });
+    geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
+    dock.deck.dispose();images.forEach(tex=>tex.dispose());halo.dispose();gl.dispose();
+  }};
+}

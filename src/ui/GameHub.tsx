@@ -7,6 +7,7 @@ import './hub-endgame.css';
 import {readEndgameHomeStatus} from '../app/endgame-home';
 import {EndgameHomeDeck} from './EndgameHomeDeck';
 import {ReignitionTitle} from './ReignitionTitle';
+import {WatchRemaster} from './watch-remaster/WatchRemaster';
 import './story-chapter-gate.css';
 import homePremiumArt from '../../content/episode01/home-new-psi-art-v7.json';
 import {prepareSitePatrol} from '../app/site-patrol-access';
@@ -171,6 +172,7 @@ export function GameShell({ session }: { session: EpisodeSession }) {
   const [chapterGateOpen,setChapterGateOpen]=useState(false);
   const [inDefense, setInDefense] = useState(false);
   const [inSurvivors, setInSurvivors] = useState(false);
+  const [directWatch,setDirectWatch]=useState(()=>typeof location!=='undefined'&&new URLSearchParams(location.search).get('watch')==='remaster');
   const [survivorsLoading, setSurvivorsLoading] = useState(false);
   const enterSurvivors = useCallback(() => {
     setSurvivorsLoading(false);
@@ -258,6 +260,13 @@ export function GameShell({ session }: { session: EpisodeSession }) {
     setLoading(false);
     setInGame(true);
   };
+
+  if(directWatch)return <WatchRemaster muted={audioMuted} close={()=>{
+    const url=new URL(location.href);
+    url.searchParams.delete('watch');
+    history.replaceState(history.state,'',url);
+    setDirectWatch(false);
+  }}/>;
 
   if (survivorsLoading) return <SignalWatchLoadingScreen
     loadGame={loadSurvivorsGame}

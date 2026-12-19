@@ -1,4 +1,6 @@
 import {resolveCharacterBrandingUri} from '../app/character-branding';
+import {WatchRemaster} from './watch-remaster/WatchRemaster';
+import remasterCopy from '../../content/localization/watch-remaster-ko.json';
 import {recordEncounterIntel,openEncounterIntel,encounterIntelTitle} from '../app/signal-encounter-intel';
 import {SurvivorsUltimateBrief,SurvivorsUltimateCoach,SurvivorsUltimateControl} from './SurvivorsUltimateControl';
 import {readUltimateLesson,readUltimateLessonSeen,rememberUltimateLessonShown,rememberUltimateUse,shouldOfferUltimateLesson,ultimateReadiness} from './survivors-ultimate-learning';
@@ -611,6 +613,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
   const recoveryFlowRef = useRef(new RecoveryFlow());
   const [phase, setPhase] = useState<'ready' | 'playing' | 'paused' | 'levelup' | 'victory' | 'defeat'>('ready');
   const [showBonusStage,setShowBonusStage]=useState(false);
+  const [remaster,setRemaster]=useState(false);
   const storeOpenRef=useRef(false);
   const pendingStoreConfirmationRef=useRef(false);
   const [clearGearWear,setClearGearWear]=useState<string[]>([]);
@@ -1212,14 +1215,14 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
 
   // Initialization cancels the old session's audio; schedule its replacement afterwards.
   useEffect(() => {
-    if(showBonusStage){audioRef.current.silence();audioRef.current.stopScore();return;}
+    if(showBonusStage||remaster){audioRef.current.silence();audioRef.current.stopScore();return;}
     if(accountabilityCase&&!audioMuted){playScore('pressure');audioRef.current.setDialogueFocus(true);return;}
     if (audioMuted || phase === 'paused' || phase === 'levelup' || (phase === 'ready'&&!readyMusic)) { audioRef.current.stopScore(); return; }
     if (phase === 'ready') playScore('ready');
     if (phase === 'playing') playScore(scoreStateRef.current);
     if (phase === 'victory') playScore('success', 12);
     if (phase === 'defeat') playScore('failure', 10);
-  }, [phase, audioMuted, accountabilityCase, readyMusic, initGame, showBonusStage]);
+  }, [phase, audioMuted, accountabilityCase, readyMusic, initGame, showBonusStage, remaster]);
 
   const beginPatrol = () => {
     if (!engineRef.current) return;
@@ -3923,6 +3926,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       )}
 
       {showManual && <GameManual initialSection="survivors" onClose={() => setShowManual(false)} />}
+      {remaster&&<WatchRemaster muted={audioMuted} close={()=>setRemaster(false)}/>}
       {/* READY / START SCREEN WITH CHARACTER SELECT */}
       {phase === 'ready' && !showRdModal && !showArsenalModal && (
         <div className="survivors-modal-backdrop night-backdrop">
@@ -3948,6 +3952,9 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
                 <h3>{relayText.signal} <em>{relayText.watch}</em></h3>
                 <RelayBrief stage={site.stageNumber} night={night} choose={setNight}/>
               </div>
+              <button type="button" className="wr-entry" onClick={()=>setRemaster(true)}>
+                <span>{remasterCopy.sector}</span><strong>{remasterCopy.entry} <ChevronRight size={18}/></strong>
+              </button>
             </section>}
             <header className="survivors-ready-launch">
               <button className="night-map" type="button" aria-label={relayText.map} onClick={()=>{
