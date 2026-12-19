@@ -60,3 +60,45 @@ describe('Signal Watch campaign',()=>{
     expect(readRecords({tower:{stars:40,best:0},plant:{stars:1,best:NaN}})).toEqual({});
   });
 });
+
+describe('Signal Watch gate rescue',()=>{
+  const idle={x:0,z:0,dash:false,pulse:false};
+  function atGate(){
+    const g=new WestGate();
+    g.wave=3;
+    g.switched=true;
+    g.rescue='escort';
+    Object.assign(g.player,gate);
+    return g;
+  }
+
+  it('credits the escort when the final drone falls at the gate on the extraction tick',()=>{
+    const g=atGate();
+    g.drones.push({id:1,heavy:true,hp:1,cooldown:1,hit:0,x:0,z:-5});
+    g.step(1/60,idle);
+    expect(g.status).toBe('clear');
+    expect(g.rescue).toBe('safe');
+    expect(g.stars).toBe(3);
+    const normal=atGate();
+    normal.kills=1;
+    normal.step(1/60,idle);
+    expect(g.score).toBe(normal.score);
+  });
+
+  it('does not count a gate rescue if time runs out before extraction',()=>{
+    const g=atGate();
+    g.time=119.99;
+    g.step(1/60,idle);
+    expect(g.status).toBe('timeout');
+    expect(g.rescue).toBe('escort');
+    expect(g.score).toBe(1900);
+  });
+
+  it('only credits a worker who is already following the player',()=>{
+    const g=atGate();
+    g.rescue='waiting';
+    g.step(1/60,idle);
+    expect(g.status).toBe('clear');
+    expect(g.stars).toBe(2);
+  });
+});

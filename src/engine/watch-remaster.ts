@@ -164,7 +164,6 @@ export class WestGate {
         const a=Math.min(r-1,dt*7)/r;
         this.worker.x+=(p.x-this.worker.x)*a;this.worker.z+=(p.z-this.worker.z)*a;
       }
-      if(this.objective==='exit'&&distance(p,gate)<radius)this.rescue='safe';
     }
     if(this.showPanel&&distance(this.panel,p)<1.65){
       this.switched=true;this.hazard=0;this.cue('switch',p);
@@ -299,6 +298,8 @@ export class WestGate {
     if(!p.hp)this.status='down';
     else if(this.time>=totalTime)this.status='timeout';
     else if(this.objective==='exit'&&distance(p,gate)<radius){
+      // Resolve the escort after combat and only on a successful extraction.
+      if(this.rescue==='escort')this.rescue='safe';
       this.status='clear';this.cue('clear',p);
     }
   }
