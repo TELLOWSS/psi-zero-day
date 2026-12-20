@@ -288,6 +288,7 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
     }} onPointerMove={move} onLostPointerCapture={end} onPointerCancel={end} onPointerUp={end}/>
     {!inspect&&<div className="wr-shade"/>}
+    {mode==='brief'&&!inspect&&site==='harbor'&&<div className="wr-cinematic-backdrop" aria-hidden="true"/>}
     {inspect&&<div className="wf-inspect"><b>{copy.crew[loadout.operator][0]}</b><small>{lens.drag}</small></div>}
     <header>
       {active?<div className="wr-hp"><Shield size={18}/><b>{g.player.hp}</b>
