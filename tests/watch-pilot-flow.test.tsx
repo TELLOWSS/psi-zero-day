@@ -3,7 +3,7 @@ import {expect,it} from 'vitest';
 import {gate,WestGate} from '../src/engine/watch-remaster';
 import {Shift,journal,saveShift} from '../src/engine/watch-shift';
 import {readRecords,saveClear,sites} from '../src/engine/watch-campaign';
-import {ShiftBrief,ShiftReport} from '../src/ui/watch-remaster/LastShift';
+import {ShiftBrief,ShiftHud,ShiftReport} from '../src/ui/watch-remaster/LastShift';
 import {Brief} from '../src/ui/watch-remaster/Operations';
 import lens from '../content/localization/watch-field-ko.json';
 import s from '../content/localization/watch-shift-ko.json';
@@ -68,4 +68,16 @@ it('offers the next sector only after a completed shift',()=>{
   g.status='timeout';expect(html()).not.toContain('다음 현장');
   g.status='clear';expect(html()).toContain('다음 현장');
   expect(html()).toContain('터널 전력망이 응답하지 않습니다.');
+});
+
+it('shows the launch explanation and later acknowledges the one-time support',()=>{
+  const html=renderToStaticMarkup(<ShiftBrief site="plant" crew={null} log={journal()} start={noop} select={noop} classic={noop} menu={noop}/>);
+  expect(html).toContain('체력이 60% 이하일 때 24 회복');
+  const g=new WestGate('plant',1,{},undefined,undefined,false,new Shift(1));
+  const route=g.expedition!;
+  expect(renderToStaticMarkup(<ShiftHud g={g}/>)).not.toContain('지원 대기');
+  route.index=route.steps.length;
+  expect(renderToStaticMarkup(<ShiftHud g={g}/>)).toContain('지원 대기');
+  route.supportUsedAt=g.time;
+  expect(renderToStaticMarkup(<ShiftHud g={g}/>)).toContain('현장 지원 발동');
 });

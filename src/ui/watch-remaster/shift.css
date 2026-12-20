@@ -138,3 +138,6 @@
 .wr .ls-intro[data-expedition=true] .ls-cinematic-title{opacity:.84}
 .wr .wr-marker[data-checkpoint=true]{border-color:#ffe398;color:#fff3c9;background:#29220de8}
 .wr .wr-marker[data-checkpoint=true] progress{accent-color:#ffe398}
+
+.wr .ls-field-support{width:fit-content;color:#d7eee9;border-inline-start:2px solid #73d0c5;padding-inline-start:5px}
+.wr .ls-field-support[data-fired=true]{font-weight:800;color:#071b20;background:#8be3d6;text-shadow:none;padding:3px 6px}

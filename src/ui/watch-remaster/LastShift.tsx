@@ -4,6 +4,7 @@ import {ArrowRight,RadioTower,ShieldCheck} from 'lucide-react';
 import {gear,sites,type Site,type Gear} from '../../engine/watch-campaign';
 import {expeditionGateOpen} from '../../engine/watch-expedition';
 import expedition from '../../../content/localization/watch-expedition-ko.json';
+import support from '../../../content/localization/watch-expedition-support-ko.json';
 import type {WestGate} from '../../engine/watch-remaster';
 import {distance} from '../../engine/watch-remaster';
 import {modules,type Module} from '../../engine/watch-arsenal';
@@ -36,7 +37,7 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu,site='har
     <small><b>{harbor?s.tag:expedition.campaign+' 0'+(sites.indexOf(site)+1)+'/06'}</b> {c.sites[site][0]}</small>
     <span className="ls-cinematic-title" aria-hidden="true">SIGNAL<br/>WATCH <em>REMASTER</em></span>
     <h1>{harbor?s.title:c.sites[site][0]}</h1>
-    {harbor?<p><b>{s.mission}</b><br/>{s.brief}</p>:<p><b>{expedition.plan}</b><br/>{expedition.sites[site].lead}</p>}
+    {harbor?<p><b>{s.mission}</b><br/>{s.brief}</p>:<p><b>{expedition.plan}</b><br/>{expedition.sites[site].lead}<br/><small>{support.lead} · {support.sites[site][1]}</small></p>}
     <div className="wr-row ls-launch-row">
       <button type="button" className="wr-go psi-cinematic-entry ls-cinematic-entry" onClick={start}>{s.launch}<svg aria-hidden="true" viewBox="0 0 31 15" fill="none"><path d="M1 7.5h28m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.5"/></svg></button>
       <button type="button" className="wr-select" onClick={menu}>{c.mission}</button>
@@ -97,6 +98,10 @@ export function ShiftHud({g}:Props){
   const fresh=g.effects.find(e=>e.kind==='rescue'||e.kind==='switch');
   const countdown=a.miniDone?s.finalIn+' '+Math.ceil(finalAt-g.time):s.miniIn+' '+Math.ceil(lieutenantAt-g.time);
   const offer=a.canCall(g),rail=h.railSignal(g.time);
+  const field=g.expedition;
+  const reserve=field?support.sites[field.site]:undefined;
+  const used=field?.supportUsedAt;
+  const justUsed=used!==undefined&&g.time-used<2.2;
   const order=alert||(offer&&distance(g.player,a.callPoint)<1.55?s.pay:h.surgeUntil>g.time?s.blocked:g.time<a.counterUntil?s.counter:r?s.raid:leader?.special==='sniper'&&leader.aim?s.sniper:h.jammed?s.jammer:g.shields?s.guard:g.boss?
     (g.weak>0?s.break:g.time<g.alertUntil&&g.attackName?c.moves[g.attackName]:g.broken?s.tip:g.partSide===1?l.partRight:l.partLeft):
     fresh?(fresh.kind==='rescue'?s.shield:g.expedition?expedition.stabilized:s.repairOn):g.objective==='exit'?s.evac:
@@ -111,6 +116,7 @@ export function ShiftHud({g}:Props){
       <b>{!!g.guard&&<ShieldCheck size={13}/>} {s.north} {'◆'.repeat(a.hull)}{'◇'.repeat(3-a.hull)}　{a.chain>1?a.chain+' '+s.streak:''}</b>
       <span>LV.{a.level}　{a.goalMet?s.full:a.xp+' / '+a.need}</span>
       <progress aria-label={s.xp} max={a.need||1} value={a.goalMet?1:a.xp}/>
+      {field?.complete&&reserve&&<span className="ls-field-support" data-fired={justUsed} title={reserve[1]}>{justUsed?support.active:used===undefined?support.ready:support.used} · {reserve[0]}</span>}
       {a.main&&<strong>{a.legend?'★ '+s.ultimate[a.legend][0]:s.gear[a.main][0]+' '+a.ranks[a.main]}</strong>}
       {a.secondary&&<span>+ {s.gear[a.secondary][0]} {a.ranks[a.secondary]}</span>}
       {h.module&&<span className="ls-weapon" data-signal={rail}>
@@ -135,6 +141,7 @@ export function ShiftReport({g,paused,back,go,log,next}:Props&{paused:boolean;ba
     <div id="ls-result-details" hidden={!details||paused}>
     <p>{a.early?s.summoned+' · ':''}{s.stopped} {a.stops}　{s.assists} {a.deflected}　{s.hit} {g.hits}</p>
     {a.arsenal.module&&<p>{s.kit[a.arsenal.module][0]} · {s.hits} {a.arsenal.hits}　{s.core} {a.arsenal.recovered}{a.early?' · '+s.summoned:''}　{s.collection} {log.builds?.length??0}/9</p>}
+    {g.expedition?.supportUsedAt!==undefined&&<p>{support.used} · {support.sites[g.expedition.site][0]}</p>}
     {g.operation.total>0&&<p>{lens.site[g.site][0]} ×{g.operation.total} · {lens.hit} {g.operation.hits}　+{g.operation.bonus}</p>}
     {a.legend&&<p className="wr-stars">★ {s.ultimate[a.legend][0]}　{s.legendTime} {Math.floor(g.time-a.legendAt)}{s.seconds}　{s.after} {a.legendKills}</p>}
     {clear&&a.legend&&<p>{s.unlocked} · {s.gear[a.legend][0]}　{s.wins} {log.wins.length}/3</p>}

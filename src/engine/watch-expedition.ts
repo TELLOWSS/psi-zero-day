@@ -1,3 +1,4 @@
+import type {WestGate} from './watch-remaster';
 import type {Site} from './watch-campaign';
 
 export type ExpeditionSite=Exclude<Site,'harbor'>;
@@ -20,6 +21,7 @@ type Tick={position:Point;moving:boolean;dash:boolean;pulse:boolean;time:number;
 export class ExpeditionRoute{
   index=0;
   progress=0;
+  supportUsedAt?:number;
   constructor(readonly site:ExpeditionSite){}
   get steps(){return expeditionRoutes[this.site]}
   get active(){return this.steps[this.index]}
@@ -52,4 +54,36 @@ export class ExpeditionRoute{
 /** Preserve the original harbor journal key and keep other 5-minute journals isolated. */
 export function shiftJournalKey(campaignKey:string,site:Site){
   return campaignKey+'.lastShift.v1'+(site==='harbor'?'':'.'+site)
+}
+
+/** One automatic reserve per completed operation; deliberately does not alter score or save shape. */
+export function applyExpeditionSupport(g:WestGate,evadeStarted:boolean){
+  const route=g.expedition;
+  if(!route?.complete||route.supportUsedAt!==undefined||g.status!=='active')return false;
+  const p=g.player;
+  switch(route.site){
+    case 'tunnel':
+      if(!g.boss||g.charge>40)return false;
+      g.charge=100;break;
+    case 'tower':
+      if(!g.boss||!evadeStarted)return false;
+      g.immune=Math.max(g.immune,1.2);break;
+    case 'plant':
+      if(p.hp>g.maxHP*.6||p.hp<=0)return false;
+      p.hp=Math.min(g.maxHP,p.hp+24);break;
+    case 'demolition':
+      if(!g.boss||g.shields||g.weak>=1)return false;
+      g.weak=Math.max(g.weak,2.8);break;
+    case 'offshore': {
+      if(g.rescue!=='escort'||g.guard>0)return false;
+      const m=g.shift?.mark;
+      const exposed=!!m&&g.time>=m.lock&&m.impact-g.time<1.1&&Math.hypot(p.x-m.x,p.z-m.z)<4.7||
+        g.strikes.some(s=>s.delay<1.1&&Math.hypot(p.x-s.x,p.z-s.z)<s.radius);
+      if(!exposed)return false;
+      g.guard=1;break;
+    }
+  }
+  route.supportUsedAt=g.time;
+  g.cue('support',p);
+  return true;
 }
