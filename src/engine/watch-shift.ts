@@ -48,7 +48,15 @@ export class Shift{
   readonly limit=shiftLimit;
   readonly callPoint={x:0,z:8.6};
   callProgress=0;
-  get early(){return this.arsenal.spent>0}
+  repaired=false;
+  get canRepair(){return !this.repaired&&this.hull>0&&this.hull<3&&this.arsenal.available>=2&&!this.won}
+  repair(g:WestGate){
+    if(!this.canRepair||g.status!=='active'||g.choices.length)return;
+    this.repaired=true;this.hull++;this.arsenal.spent+=2;
+    this.callProgress=0;g.cue('power',gate);g.cue('guard',gate);
+  }
+  get intact(){return this.hull===3&&!this.repaired}
+  get early(){return this.arsenal.spent>=(this.repaired?5:3)}
   canCall(g:WestGate){
     return !!this.legend&&!this.final&&g.time>=185&&g.time<finalAt&&g.switched&&g.rescue==='safe'
       &&!this.raider&&this.arsenal.upgraded;
@@ -150,7 +158,7 @@ export class Shift{
       const angle=base+(side===0?j*.31:side===1?j*2*Math.PI/n:Math.PI*(j%2)+j*.16);
       let x=11.5*Math.cos(angle),z=9.3*Math.sin(angle);
       if(distance(g.player,{x,z})<5){x=-x;z=-z}
-      const role=elapsed<12?'scout':pool[(j+this.squad+this.seed)%pool.length]!;
+      const role:Role=elapsed<12?'scout':g.machinery&&j===0?g.machinery.spec.unit:pool[(j+this.squad+this.seed)%pool.length]!;
       const hp=(role==='armor'?9:role==='lancer'?4:5)+stage+(elite?2:0)+(this.miniDone?4:0);
       const d={x,z,id:++this.attacker,role,heavy:false,hp,cooldown:1.15+this.roll()*.7,hit:0};
       this.arsenal.promote(g,d);g.drones.push(d);
@@ -297,7 +305,7 @@ export class Shift{
     this.raid++;
     const x=(this.roll()<.5?-1:1)*10;
     this.raiderMax=Math.round((this.miniDone?104:47)*g.rules.boss);
-    this.raider={x,z:8,hp:this.raiderMax,id:++this.attacker,heavy:false,role:'armor',hit:0,cooldown:0};
+    this.raider={x,z:g.machinery?6+2*(this.raid%2):8,hp:this.raiderMax,id:++this.attacker,heavy:false,role:'armor',hit:0,cooldown:0};
     g.drones.push(this.raider);g.cue('crisis',this.raider);
   }
   advanceRaider(g:WestGate,d:Flyer,dt:number){
@@ -327,7 +335,7 @@ export class Shift{
     if(this.canCall(g)&&distance(p,this.callPoint)<1.55&&!p.moving){
       this.callProgress+=dt/1.5;
       if(this.callProgress>=1){
-        this.arsenal.spent=3;this.callProgress=0;
+        this.arsenal.spent+=3;this.callProgress=0;
         this.commander(g,true);
       }
     }else this.callProgress=0;

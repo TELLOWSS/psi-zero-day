@@ -1,3 +1,4 @@
+import type {Mission} from './watch-route';
 import type {WestGate} from './watch-remaster';
 import type {Site} from './watch-campaign';
 
@@ -52,7 +53,7 @@ export class ExpeditionRoute{
 }
 
 /** Preserve the original harbor journal key and keep other 5-minute journals isolated. */
-export function shiftJournalKey(campaignKey:string,site:Site){
+export function shiftJournalKey(campaignKey:string,site:Mission){
   return campaignKey+'.lastShift.v1'+(site==='harbor'?'':'.'+site)
 }
 

@@ -1,3 +1,6 @@
+import {missionId,missions,nextMission,type Tour,terrain,readTour,recordTour,isOuter,type Mission as MissionId} from '../../engine/watch-route';
+import {RouteBoard,info,panelName} from './RouteBoard';
+import story from '../../../content/localization/watch-route-ko.json';
 import {localDirection,restoreView,nextView} from './camera';
 import {Camera,Rotate3D} from 'lucide-react';
 import lens from '../../../content/localization/watch-field-ko.json';
@@ -16,9 +19,9 @@ import './watch.css';
 import './operations.css';
 import {Crew,CrewButton} from './Crew';
 import levels from '../../../content/localization/survivors-challenge-ko.json';
-import {readLoadout,type Loadout,type Difficulty,readRecords,saveClear,sites,type Gear,type Site} from '../../engine/watch-campaign';
+import {readLoadout,type Loadout,type Difficulty,readRecords,saveClear,type Gear} from '../../engine/watch-campaign';
 import {Soundtrack,loadMix,saveMix,type Scene} from './score';
-import {Badges,Draft,SiteMenu,MixPanel} from './Operations';
+import {Badges,Draft,MixPanel} from './Operations';
 
 type Mode='hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'run'|'paused'|'result'|'error';
 type View=ReturnType<typeof import('./renderer').createView>;
@@ -50,20 +53,50 @@ function musicFor(mode:Mode,g:WestGate):Scene{
 type Props={muted:boolean;close:()=>void};
 export function WatchRemaster(props:Props){
   const [loadout,setLoadout]=useState(loadSelection);
-  const [site,setSite]=useState<Site>('harbor');
+  const [id,setId]=useState<MissionId>(()=>{
+    try{return missionId(localStorage.getItem('psi.watch.route'))}catch{return 'harbor'}
+  });
   const [enabled,setEnabled]=useState(()=>{try{return localStorage.getItem('psi.watch.remaster.quiet')!=='1'}catch{return true}});
-  return <Mission {...props} key={[site,loadout.operator,loadout.difficulty].join('/')} loadout={loadout}
+  return <Mission {...props} key={[id,loadout.operator,loadout.difficulty].join('/')} loadout={loadout}
     configure={next=>{
       setLoadout(next);
       try{localStorage.setItem(selectionKey,JSON.stringify(next))}catch{/* session only */}
-    }} site={site} select={setSite} enabled={enabled} setEnabled={v=>{
+    }} id={id} select={next=>{
+      setId(next);
+      try{localStorage.setItem('psi.watch.route',next)}catch{/* session only */}
+    }} enabled={enabled} setEnabled={v=>{
     setEnabled(v);try{localStorage.setItem('psi.watch.remaster.quiet',v?'0':'1')}catch{/* session only */}
   }}/>;
 }
-function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:Props&{loadout:Loadout;configure:(next:Loadout)=>void;site:Site;select:(id:Site)=>void;enabled:boolean;setEnabled:(v:boolean)=>void}){
+function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Props&{loadout:Loadout;configure:(next:Loadout)=>void;id:MissionId;select:(id:MissionId)=>void;enabled:boolean;setEnabled:(v:boolean)=>void}){
+  const site=terrain(id);
   const dialog=useRef<HTMLDialogElement>(null),canvas=useRef<HTMLCanvasElement>(null);
   const campaignKey=keyFor(loadout.difficulty);
-  const shiftKey=shiftJournalKey(campaignKey,site);
+  const shiftKey=shiftJournalKey(campaignKey,id);
+  const tourKey=campaignKey+'.tour.v1',classicKey=campaignKey+'.districts.v1';
+  const loadTour=(key:string):Tour=>{
+    try{return readTour(JSON.parse(localStorage.getItem(key)??'{}'))}catch{return {}}
+  };
+  const [tour,setTour]=useState(()=>{
+    const saved=loadTour(tourKey);
+    // Pre-tour journals were written only on a completed defense.
+    for(const k of missions){
+      if(saved[k])continue;
+      try{
+        const best=journal(JSON.parse(localStorage.getItem(shiftJournalKey(campaignKey,k))??'{}')).best;
+        if(best)saved[k]={best,stars:1,clears:1};
+      }catch{/* Isolate a damaged journal to its own mission. */}
+    }
+    return saved;
+  });
+  const [short,setShort]=useState(()=>loadTour(classicKey));
+  const runs=useRef({tour,short});
+  function saveRun(g:WestGate){
+    const key=g.shift?'tour':'short',completed=recordTour(runs.current[key],g);
+    runs.current[key]=completed;
+    if(g.shift)setTour(completed);else setShort(completed);
+    try{localStorage.setItem(g.shift?tourKey:classicKey,JSON.stringify(completed))}catch{setFailed(true)}
+  }
   const [log,setLog]=useState(()=>{
     try{return journal(JSON.parse(localStorage.getItem(shiftKey)??'{}'))}catch{return journal()}
   });
@@ -100,20 +133,20 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
   const [mode,setMode]=useState<Mode>('loading'),current=useRef<Mode>('loading');
   const [,paint]=useState(0);
   const [legacy]=useState(readBest);
-  const best=Math.max(records[site]?.best??0,site==='harbor'&&loadout.difficulty==='standard'?legacy:0);
-  const keys=useRef(new Set<string>()),input=useRef({x:0,z:0,dash:false,pulse:false,skill:false});
+  const best=isOuter(id)?short[id]?.best??0:Math.max(records[site]?.best??0,site==='harbor'&&loadout.difficulty==='standard'?legacy:0);
+  const keys=useRef(new Set<string>()),input=useRef({x:0,z:0,dash:false,pulse:false,skill:false,repair:false});
   const joy=useRef({id:-1,x:0,y:0});
   function switchMode(next:Mode){
     if(angle.current!==undefined)examine(false);
     keys.current.clear();joy.current.id=-1;
-    input.current={x:0,z:0,dash:false,pulse:false,skill:false};
-    current.current=next;setMode(next);audio.current?.scene(musicFor(next,game.current),site);
+    input.current={x:0,z:0,dash:false,pulse:false,skill:false,repair:false};
+    current.current=next;setMode(next);audio.current?.scene(musicFor(next,game.current),id);
   }
   function unlock(force=false){
     if(muted||(!force&&!enabled)||!window.AudioContext)return;
     try{
       audio.current??=new Soundtrack(mix);
-      audio.current.scene(musicFor(current.current,game.current),site);
+      audio.current.scene(musicFor(current.current,game.current),id);
       audio.current.resume();
     }catch{/* Keep gameplay available if this device has no audio context. */}
   }
@@ -122,15 +155,15 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
       wasPlaying.current=current.current==='run';
       if(wasPlaying.current)switchMode('paused');
       unlock();
-      if(current.current==='paused')audio.current?.scene('draft',site);
+      if(current.current==='paused')audio.current?.scene('draft',id);
     }else if(wasPlaying.current)switchMode('run');
-    else audio.current?.scene(musicFor(current.current,game.current),site);
+    else audio.current?.scene(musicFor(current.current,game.current),id);
     openRef.current=open;setMixOpen(open);
   }
   function start(finale=false,long=false){
     const retry=current.current==="result"&&game.current.status!=="clear";
     const seed=Math.floor(Math.random()*1000000);
-    game.current=new WestGate(site,seed,records,loadout,book,finale,long?new Shift(seed,starter):undefined);unlock();switchMode('run');
+    game.current=new WestGate(site,seed,records,loadout,book,finale,long?new Shift(seed,starter):undefined,id);unlock();switchMode('run');
     if(allowed.current)audio.current?.radio.begin(retry);
   }
   function pick(item:Gear){
@@ -141,9 +174,9 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
       if((special||g.combo)&&allowed.current)audio.current?.radio.say('EVOLUTION',2);
     }
   }
-  function choose(id:Site){
-    if(site===id){game.current=new WestGate(site,1,latest.current,loadout);switchMode('brief')}
-    else select(id);
+  function choose(target:MissionId){
+    if(id===target){game.current=new WestGate(site,1,latest.current,loadout);switchMode('brief')}
+    else select(target);
   }
   useEffect(()=>{
     allowed.current=enabled&&!muted;
@@ -179,7 +212,7 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
         e.preventDefault();if(!e.repeat)switchMode('run');return;
       }
       if(current.current!=='run')return;
-      if(['Escape','KeyP','Space','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
+      if(['Escape','KeyP','Space','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyF','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
         e.preventDefault();e.stopPropagation();
         if(e.repeat)return;
         keys.current.add(e.code);
@@ -187,6 +220,7 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
         if(e.code==='Space'||e.code.startsWith('Shift'))input.current.dash=true;
         if(e.code==='KeyQ')input.current.skill=true;
         if(e.code==='KeyE')input.current.pulse=true;
+        if(e.code==='KeyF')input.current.repair=true;
       }
     }
     function up(e:KeyboardEvent){keys.current.delete(e.code)}
@@ -199,15 +233,18 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
         const held=(...codes:string[])=>Number(codes.some(k=>keys.current.has(k)));
         const u=input.current,before=g.time;
         const motion=localDirection(u.x+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),u.z+held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),view.current.yaw);
-        g.step(dt,{...motion,dash:u.dash,pulse:u.pulse,skill:u.skill});
-        u.skill=u.dash=u.pulse=false;
+        g.step(dt,{...motion,dash:u.dash,pulse:u.pulse,skill:u.skill,repair:u.repair});
+        u.skill=u.dash=u.pulse=u.repair=false;
         audio.current?.tick(g,before);
-        if(!g.choices.length&&g.status==='active')audio.current?.scene(musicFor('run',g),site);
+        if(!g.choices.length&&g.status==='active')audio.current?.scene(musicFor('run',g),id);
         if(g.status!=='active'){
+          if(g.status==='clear'&&(g.shift||isOuter(id)))saveRun(g);
           if(g.status==='clear'&&g.shift){
             const updated=saveShift(recentLog.current,g);
             recentLog.current=updated;setLog(updated);
             try{localStorage.setItem(shiftKey,JSON.stringify(updated))}catch{setFailed(true)}
+          }else if(g.status==='clear'&&isOuter(id)){
+            if(g.finale&&g.stars===3)saveBook({...g.book,ending:true});
           }else if(g.status==='clear'){
             const updated=saveClear(latest.current,site,g.stars,g.score);
             latest.current=updated;
@@ -234,9 +271,9 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
     window.addEventListener('keyup',up,true);
     void import('./renderer').then(async mod=>{
       if(disposed)return;
-      const images=await mod.loadPort(site);
+      const images=await mod.loadPort(id);
       if(disposed){images.forEach(tex=>tex.dispose());return}
-      view.current=mod.createView(el,images,reduced,site,loadout.operator);
+      view.current=mod.createView(el,images,reduced,site,loadout.operator,id);
       view.current.render(game.current,0,.1,true,0);
       switchMode('brief');
       if(navigator.userActivation?.hasBeenActive&&allowed.current&&!document.hidden)unlock();
@@ -264,7 +301,10 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
   const g=game.current,left=Math.max(0,Math.ceil(g.limit-g.time));
   const active=mode==='run';
   const op=g.operation,pad=op.pad,action=op.action;
-  const trick=lens.site[g.site],tip=pad?(pad.step?lens.second:lens[op.rule.trigger]):'';
+  const data=info(id),next=nextMission(id);
+  const linked=g.machinery&&g.switched;
+  const warning=g.machinery?.front&&!linked?data.danger+' '+(g.machinery.front.until-g.time).toFixed(1):'';
+  const trick=[data.device,data.effect],tip=pad?(pad.step?lens.second:lens[op.rule.trigger]):'';
   const advice=pad?trick[0]+' · '+tip:action?trick[1]:undefined;
   const side:{point:Point;label:string}[]=[];
   const route=g.expedition, checkpoint=route?.active;
@@ -277,7 +317,7 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
   if(g.shift&&g.rescue==='escort')side.push({point:gate,label:shiftText.north});
   if(g.trace)side.push({point:g.beacon,label:l.record});
   if(g.showWorker&&g.rescue==='waiting')side.push({point:g.worker,label:copy.rescue});
-  if(g.showPanel)side.push({point:g.panel,label:copy.sites[site][4]!});
+  if(g.showPanel)side.push({point:g.panel,label:panelName(g)});
   const order=g.shields?copy.protectors+' ×'+g.shields:
     g.boss&&g.attackName&&g.time<g.alertUntil?copy.moves[g.attackName]:
     g.weak>0&&g.boss?copy.weak:g.hazardActive?copy.sites[site][3]:
@@ -285,18 +325,18 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
     g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:g.intense?copy.waveHint:copy.sweep):g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
   const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
   return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode} data-shift={!!g.shift}
-    onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(inspect)examine(false);else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(site);else if(mode!=='paused'&&mode!=='draft')close()}}>
+    onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(inspect)examine(false);else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
     <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
       if((!active&&!inspect)||joy.current.id!==-1)return;
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
     }} onPointerMove={move} onLostPointerCapture={end} onPointerCancel={end} onPointerUp={end}/>
     {!inspect&&<div className="wr-shade"/>}
-    {mode==='brief'&&!inspect&&site==='harbor'&&<div className="wr-cinematic-backdrop" aria-hidden="true"/>}
+    {mode==='brief'&&!inspect&&id==='harbor'&&<div className="wr-cinematic-backdrop" aria-hidden="true"/>}
     {inspect&&<div className="wf-inspect"><b>{copy.crew[loadout.operator][0]}</b><small>{lens.drag}</small></div>}
     <header>
       {active?<div className="wr-hp"><Shield size={18}/><b>{g.player.hp}</b>
         <progress aria-label={copy.health} value={g.player.hp} max={g.maxHP}/>
-      </div>:<button type="button" onClick={()=>inspect?examine(false):mode==='menu'||mode==='crew'||mode==='hq'?choose(site):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
+      </div>:<button type="button" onClick={()=>inspect?examine(false):mode==='menu'||mode==='crew'||mode==='hq'?choose(id):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
       {active&&<time aria-label={copy.clock}>{format(Math.floor(left/60))}:{format(left%60)}</time>}
       <div>
         {active&&<button className="wf-camera" aria-label={lens.camera+' · '+lens[viewMode]} title={lens.cycle} onClick={rotateView}><Camera size={17}/>{lens[viewMode]}</button>}
@@ -309,46 +349,43 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
     </header>
     {mixOpen&&<div className="wr-mix-layer"><MixPanel listen={(id,scene)=>{audio.current?.scene(scene,id)}} demo={()=>{
       audio.current?.radio.resume();audio.current?.radio.say('START',5);
-    }} site={site} enabled={enabled} mix={mix} update={m=>{
+    }} site={id} enabled={enabled} mix={mix} update={m=>{
       setMix(m);audio.current?.setMix(m);saveMix(m);
     }} toggle={()=>{
       if(enabled)audio.current?.mute();else{
         unlock(true);
-        if(current.current==='paused')audio.current?.scene('draft',site);
+        if(current.current==='paused')audio.current?.scene('draft',id);
       }
       setEnabled(!enabled);
     }} close={()=>mixer(false)}/></div>}
     {(mode==='loading'||mode==='error')&&<section className="wr-brief">
       <p role="status">{mode==='error'?copy.failed:copy.loading}</p>
     </section>}
-    {mode==='hq'&&<Archive book={book} records={records} level={loadout.difficulty} site={site}
+    {mode==='hq'&&<Archive book={book} records={records} level={loadout.difficulty} site={id}
       assign={support=>saveBook({...book,support})} go={choose} launch={()=>start(true)}/>}
     {failed&&<div className="wl-fail">{l.saveFail}</div>}
-    {mode==='crew'&&<Crew harbor={site==='harbor'} value={loadout} apply={next=>{
-      if(next.operator===loadout.operator&&next.difficulty===loadout.difficulty)choose(site);
+    {mode==='crew'&&<Crew harbor value={loadout} apply={next=>{
+      if(next.operator===loadout.operator&&next.difficulty===loadout.difficulty)choose(id);
       else configure(next);
     }}/>}
-    {mode==='brief'&&!inspect&&<ShiftBrief site={site} log={log} starter={starter} select={setStarter}
+    {mode==='brief'&&!inspect&&<ShiftBrief site={id} log={log} starter={starter} select={setStarter}
       crew={<CrewButton value={loadout} open={()=>switchMode('crew')}/>} menu={()=>switchMode('menu')}
       start={()=>start(false,true)} classic={()=>start()}/>}
-    {mode==='menu'&&<SiteMenu site={site} records={records} difficulty={loadout.difficulty} select={choose}
-      dispatch={Object.fromEntries(sites.map(id=>{
-        try{return [id,journal(JSON.parse(localStorage.getItem(shiftJournalKey(campaignKey,id))??'{}')).best]}
-        catch{return [id,0]}
-      }))}/>}
+    {mode==='menu'&&<RouteBoard id={id} tour={tour} select={choose} short={{...short,...records}} difficulty={loadout.difficulty}
+      />}
     {mode==='draft'&&(g.shift?<ShiftDraft g={g} log={log} pick={pick}/>:<Draft g={g} pick={pick}/>)}
     {active&&<>
       {g.effects.some(e=>e.kind==='hit'&&g.time-e.time<.24)&&<div className="wr-damage"/>}
-      {g.shift?<ShiftHud g={g}/>:<div className="wr-order">
-        <b>{copy.wave} {g.wave}/3</b> {recent?(recent.kind==='aid'?copy.heal:copy.upgrade):order}
-        {g.boss&&<><strong>{copy.sites[site][6]} {g.broken?l.salvaged:g.shields?'':(g.partSide===1?l.partRight:l.partLeft)+' '+g.part}</strong><progress aria-label={copy.sites[site][6]} max={g.heavyHP} value={g.boss.hp}/></>}
+      {g.shift?<ShiftHud g={g} repair={()=>input.current.repair=true}/>:<div className="wr-order">
+        <b>{copy.wave} {g.wave}/3{g.linkWindow>0?' · '+story.fast+' '+g.linkWindow.toFixed(1):''}</b> {warning||(recent?(recent.kind==='aid'?copy.heal:copy.upgrade):order)}
+        {g.boss&&<><strong>{data.boss} {g.broken?l.salvaged:g.shields?'':(g.partSide===1?l.partRight:l.partLeft)+' '+g.part}</strong><progress aria-label={data.boss} max={g.heavyHP} value={g.boss.hp}/></>}
       </div>}
       {g.hazardActive&&<div className={'wr-hazard wr-'+site}/>}
       {!g.shift&&<Badges g={g}/>}
       {!g.shift&&(g.helpTime>0||g.skillTime>0||g.zone||g.finale||g.effects.some(e=>e.kind==='trace'))&&
         <div className="wl-call">{g.helpTime>0&&g.support?l.team[g.support][0]+' · '+l.team[g.support][2]:
           g.skillTime>0?l.skill[g.operator][0]+' '+g.skillTime.toFixed(1):
-          g.effects.some(e=>e.kind==='trace')?l.discovered:
+          g.effects.some(e=>e.kind==='trace')?g.machinery?story.link:l.discovered:
           (g.finale?l.crisis+' '+g.crises+'/6　':'')+(g.zone?l.incident[g.zone.site]:'')}</div>}
       {side.map(({point,label},i)=>{
         const pos=view.current!.project(point);
@@ -365,14 +402,14 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
         return <div key={i} className="wr-marker" data-type={g.boss?'boss':i?'power':'aid'}
           style={{left:pos.x+'%',top:pos.y+'%',marginTop:g.channel===i?'-13vh':0}}>
           {pos.off?<ChevronRight style={{transform:'rotate('+pos.angle+'rad)'}}/>:i?<Zap size={16}/>:<Cross size={16}/>}
-          {g.boss?(g.shift&&!g.shift.final?shiftText.mid:copy.sites[site][6]):g.objective==='exit'?copy.north:i?copy.power:copy.aid}
+          {g.boss?(g.shift&&!g.shift.final?shiftText.mid:data.boss):g.objective==='exit'?copy.north:i?copy.power:copy.aid}
           {g.channel===i&&<progress value={g.progress} max={g.relayTime}/>}
         </div>;
       })}
       {joy.current.id>=0&&<div className="wr-stick" style={{left:joy.current.x,top:joy.current.y}}>
         <i style={{transform:'translate('+input.current.x*32+'px,'+input.current.z*32+'px)'}}/></div>}
       <div className="wr-controls">
-        <div><b data-field={!!advice}>{advice??(g.shift?(g.time<12?shiftText.pre:g.shift.raider?shiftText.defend:g.skillTime>0?l.skill[g.operator][0]:shiftText.tip):copy.tutorial)}</b><span>{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
+        <div><b data-field={!!advice}>{advice??(g.echoReady?story.echo:g.machinery&&g.time>11?linked?story.armed:g.showPanel?story.linkHint:story.machine:g.shift?(g.time<12?shiftText.pre:g.shift.raider?shiftText.defend:g.skillTime>0?l.skill[g.operator][0]:shiftText.tip):g.linkWindow>0?story.speedHint:copy.tutorial)}</b><span>{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
         <button className="wl-skill" disabled={g.skill<100||g.skillTime>0} title={l.skill[g.operator][0]} onClick={()=>input.current.skill=true}>
           <Shield/>{l.skillLabel}<small>{g.skill<100?Math.floor(g.skill)+'%':'Q'}</small>
         </button>
@@ -385,24 +422,25 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
       </div>
     </>}
     {!mixOpen&&g.shift&&(mode==='result'||mode==='paused')&&<ShiftReport g={g} log={log} paused={mode==='paused'}
-      go={()=>mode==='paused'?switchMode('run'):start(false,true)} back={()=>choose(site)}
-      next={sites[sites.indexOf(site)+1]?()=>choose(sites[sites.indexOf(site)+1]!):undefined}/>}
-    {!mixOpen&&!g.shift&&(mode==='result'||mode==='paused')&&<section className="wr-end">
+      go={()=>mode==='paused'?switchMode('run'):start(false,true)} back={()=>choose(id)}
+      next={next?()=>choose(next):undefined} complete={missions.every(k=>tour[k])}/>}
+    {!mixOpen&&!g.shift&&(mode==='result'||mode==='paused')&&<section className="wr-end rt-short-report">
       <small>{copy.crew[g.operator][0]} / {levels[g.difficulty]} ×{g.rules.reward}</small>
       <h2>{mode==='paused'||g.status==='active'?copy.pause:g.finale&&g.stars===3?l.complete:copy[g.status]}</h2>
-      <p>{copy.wave} {g.wave}/3　 {copy.count} {g.kills}　 {copy.score} {g.score}</p>
+      <p>{story.short} · {story.relay} {g.wave}/3　 {copy.count} {g.kills}　 {copy.score} {g.score}</p>
+      <p>{mode==='paused'?story.speedRule:story.speed+' '+g.quickLinks+'/3　+'+Math.round(g.rules.reward*g.linkBonus)}</p>
       {op.total>0&&<p>{trick[0]} ×{op.total} · {lens.hit} {op.hits}　+{op.bonus}</p>}
       <p>{mode==='paused'?(g.intense?copy.eliteTip:copy.help):copy.record+' '+best}</p>
       {mode==='result'&&<p className="wr-stars">{g.status==='clear'?'★'.repeat(g.stars)+'☆'.repeat(3-g.stars):''}　{copy.objectives}</p>}
       {g.combo&&<p className="wr-stars">{g.final?copy.final[g.final]:copy.evo[g.combo]}</p>}
-      {mode==='result'?<Report g={g} book={book}/>:<p>{l.skill[g.operator][0]} · {l.skill[g.operator][1]}</p>}
+      {mode==='result'?isOuter(id)?<p>{g.status==='clear'?data.after:data.danger}</p>:<Report g={g} book={book}/>:<p>{l.skill[g.operator][0]} · {l.skill[g.operator][1]}</p>}
       {mode==='paused'&&g.loot.length>0&&<p>{g.loot.map(k=>copy.gear[k][0]).join(' · ')}</p>}
       <div className="wr-row">
       <button className="wr-go" onClick={()=>mode==='paused'?switchMode('run'):start(g.finale)}>
         {mode==='paused'?copy.resume:g.finale?l.finalRetry:copy.retry}<ArrowRight/>
       </button>
-      {mode==='result'&&g.status==='clear'&&sites.indexOf(site)<5&&<button onClick={()=>choose(sites[sites.indexOf(site)+1]!)}>{copy.next}</button>}
-      {mode==='result'&&<button onClick={()=>switchMode('menu')}>{copy.lobby}</button>}
+      {mode==='result'&&g.status==='clear'&&next&&<button onClick={()=>choose(next)}>{copy.next}</button>}
+      {mode==='result'&&<button onClick={()=>switchMode('menu')}>{copy.mission}</button>}
       </div>
     </section>}
   </dialog>;

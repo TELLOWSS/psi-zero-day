@@ -1,10 +1,11 @@
+import {outer,terrain,type Mission} from '../src/engine/watch-route';
 import {expect,it} from 'vitest';
 import {WestGate,gate,distance} from '../src/engine/watch-remaster';
 import {Shift,type Weapon} from '../src/engine/watch-shift';
-import {type Difficulty,type Site} from '../src/engine/watch-campaign';
+import {type Difficulty} from '../src/engine/watch-campaign';
 import {ExpeditionRoute,shiftJournalKey,type ExpeditionSite} from '../src/engine/watch-expedition';
-function play(seed:number,weapon:Weapon,difficulty:Difficulty,site:Site){
- const s=new Shift(seed),g=new WestGate(site,seed,{}, {operator:'player',difficulty},undefined,false,s);
+function play(seed:number,weapon:Weapon,difficulty:Difficulty,site:Mission){
+ const s=new Shift(seed),g=new WestGate(terrain(site),seed,{}, {operator:'player',difficulty},undefined,false,s,site);
  let first=0,picks=0,peak=0;
  for(let i=0;i<3600&&g.status==='active';i++){
   peak=Math.max(peak,g.drones.length);
@@ -100,4 +101,16 @@ it('does not rewrite the existing harbor key or share journals across sectors/di
  expect(shiftJournalKey(base,'harbor')).toBe(base+'.lastShift.v1');
  expect(shiftJournalKey(base,'tunnel')).not.toBe(shiftJournalKey(base,'plant'));
  expect(shiftJournalKey(base,'tunnel')).not.toBe(shiftJournalKey(base+'.hard','tunnel'));
+});
+
+it.each(outer)('rescues, connects both switches and defeats the commander in %s',id=>{
+  const {g,s}=play(1,'shield','standard',id);
+  expect(g.machinery?.linked).toBe(true);
+  expect(g.machinery!.turns).toBeGreaterThan(1);
+  expect(g.expedition).toBeUndefined();
+  expect(g.switched).toBe(true);
+  expect(g.rescue).toBe('safe');
+  expect(s.won).toBe(true);
+  expect(g.status).toBe('clear');
+  expect(g.time).toBeLessThan(g.limit);
 });

@@ -81,3 +81,22 @@ it('shows the launch explanation and later acknowledges the one-time support',()
   route.supportUsedAt=g.time;
   expect(renderToStaticMarkup(<ShiftHud g={g}/>)).toContain('현장 지원 발동');
 });
+
+it('offers both modes before options and shares the same upgrade card structure',async()=>{
+  const {Draft}=await import('../src/ui/watch-remaster/Draft');
+  const {ShiftDraft}=await import('../src/ui/watch-remaster/LastShift');
+  const intro=renderToStaticMarkup(<ShiftBrief site="rail" crew={null} log={journal()} start={noop} select={noop} classic={noop} menu={noop}/>);
+  const visible=intro.split('id="ls-launch-options"')[0]!;
+  expect(visible).toContain(s.classic);expect(visible).toContain(s.launch);
+  expect(visible).toContain('고속철도 정비창');
+  const relay=new WestGate(),defense=new WestGate('harbor',1,{},undefined,undefined,false,new Shift(1));
+  relay.wave=1;
+  relay.choices=defense.choices=['split','shield','boots'];
+  const a=renderToStaticMarkup(<Draft g={relay} pick={noop}/>);
+  const b=renderToStaticMarkup(<ShiftDraft g={defense} pick={noop} log={journal()}/>);
+  for(const markup of [a,b]){
+    expect(markup.match(/data-gear=/g)).toHaveLength(3);
+    expect(markup).not.toContain('undefined');
+  }
+  expect(a).toContain('다중 조준');expect(b).toContain('연쇄 전류');
+});

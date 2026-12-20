@@ -1,3 +1,5 @@
+import {info,image} from './RouteBoard';
+import type {Mission} from '../../engine/watch-route';
 import {useState} from 'react';
 import {Check,ChevronRight,Headset,RadioTower,ShieldCheck,Lock,Orbit} from 'lucide-react';
 import {sites,operators,type Site,type Records,type Difficulty} from '../../engine/watch-campaign';
@@ -9,7 +11,7 @@ import levels from '../../../content/localization/survivors-challenge-ko.json';
 import './legacy.css';
 const picture=(site:Site)=>({backgroundImage:'linear-gradient(90deg,#031321fa,#041321a8),url(/watch-remaster/'+site+'.webp)'});
 export function Archive({book,records,site,level,assign,go,launch}:{
-  book:Legacy;records:Records;site:Site;level:Difficulty;assign:(v?:Site)=>void;go:(id:Site)=>void;launch:()=>void
+  book:Legacy;records:Records;site:Mission;level:Difficulty;assign:(v?:Site)=>void;go:(id:Site)=>void;launch:()=>void
 }){
   const [tab,setTab]=useState(0);
   const ready=finaleOpen(book,records);
@@ -51,8 +53,8 @@ export function Archive({book,records,site,level,assign,go,launch}:{
             <span key={j} data-on={v.includes(id)}>{v.includes(id)?'✓ ':''}{l.badges[j]}</span>)}</div>
         </button>)}</div>
       </>}
-      {tab===3&&<div className="wl-final" style={picture(site)}>
-        <small>{c.sites[site][0]}　/　{levels[level]}</small>
+      {tab===3&&<div className="wl-final" style={image(site)}>
+        <small>{info(site).name}　/　{levels[level]}</small>
         <h2>{book.ending?l.complete:l.crisis}</h2>
         <p>{book.ending?l.epilogue:l.finalRule}</p>
         <div className="wl-training">{[sites.filter(id=>records[id]?.stars===3),book.team,book.signals].map((list,i)=>
