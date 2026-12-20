@@ -1,4 +1,4 @@
-import {ExpeditionRoute} from './watch-expedition';
+import {ExpeditionRoute,applyExpeditionSupport} from './watch-expedition';
 import {FieldAction} from './watch-field';
 import type {Special} from './watch-arsenal';
 import type {Shift} from './watch-shift';
@@ -543,7 +543,8 @@ export class WestGate {
       p.yaw=Math.atan2(this.direction.x,this.direction.z);
     }
     const protectedBoss=this.shields?this.boss:undefined;
-    if(edges&&input.dash&&!this.dash){
+    const evadeStarted=edges&&input.dash&&!this.dash;
+    if(evadeStarted){
       this.dash=this.dodgePeriod;this.immune=Math.max(this.combo==='aegis'?.95:.35,this.immune);this.cue('dash',p);
       if(this.combo==='aegis')this.guard=1;
       if(this.operator==='lim_junho'&&this.skillTime>0){
@@ -587,8 +588,10 @@ export class WestGate {
       this.cue('trace',p);
       if(this.expedition.complete){this.switched=true;this.cue('switch',p)}
     }
-    if(this.shift)this.shift.tick(this,dt);
-    else this.standardCombat(dt,p,protectedBoss);
+    if(this.shift){
+      this.shift.tick(this,dt);
+      applyExpeditionSupport(this,evadeStarted);
+    }else this.standardCombat(dt,p,protectedBoss);
     const waiting=!!this.operation.pad;
     this.operation.tick(this,dt);
     if(!waiting&&this.operation.pad)this.ambush(this.operation.pad);
