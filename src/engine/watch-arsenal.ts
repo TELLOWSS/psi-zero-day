@@ -16,7 +16,19 @@ function segment(p:Point,a:Point,b:Point){
 }
 export class Arsenal{
   module?:Module;
-  rails:Shot[]=[];
+  rails:(Shot&{charged:boolean})[]=[];
+  get charged(){return this.module==='boost'&&this.still>.25}
+  private rate(){return this.upgraded?1.35:1}
+  untilShot(now:number){
+    const remaining=Math.max(0,this.ready)/this.rate();
+    const fast=Math.max(0,this.hotUntil-now);
+    return remaining-Math.min(fast,remaining/2);
+  }
+  railSignal(now:number){
+    if(this.module!=='boost')return;
+    if(this.rails.some(r=>r.charged))return 'charged';
+    if(this.ready>0&&this.untilShot(now)<=.55)return this.charged?'charged':'brace';
+  }
   rockets:Rocket[]=[];
   mines:Timed[]=[];
   bursts:(Point&{time:number;size:number;color:number})[]=[];
@@ -122,7 +134,7 @@ export class Arsenal{
     const dash=g.dash>this.lastDash;
     this.lastDash=g.dash;
     this.still=p.moving?0:this.still+dt;
-    this.ready-=dt*(t<this.hotUntil?2:1)*(this.upgraded?1.35:1);
+    this.ready-=dt*(t<this.hotUntil?2:1)*this.rate();
     if(kit==='scanner'){
       if((dash||this.ready<=0)&&this.mines.length<4){
         this.mines.push({...point(p),until:t+6});this.ready=3.5;
@@ -136,8 +148,8 @@ export class Arsenal{
       const target=live.reduce((a,b)=>distance(a,p)<distance(b,p)?a:b);
       const r=distance(p,target)||1;
       const to={x:p.x+(target.x-p.x)*22/r,z:p.z+(target.z-p.z)*22/r};
-      this.rails.push({from:point(p),to,time:t});
-      for(const d of live)if(segment(d,p,to)<1.05)this.hit(g,d,this.still>.25?24:12);
+      this.rails.push({from:point(p),to,time:t,charged:this.charged});
+      for(const d of live)if(segment(d,p,to)<1.05)this.hit(g,d,this.charged?24:12);
       this.ready=2.3;g.cue('rail',p);
     }else{
       live.sort((a,b)=>b.hp-a.hp);

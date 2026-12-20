@@ -26,6 +26,7 @@ export function arsenalEffects(group:T.Group){
     };
   }
   const rail=ray(0xff2833),core=ray(0xffe3ac),flare=light(new T.IcosahedronGeometry(.32,1),0xff5232);
+  const lock=ring(.909,0xffb842);
   const mines=Array.from({length:4},()=>{
     const obj=new T.Group();group.add(obj);
     b.tube(0,.16,0,.34,.44,.25,metal);
@@ -62,7 +63,14 @@ export function arsenalEffects(group:T.Group){
     const s=g.shift!,h=s.arsenal,t=g.time,p=g.player;
     const line=h.rails[0],fade=line?1-(t-line.time)/.32:0;
     if(line){pos.set(line.from.x,1.63,line.from.z);prev.set(line.to.x,1.12,line.to.z)}
-    rail(pos,prev,.17,fade*.62);core(pos,prev,.052,fade);
+    const signalState=h.railSignal(t);
+    lock.visible=!!signalState;
+    if(signalState){
+      lock.position.set(p.x,.078,p.z);
+      lock.scale.setScalar(.93+.9*h.untilShot(t)*(line?.charged?0:1));
+      lock.material.color.setHex(signalState==='charged'?0x48fff4:0xffb842);
+    }
+    rail(pos,prev,line?.charged ? .32 : .17,fade*.62);core(pos,prev,line?.charged ? .115 : .052,fade);
     flare.visible=!!line;flare.position.copy(pos);flare.scale.setScalar(fade*1.7);
     mines.forEach(({obj,scan},i)=>{
       const m=h.mines[i];obj.visible=scan.visible=!!m;if(!m)return;

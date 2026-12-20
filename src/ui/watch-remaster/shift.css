@@ -24,6 +24,9 @@
 .wr .ls-status{position:absolute;left:3vw;top:max(69px,calc(env(safe-area-inset-top) + 51px));display:grid;gap:4px;color:#e3faff;font-size:13px;text-shadow:0 2px 4px #000;pointer-events:none;padding:7px 10px;background:linear-gradient(90deg,#021325db,transparent)}
 .ls-status b,.ls-status em{color:var(--mint);font-style:normal}
 .ls-status strong{color:var(--gold)}
+.ls-status .ls-weapon{font-variant-numeric:tabular-nums}
+.ls-weapon[data-signal]{color:#fff;background:#89461c;font-weight:800}
+.ls-weapon[data-signal="charged"]{color:#00222c;background:#71ffed;text-shadow:none}
 .wr .ls-status progress{width:110px;height:4px}
 .wr .ls-order[data-alert=bait]{background:#4c1686;border-color:#ccafff}
 .wr .ls-order[data-alert=leave],.wr .ls-order[data-alert=raid],.wr .wr-marker[data-raid=true]{color:white;border-color:#ffb57a;background:#b82b12}

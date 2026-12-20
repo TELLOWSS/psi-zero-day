@@ -24,6 +24,17 @@ it('rail hits a column of enemies and rewards stopping before the shot',()=>{
   h.tick(g,.3);g.drones=[a,b,c];h.tick(g,.1);
   expect([a.hp,b.hp,c.hp]).toEqual([76,76,100]);expect(h.hits).toBe(2);
 });
+it('signals the rail shot before it fires, including when overdrive ends mid-cycle',()=>{
+  const {g,h}=battle();h.module='boost';g.drones=[enemy(0,2)];
+  h.tick(g,.1);expect(h.rails[0]?.charged).toBe(false);
+  h.hotUntil=1;
+  expect(h.untilShot(0)).toBeCloseTo(1.3);
+  g.time=.9;g.player.moving=true;h.tick(g,.9);
+  expect(h.railSignal(g.time)).toBe('brace');
+  g.time=1.2;g.player.moving=false;h.tick(g,.3);
+  expect(h.railSignal(g.time)).toBe('charged');
+  g.time=1.5;h.tick(g,.3);expect(h.rails[0]?.charged).toBe(true);
+});
 it('mine waits for close enemies and interrupts their charge',()=>{
   const {g,h}=battle();h.module='scanner';h.tick(g,.1);
   expect(h.mines).toHaveLength(1);
