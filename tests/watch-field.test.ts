@@ -56,3 +56,13 @@ it('keeps input in screen coordinates as the camera sweeps and widens under pres
   rig.update(g,'auto',.2,false,false,false);expect(rig.height).toBeGreaterThan(height);
   rig.update(g,'overhead',.02,false,true,false);expect(rig.yaw).toBeCloseTo(0);
 });
+it('can actually deflect a high-rise ambush despite the starting auto-fire',()=>{
+  const g=new WestGate('tower',1);
+  for(let i=0;i<200;i++){
+    if(g.choices.length)g.equip(g.choices[0]!);
+    const t=g.operation.pad??(g.objective==='relay'?g.targets[1]:undefined);
+    const move=t&&Math.hypot(t.x-g.player.x,t.z-g.player.z)>.45;
+    g.step(.1,{x:move?t.x-g.player.x:0,z:move?t.z-g.player.z:0,pulse:false,dash:false});
+  }
+  expect(g.operation.total).toBe(1);expect(g.operation.hits).toBeGreaterThan(0);
+});

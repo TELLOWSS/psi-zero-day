@@ -258,6 +258,26 @@ export class WestGate {
       this.drones.push({id:++this.serial,heavy:false,role,x,z,hp,cooldown:1.1+(this.serial%4)*.21,hit:0});
     }
   }
+  // Squads approach the live switch, leaving the way back open.
+  private ambush(pad:Point){
+    if(this.shift||this.difficulty==='story'||this.boss)return;
+    const formations:Record<Site,Role[]>={
+      harbor:['armor','mortar','lancer'],tunnel:['lancer','armor','lancer'],
+      tower:['lancer','armor','lancer'],plant:['armor','scout','mortar'],
+      demolition:['armor','armor','lancer'],offshore:['mortar','lancer','mortar']
+    };
+    const roles=formations[this.site];
+    const count=Math.min(capacity[this.difficulty]-this.drones.length,this.intense?4:2);
+    const base=Math.atan2(pad.z-this.player.z,pad.x-this.player.x);
+    const reach=this.site==='tower'?4.4:this.site==='plant'?4.7:5.8;
+    for(let i=0;i<count;i++){
+      const angle=base+(i-(count-1)*.5)*.85;
+      const x=bound(pad.x+reach*Math.cos(angle),11.5),z=bound(pad.z+reach*Math.sin(angle),9.5);
+      if(distance(this.player,{x,z})<4.4)continue;
+      const role=roles[i%roles.length]!;
+      this.drones.push({x,z,role,heavy:false,hp:role==='armor'?(this.site==='tower'?18:12):8,hit:0,cooldown:1.45,id:++this.serial});
+    }
+  }
   private intercept(){
     if((this.shift&&!this.shift.final)||!this.intense||this.reinforced||!this.secondPhase)return;
     this.reinforced=true;
@@ -561,7 +581,9 @@ export class WestGate {
     }
     if(this.shift)this.shift.tick(this,dt);
     else this.standardCombat(dt,p,protectedBoss);
+    const waiting=!!this.operation.pad;
     this.operation.tick(this,dt);
+    if(!waiting&&this.operation.pad)this.ambush(this.operation.pad);
     this.intercept();
     for(const d of this.drones){
       if(d.hp<=0){
