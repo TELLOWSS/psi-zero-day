@@ -1,3 +1,4 @@
+import {shiftEffects} from './shift-effects';
 import {machine,equipment} from './Machinery';
 import * as T from 'three';
 import {radius,type Point,type WestGate} from '../../engine/watch-remaster';
@@ -59,6 +60,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   }
   const feet=shadow(2.38),cast=shadow(1.25);
   cast.scale.y=2.45;cast.rotation.z=-.35;cast.material.opacity=.72;
+  const shiftView=site==='harbor'?shiftEffects(scene):undefined;
   const rig=machine(site),hardware=equipment(scene);
   const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.51);
   const friendGlow=glow(ice,1),small=drone();
@@ -152,7 +154,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     camera.fov=T.MathUtils.lerp(portrait?65:51,portrait?59:46,intro);
     camera.updateProjectionMatrix();
     camera.position.set(p.x+(portrait?1.35:1.75+sway*.46)*intro+shake*Math.sin(t*139),
-      T.MathUtils.lerp((portrait?8.5:6.25)+crane*3.75,portrait?1.6:1.52,intro)+shake*Math.cos(t*182),
+      T.MathUtils.lerp((g.shift?(portrait?12.4:10.25):portrait?8.5:6.25)+crane*3.75,portrait?1.6:1.52,intro)+shake*Math.cos(t*182),
       p.z+T.MathUtils.lerp(portrait?7.65:7.25,portrait?4.3:3.55,intro));
     camera.lookAt(p.x-(portrait?Math.min(.97,aspect*1.93):2.2)*intro,.28+intro*(portrait?.87:1.07),p.z-T.MathUtils.lerp(lead,portrait?.68:1.47,intro));
     suit(g,t,dt,brief);worker(g,t,dt,brief,g.worker);
@@ -181,7 +183,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       }
       o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=true;
       const y=(d.heavy?2.14:1.16)+.135*Math.sin(t*4+d.id);
-      o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?2.05:d.relayGuard?1.24:role==='armor'?1.08:role==='lancer'?.81:.91);
+      o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?(g.shift?(g.shift.final?2.42:1.45):2.05):d===g.shift?.raider?1.55:d.relayGuard?1.24:role==='armor'?1.08:role==='lancer'?.81:.91);
       if(d.aim){
         const dx=d.aim.x-d.x,dz=d.aim.z-d.z;
         o.path.visible=true;
@@ -283,6 +285,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       sprite.scale.setScalar(1.7+a*4);sprite.material.opacity=.3*Math.sin(a*Math.PI);
       sprite.material.color.setHex(site==='plant'?0x72ff70:site==='demolition'?0xf89552:0x98dcf9);
     });
+    shiftView?.(g);
     gl.render(scene,camera);
   }
   return {render,project,dispose(){

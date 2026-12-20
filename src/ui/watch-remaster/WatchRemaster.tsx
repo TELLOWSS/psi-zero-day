@@ -1,9 +1,12 @@
+import {Shift,journal,saveShift,type Weapon} from '../../engine/watch-shift';
+import {ShiftBrief,ShiftDraft,ShiftHud,ShiftReport} from './LastShift';
+import shiftText from '../../../content/localization/watch-shift-ko.json';
 import l from '../../../content/localization/watch-legacy-ko.json';
 import {Archive,Report} from './Legacy';
 import {readLegacy,settle,type Legacy} from '../../engine/watch-legacy';
 import {useEffect,useRef,useState,type PointerEvent} from 'react';
 import {ArrowRight,ArrowLeft,AudioLines,ChevronRight,Cross,Pause,Shield,VolumeX,Zap} from 'lucide-react';
-import {WestGate,totalTime,type Point} from '../../engine/watch-remaster';
+import {WestGate,gate,type Point} from '../../engine/watch-remaster';
 import copy from '../../../content/localization/watch-remaster-ko.json';
 import './watch.css';
 import './operations.css';
@@ -56,6 +59,12 @@ export function WatchRemaster(props:Props){
 function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:Props&{loadout:Loadout;configure:(next:Loadout)=>void;site:Site;select:(id:Site)=>void;enabled:boolean;setEnabled:(v:boolean)=>void}){
   const dialog=useRef<HTMLDialogElement>(null),canvas=useRef<HTMLCanvasElement>(null);
   const campaignKey=keyFor(loadout.difficulty);
+  const shiftKey=campaignKey+'.lastShift.v1';
+  const [log,setLog]=useState(()=>{
+    try{return journal(JSON.parse(localStorage.getItem(shiftKey)??'{}'))}catch{return journal()}
+  });
+  const recentLog=useRef(log);
+  const [starter,setStarter]=useState<Weapon>();
   const ledger=campaignKey+'.legacy.v1';
   const [book,setBook]=useState(()=>{
     try{return readLegacy(JSON.parse(localStorage.getItem(ledger)??'{}'))}catch{return readLegacy()}
@@ -104,16 +113,18 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
     else audio.current?.scene(musicFor(current.current,game.current),site);
     openRef.current=open;setMixOpen(open);
   }
-  function start(finale=false){
+  function start(finale=false,long=false){
     const retry=current.current==="result"&&game.current.status!=="clear";
-    game.current=new WestGate(site,Math.floor(Math.random()*1000000),records,loadout,book,finale);unlock();switchMode('run');
+    const seed=Math.floor(Math.random()*1000000);
+    game.current=new WestGate(site,seed,records,loadout,book,finale,long?new Shift(seed,starter):undefined);unlock();switchMode('run');
     if(allowed.current)audio.current?.radio.begin(retry);
   }
   function pick(item:Gear){
     const g=game.current;
+    const special=g.shift?.special;
     if(g.equip(item)){
       switchMode('run');
-      if(g.combo&&allowed.current)audio.current?.radio.say('EVOLUTION',2);
+      if((special||g.combo)&&allowed.current)audio.current?.radio.say('EVOLUTION',2);
     }
   }
   function choose(id:Site){
@@ -172,7 +183,11 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
         audio.current?.tick(g,before);
         if(!g.choices.length&&g.status==='active')audio.current?.scene(musicFor('run',g),site);
         if(g.status!=='active'){
-          if(g.status==='clear'){
+          if(g.status==='clear'&&g.shift){
+            const updated=saveShift(recentLog.current,g);
+            recentLog.current=updated;setLog(updated);
+            try{localStorage.setItem(shiftKey,JSON.stringify(updated))}catch{setFailed(true)}
+          }else if(g.status==='clear'){
             const updated=saveClear(latest.current,site,g.stars,g.score);
             latest.current=updated;
             setRecords(updated);saveBook(settle(g.book,g));
@@ -224,9 +239,11 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
   const end=(e:PointerEvent<HTMLCanvasElement>)=>{
     if(e.pointerId===joy.current.id){joy.current.id=-1;input.current.x=input.current.z=0}
   };
-  const g=game.current,left=Math.ceil(totalTime-g.time);
+  const g=game.current,left=Math.max(0,Math.ceil(g.limit-g.time));
   const active=mode==='run';
   const side:{point:Point;label:string}[]=[];
+  if(g.shift?.raider)side.push({point:g.shift.raider,label:shiftText.raider});
+  if(g.shift&&g.rescue==='escort')side.push({point:gate,label:shiftText.north});
   if(g.trace)side.push({point:g.beacon,label:l.record});
   if(g.showWorker&&g.rescue==='waiting')side.push({point:g.worker,label:copy.rescue});
   if(g.showPanel)side.push({point:g.panel,label:copy.sites[site][4]!});
@@ -236,7 +253,7 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
     g.rescue==='escort'&&g.objective!=='exit'?copy.escort:
     g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:g.intense?copy.waveHint:copy.sweep):g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
   const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
-  return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode}
+  return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode} data-shift={!!g.shift}
     onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(site);else if(mode!=='paused'&&mode!=='draft')close()}}>
     <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
       if(!active||joy.current.id!==-1)return;
@@ -272,30 +289,33 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
     {mode==='hq'&&<Archive book={book} records={records} level={loadout.difficulty} site={site}
       assign={support=>saveBook({...book,support})} go={choose} launch={()=>start(true)}/>}
     {failed&&<div className="wl-fail">{l.saveFail}</div>}
-    {mode==='crew'&&<Crew value={loadout} apply={next=>{
+    {mode==='crew'&&<Crew harbor={site==='harbor'} value={loadout} apply={next=>{
       if(next.operator===loadout.operator&&next.difficulty===loadout.difficulty)choose(site);
       else configure(next);
     }}/>}
-    {mode==='brief'&&<Brief site={site} best={best} relayTime={g.relayTime}
+    {mode==='brief'&&site==='harbor'&&<ShiftBrief log={log} starter={starter} select={setStarter}
+      crew={<CrewButton value={loadout} open={()=>switchMode('crew')}/>} menu={()=>switchMode('menu')}
+      start={()=>start(false,true)} classic={()=>start()}/>}
+    {mode==='brief'&&site!=='harbor'&&<Brief site={site} best={best} relayTime={g.relayTime}
       crew={<CrewButton value={loadout} open={()=>switchMode('crew')}/>} showMenu={()=>switchMode('menu')} start={()=>start()}/>}
     {mode==='menu'&&<SiteMenu site={site} records={records} difficulty={loadout.difficulty} select={choose}/>}
-    {mode==='draft'&&<Draft g={g} pick={pick}/>}
+    {mode==='draft'&&(g.shift?<ShiftDraft g={g} pick={pick}/>:<Draft g={g} pick={pick}/>)}
     {active&&<>
       {g.effects.some(e=>e.kind==='hit'&&g.time-e.time<.24)&&<div className="wr-damage"/>}
-      <div className="wr-order">
+      {g.shift?<ShiftHud g={g}/>:<div className="wr-order">
         <b>{copy.wave} {g.wave}/3</b> {recent?(recent.kind==='aid'?copy.heal:copy.upgrade):order}
         {g.boss&&<><strong>{copy.sites[site][6]} {g.broken?l.salvaged:g.shields?'':(g.partSide===1?l.partRight:l.partLeft)+' '+g.part}</strong><progress aria-label={copy.sites[site][6]} max={g.heavyHP} value={g.boss.hp}/></>}
-      </div>
+      </div>}
       {g.hazardActive&&<div className={'wr-hazard wr-'+site}/>}
-      <Badges g={g}/>
-      {(g.helpTime>0||g.skillTime>0||g.zone||g.finale||g.effects.some(e=>e.kind==='trace'))&&
+      {!g.shift&&<Badges g={g}/>}
+      {!g.shift&&(g.helpTime>0||g.skillTime>0||g.zone||g.finale||g.effects.some(e=>e.kind==='trace'))&&
         <div className="wl-call">{g.helpTime>0&&g.support?l.team[g.support][0]+' · '+l.team[g.support][2]:
           g.skillTime>0?l.skill[g.operator][0]+' '+g.skillTime.toFixed(1):
           g.effects.some(e=>e.kind==='trace')?l.discovered:
           (g.finale?l.crisis+' '+g.crises+'/6　':'')+(g.zone?l.incident[g.zone.site]:'')}</div>}
       {side.map(({point,label})=>{
         const pos=view.current!.project(point);
-        return <div key={label} className={'wr-marker wr-side'+(label===l.record?' wl-trace':'')} style={{left:pos.x+'%',top:pos.y+'%'}}>
+        return <div key={label} data-raid={label===shiftText.raider} className={'wr-marker wr-side'+(label===l.record?' wl-trace':'')} style={{left:pos.x+'%',top:pos.y+'%'}}>
           {pos.off?<ChevronRight size={15} style={{transform:'rotate('+pos.angle+'rad)'}}/>:<Shield size={14}/>}{label}
         </div>;
       })}
@@ -305,14 +325,14 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
         return <div key={i} className="wr-marker" data-type={g.boss?'boss':i?'power':'aid'}
           style={{left:pos.x+'%',top:pos.y+'%',marginTop:g.channel===i?'-13vh':0}}>
           {pos.off?<ChevronRight style={{transform:'rotate('+pos.angle+'rad)'}}/>:i?<Zap size={16}/>:<Cross size={16}/>}
-          {g.boss?copy.sites[site][6]:g.objective==='exit'?copy.north:i?copy.power:copy.aid}
+          {g.boss?(g.shift&&!g.shift.final?shiftText.mid:copy.sites[site][6]):g.objective==='exit'?copy.north:i?copy.power:copy.aid}
           {g.channel===i&&<progress value={g.progress} max={g.relayTime}/>}
         </div>;
       })}
       {joy.current.id>=0&&<div className="wr-stick" style={{left:joy.current.x,top:joy.current.y}}>
         <i style={{transform:'translate('+input.current.x*32+'px,'+input.current.z*32+'px)'}}/></div>}
       <div className="wr-controls">
-        <div><b>{copy.tutorial}</b><span>{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
+        <div><b>{g.shift?(g.time<12?shiftText.pre:g.shift.raider?shiftText.defend:g.skillTime>0?l.skill[g.operator][0]:shiftText.tip):copy.tutorial}</b><span>{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
         <button className="wl-skill" disabled={g.skill<100||g.skillTime>0} title={l.skill[g.operator][0]} onClick={()=>input.current.skill=true}>
           <Shield/>{l.skillLabel}<small>{g.skill<100?Math.floor(g.skill)+'%':'Q'}</small>
         </button>
@@ -324,7 +344,9 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
         </button>
       </div>
     </>}
-    {!mixOpen&&(mode==='result'||mode==='paused')&&<section className="wr-end">
+    {!mixOpen&&g.shift&&(mode==='result'||mode==='paused')&&<ShiftReport g={g} log={log} paused={mode==='paused'}
+      go={()=>mode==='paused'?switchMode('run'):start(false,true)} back={()=>choose(site)}/>}
+    {!mixOpen&&!g.shift&&(mode==='result'||mode==='paused')&&<section className="wr-end">
       <small>{copy.crew[g.operator][0]} / {levels[g.difficulty]} ×{g.rules.reward}</small>
       <h2>{mode==='paused'||g.status==='active'?copy.pause:g.finale&&g.stars===3?l.complete:copy[g.status]}</h2>
       <p>{copy.wave} {g.wave}/3　 {copy.count} {g.kills}　 {copy.score} {g.score}</p>

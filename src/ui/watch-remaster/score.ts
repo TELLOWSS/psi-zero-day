@@ -46,6 +46,8 @@ export class Soundtrack {
   private muted=false;
   private low=false;
   private lastFoot=0;
+  private lastBurst=0;
+  private lastAlert=0;
   private heartbeat=0;
   private rumble:GainNode;
   private rotor:OscillatorNode;
@@ -216,6 +218,17 @@ export class Soundtrack {
     const pan=(e.x-game.player.x)/8,gain=1/(1+distance(game.player,e)*.092);
     const sound=(a:number,b:number,l:number,v:number,type:OscillatorType|'noise'='sine',offset=0)=>
       this.voice(this.buses.effects,t+offset,a,b,l,v*gain,type,pan);
+    if(game.shift){
+      if(e.kind==='burst'){
+        if(t<this.lastBurst)return;
+        this.lastBurst=t+.13;
+        sound(164,39,.23,.16);sound(1700,110,.17,.13,'noise');return;
+      }
+      if(e.kind==='alarm'){
+        if(t<this.lastAlert)return;
+        this.lastAlert=t+.75;
+      }
+    }
     this.radio.event(e.kind,game);
     switch(e.kind){
       case 'arrival':case 'incident':case 'support':case 'trace':case 'link':case 'research':
