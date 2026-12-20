@@ -1,7 +1,9 @@
 import lens from '../../../content/localization/watch-field-ko.json';
 import {useState,type ReactNode,type CSSProperties} from 'react';
 import {ArrowRight,RadioTower,ShieldCheck} from 'lucide-react';
-import {gear,type Gear} from '../../engine/watch-campaign';
+import {gear,sites,type Site,type Gear} from '../../engine/watch-campaign';
+import {expeditionGateOpen} from '../../engine/watch-expedition';
+import expedition from '../../../content/localization/watch-expedition-ko.json';
 import type {WestGate} from '../../engine/watch-remaster';
 import {distance} from '../../engine/watch-remaster';
 import {modules,type Module} from '../../engine/watch-arsenal';
@@ -11,8 +13,8 @@ import l from '../../../content/localization/watch-legacy-ko.json';
 import s from '../../../content/localization/watch-shift-ko.json';
 import './shift.css';
 
-export function ShiftBrief({crew,log,start,starter,select,classic,menu}:{
-  crew:ReactNode;log:Journal;start:()=>void;starter?:Weapon;select:(w?:Weapon)=>void;classic:()=>void;menu:()=>void
+export function ShiftBrief({crew,log,start,starter,select,classic,menu,site='harbor'}:{
+  crew:ReactNode;log:Journal;start:()=>void;starter?:Weapon;select:(w?:Weapon)=>void;classic:()=>void;menu:()=>void;site?:Site
 }){
   const [open,setOpen]=useState(false);
   const [options,setOptions]=useState(false);
@@ -29,11 +31,12 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu}:{
     </div>
     <button onClick={()=>setOpen(false)}>{s.back}</button>
   </section>;
-  return <section className="wr-brief ls-intro">
-    <small><b>{s.tag}</b> {c.sites.harbor[0]}</small>
+  const harbor=site==='harbor';
+  return <section className="wr-brief ls-intro" data-expedition={!harbor}>
+    <small><b>{harbor?s.tag:expedition.campaign+' 0'+(sites.indexOf(site)+1)+'/06'}</b> {c.sites[site][0]}</small>
     <span className="ls-cinematic-title" aria-hidden="true">SIGNAL<br/>WATCH <em>REMASTER</em></span>
-    <h1>{s.title}</h1>
-    <p><b>{s.mission}</b><br/>{s.brief}</p>
+    <h1>{harbor?s.title:c.sites[site][0]}</h1>
+    {harbor?<p><b>{s.mission}</b><br/>{s.brief}</p>:<p><b>{expedition.plan}</b><br/>{expedition.sites[site].lead}</p>}
     <div className="wr-row ls-launch-row">
       <button type="button" className="wr-go psi-cinematic-entry ls-cinematic-entry" onClick={start}>{s.launch}<svg aria-hidden="true" viewBox="0 0 31 15" fill="none"><path d="M1 7.5h28m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.5"/></svg></button>
       <button type="button" className="wr-select" onClick={menu}>{c.mission}</button>
@@ -79,6 +82,14 @@ export function ShiftDraft({g,pick,log}:Props&{pick:(k:Gear)=>void;log:Journal})
   </section>;
 }
 
+export function expeditionHint(g:WestGate){
+  const route=g.expedition,active=route?.active;
+  if(!route||!active)return '';
+  const label=expedition.sites[route.site].steps[route.index];
+  const until=Math.max(0,Math.ceil(active.opens-g.time));
+  const action=until?until+'초 후':active.action==='window'?(expeditionGateOpen(g.time)?expedition.gateOpen:expedition.gateClosed):expedition.actions[active.action];
+  return label+' · '+action;
+}
 export function ShiftHud({g}:Props){
   const a=g.shift!,m=a.mark,r=a.raider;
   const h=a.arsenal,leader=g.drones.find(d=>d.special&&d.special!=='shard');
@@ -88,8 +99,8 @@ export function ShiftHud({g}:Props){
   const offer=a.canCall(g),rail=h.railSignal(g.time);
   const order=alert||(offer&&distance(g.player,a.callPoint)<1.55?s.pay:h.surgeUntil>g.time?s.blocked:g.time<a.counterUntil?s.counter:r?s.raid:leader?.special==='sniper'&&leader.aim?s.sniper:h.jammed?s.jammer:g.shields?s.guard:g.boss?
     (g.weak>0?s.break:g.time<g.alertUntil&&g.attackName?c.moves[g.attackName]:g.broken?s.tip:g.partSide===1?l.partRight:l.partLeft):
-    fresh?(fresh.kind==='rescue'?s.shield:s.repairOn):g.objective==='exit'?s.evac:
-    g.rescue==='escort'?s.carry:g.showWorker?s.fetch:g.showPanel?s.repair:
+    fresh?(fresh.kind==='rescue'?s.shield:g.expedition?expedition.stabilized:s.repairOn):g.objective==='exit'?s.evac:
+    g.rescue==='escort'?s.carry:g.showWorker?s.fetch:g.showPanel?s.repair:g.expedition?.active?expeditionHint(g):
     h.hotUntil-g.time>7.5?s.overdrive:offer&&g.time%12<4?s.call:h.cores.length?s.drops:leader?.special==='splitter'?s.splitter:!a.main?s.collect:a.won?s.evac:countdown+s.seconds);
   return <>
     <div className="wr-order ls-order" data-alert={m?g.time<m.lock?'bait':'leave':r?'raid':''}>
@@ -110,15 +121,16 @@ export function ShiftHud({g}:Props){
     </aside>
   </>;
 }
-export function ShiftReport({g,paused,back,go,log}:Props&{paused:boolean;back:()=>void;go:()=>void;log:Journal}){
+export function ShiftReport({g,paused,back,go,log,next}:Props&{paused:boolean;back:()=>void;go:()=>void;log:Journal;next?:()=>void}){
   const [details,setDetails]=useState(false);
   const a=g.shift!,clear=g.status==='clear';
-  const cause=!a.hull?s.breach:g.status==='down'?s.tip:!a.won?s.unfinished:g.rescue!=='safe'?s.noRescue:!g.switched?s.noSwitch:s.out;
+  const cause=!a.hull?s.breach:g.status==='down'?s.tip:g.expedition&&!g.expedition.complete?expeditionHint(g):!a.won?s.unfinished:g.rescue!=='safe'?s.noRescue:!g.switched?s.noSwitch:s.out;
   return <section className="wr-end ls-report">
     <small>{s.title}　/　{c.crew[g.operator][0]}　LV.{a.level}</small>
     <h2>{paused||g.status==='active'?c.pause:c[g.status]}</h2>
     <p>{c.score} {g.score}　{c.count} {g.kills}　{s.bestChain} {a.peak}</p>
     {!paused&&<p>{clear?s.safeReturn:cause}</p>}
+    {!paused&&clear&&<p><b>{next?expedition.keepGoing:expedition.reportEnd}</b> · {expedition.sites[g.site].relay}</p>}
     {!paused&&<button type="button" className="ls-disclosure" aria-expanded={details} aria-controls="ls-result-details" onClick={()=>setDetails(!details)}>{s.details}</button>}
     <div id="ls-result-details" hidden={!details||paused}>
     <p>{a.early?s.summoned+' · ':''}{s.stopped} {a.stops}　{s.assists} {a.deflected}　{s.hit} {g.hits}</p>
@@ -127,9 +139,10 @@ export function ShiftReport({g,paused,back,go,log}:Props&{paused:boolean;back:()
     {a.legend&&<p className="wr-stars">★ {s.ultimate[a.legend][0]}　{s.legendTime} {Math.floor(g.time-a.legendAt)}{s.seconds}　{s.after} {a.legendKills}</p>}
     {clear&&a.legend&&<p>{s.unlocked} · {s.gear[a.legend][0]}　{s.wins} {log.wins.length}/3</p>}
     </div>
-    {paused&&<><p>{s.brief}<br/>{s.defend} · {s.tip}</p>
+    {paused&&<><p>{g.expedition?expedition.sites[g.site].lead:s.brief}<br/>{s.defend} · {s.tip}</p>
       <p>{gear.filter(k=>a.ranks[k]).map(k=>s.gear[k][0]+' '+a.ranks[k]).join(' · ')}</p></>}
-    <div className="wr-row"><button className="wr-go" onClick={go}>{paused?c.resume:c.retry}<ArrowRight/></button>
+    <div className="wr-row">{!paused&&clear&&next&&<button className="wr-go" onClick={next}>{expedition.next}<ArrowRight/></button>}
+      <button className={!paused&&clear&&next?undefined:"wr-go"} onClick={go}>{paused?c.resume:c.retry}<ArrowRight/></button>
       <button onClick={back}>{s.back}</button></div>
   </section>;
 }

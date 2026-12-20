@@ -61,3 +61,11 @@ it('awards the existing classic rescue score once after a gate return',()=>{
   };
   expect(go(true)-go(false)).toBe(600);
 });
+
+it('offers the next sector only after a completed shift',()=>{
+  const shift=new Shift(7),g=new WestGate('harbor',7,{},undefined,undefined,false,shift);
+  const html=()=>renderToStaticMarkup(<ShiftReport g={g} log={journal()} paused={false} back={noop} go={noop} next={noop}/>);
+  g.status='timeout';expect(html()).not.toContain('다음 현장');
+  g.status='clear';expect(html()).toContain('다음 현장');
+  expect(html()).toContain('터널 전력망이 응답하지 않습니다.');
+});

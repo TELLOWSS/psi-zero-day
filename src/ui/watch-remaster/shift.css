@@ -134,3 +134,7 @@
   .wr .ls-launch-options:not([hidden]){max-height:28dvh;overflow:auto}
   .wr .ls-launch-options nav{flex-wrap:wrap}
 }
+
+.wr .ls-intro[data-expedition=true] .ls-cinematic-title{opacity:.84}
+.wr .wr-marker[data-checkpoint=true]{border-color:#ffe398;color:#fff3c9;background:#29220de8}
+.wr .wr-marker[data-checkpoint=true] progress{accent-color:#ffe398}

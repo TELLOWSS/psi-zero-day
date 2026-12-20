@@ -1,3 +1,4 @@
+import {ExpeditionRoute} from './watch-expedition';
 import {FieldAction} from './watch-field';
 import type {Special} from './watch-arsenal';
 import type {Shift} from './watch-shift';
@@ -31,6 +32,7 @@ const position=(p:Point)=>({x:p.x,z:p.z});
 export class WestGate {
   readonly site:Site;
   readonly operation:FieldAction;
+  readonly expedition?:ExpeditionRoute;
   readonly index:number;
   readonly maxHP:number;
   readonly heavyHP:number;
@@ -175,6 +177,7 @@ export class WestGate {
     this.difficulty=loadout.difficulty;
     this.site=site;this.index=sites.indexOf(site);
     this.seed=seed;this.operation=new FieldAction(site,seed);
+    if(shift&&site!=='harbor')this.expedition=new ExpeditionRoute(site);
     const start=mastery(records);
     this.player.hp=this.maxHP=start.health+(this.operator==='kang_taesik'?30:0);
     this.charge=start.charge;
@@ -188,8 +191,8 @@ export class WestGate {
   get stars(){return this.status==='clear'?1+Number(this.rescue==='safe')+Number(this.switched):0}
   get combo(){return evolution(this.loot)}
   get secondPhase(){return !!this.boss&&this.boss.hp<=this.bossCapacity/2}
-  get showWorker(){return (this.shift?this.time>=6:this.wave>0)&&this.rescue!=='safe'&&this.objective!=='exit' }
-  get showPanel(){return (this.shift?this.time>=78:this.wave>=2)&&!this.switched&&this.objective!=='exit'}
+  get showWorker(){return (this.shift?this.expedition?this.expedition.complete:this.time>=6:this.wave>0)&&this.rescue!=='safe'&&this.objective!=='exit' }
+  get showPanel(){return !this.expedition&&(this.shift?this.time>=78:this.wave>=2)&&!this.switched&&this.objective!=='exit'}
   get hazardActive(){return !this.switched&&this.hazard>0}
   equip(item:Gear){
     if(this.shift)return this.shift.choose(this,item);
@@ -223,7 +226,7 @@ export class WestGate {
   get boss(){return this.drones.find(d=>d.heavy)}
   get shields(){return this.drones.reduce((n,d)=>n+Number(!!d.relayGuard&&d.hp>0),0)}
   get objective(){
-    if(this.shift)return this.boss?'boss':this.shift.won&&this.switched&&this.rescue==='safe'?'exit':'sweep';
+    if(this.shift)return this.boss?'boss':this.shift.won&&this.switched&&this.rescue==='safe'&&(!this.expedition||this.expedition.complete)?'exit':'sweep';
     if(this.wave<3)return this.time<this.nextWave?'sweep':'relay';
     return this.boss?'boss':this.lockdown?'sweep':'exit';
   }
@@ -562,7 +565,8 @@ export class WestGate {
     if(this.objective==='relay')this.relay(dt);
     const cap=this.shift?.ranks.capacitor??0;
     this.charge=Math.min(100,this.charge+dt*(this.loot.includes('capacitor')?7:4+cap*2));
-    if(edges&&input.pulse&&this.charge>=100){
+    const pulse=edges&&input.pulse&&this.charge>=100;
+    if(pulse){
       this.cue('pulse',p);this.charge=0;
       this.immune=Math.max(1,this.immune);
       this.strikes=[];
@@ -578,6 +582,10 @@ export class WestGate {
         const targets=this.drones.filter(d=>d!==protectedBoss&&d.hp>0).sort((a,b)=>distance(a,p)-distance(b,p)).slice(0,4);
         for(const d of targets){d.hp-=10;d.hit=.25;this.cue('beam',d,p)}
       }
+    }
+    if(this.expedition?.tick({position:p,moving:p.moving,dash:this.dash>this.dodgePeriod-.16,pulse,time:this.time,dt})){
+      this.cue('trace',p);
+      if(this.expedition.complete){this.switched=true;this.cue('switch',p)}
     }
     if(this.shift)this.shift.tick(this,dt);
     else this.standardCombat(dt,p,protectedBoss);

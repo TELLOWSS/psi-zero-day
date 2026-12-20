@@ -1,5 +1,6 @@
 import {useState} from 'react';
 import lens from '../../../content/localization/watch-field-ko.json';
+import routeCopy from '../../../content/localization/watch-expedition-ko.json';
 import {fieldRules} from '../../engine/watch-field';
 import l from '../../../content/localization/watch-legacy-ko.json';
 import {Activity,ArrowRight,BatteryCharging,ChevronsRight,Crosshair,Headphones,Heart,RadioTower,Scan,ShieldCheck,Star,Zap} from 'lucide-react';
@@ -14,18 +15,18 @@ const icons={split:Crosshair,boots:ChevronsRight,boost:Zap,capacitor:BatteryChar
 export const numberOf=(site:Site)=>'0'+(sites.indexOf(site)+1);
 export {Draft} from './Draft';
 
-export function SiteMenu({site,records,select,difficulty}:{difficulty:Difficulty;site:Site;records:Records;select:(s:Site)=>void}){
+export function SiteMenu({site,records,select,difficulty,dispatch}:{difficulty:Difficulty;site:Site;records:Records;select:(s:Site)=>void;dispatch?:Partial<Record<Site,number>>}){
   const stats=mastery(records);
   return <section className="wr-sites">
     <small>{c.series} / {c.tag}</small>
-    <h2>{c.mission} · {levels[difficulty]}</h2>
+    <h2>{dispatch?routeCopy.campaign:c.mission} · {levels[difficulty]}</h2>
     <div>{sites.map(id=><button key={id} aria-pressed={id===site} onClick={()=>select(id)}
       style={{backgroundImage:'linear-gradient(0deg,#030e19fa,transparent 93%),url(/watch-remaster/'+id+'.webp)'}}>
       <small>{numberOf(id)} / {c.sites[id][1]}</small>
-      <b>{c.sites[id][0]}</b><span>{[1,2,3].map(i=><Star key={i} size={15} fill={(records[id]?.stars??0)>=i?'currentColor':'none'}/>)}</span>
+      <b>{c.sites[id][0]}</b><span>{dispatch?(dispatch[id]?routeCopy.cleared+' · '+dispatch[id]:routeCopy.awaiting):[1,2,3].map(i=><Star key={i} size={15} fill={(records[id]?.stars??0)>=i?'currentColor':'none'}/>)}</span>
     </button>)}</div>
     <p><b>{c.growth}　★ {stats.stars}/18</b>　{c.health} {stats.health}　{c.startCharge} {stats.charge}%</p>
-    <footer>{c.objectives}　{c.bonus}</footer>
+    <footer>{dispatch?routeCopy.routeHint:c.objectives+'　'+c.bonus}</footer>
   </section>;
 }
 
