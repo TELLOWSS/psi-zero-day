@@ -1,0 +1,76 @@
+/* The original title and night-shift key art carry the scene. A fine rule marks the full tap target. */
+.rg-home .rg-film-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}
+.rg-home .rg-hero[data-hero-layout=mission-deck] .rg-hero-name small{
+ order:-1;color:#f5f7fa;letter-spacing:.18em;font-size:.53em;line-height:1.04;margin:0 0 .13em
+}
+.rg-home .rg-hero[data-hero-layout=mission-deck] .rg-hero-name{
+ display:flex;flex-direction:column;color:#fafafa;line-height:.93;text-shadow:0 4px 24px #04081299
+}
+.rg-home .rg-hero[data-hero-layout=mission-deck] .rg-hero-shade{
+ background:linear-gradient(90deg,#080e1cee,#0a1322bd 32%,#0a111829 64%,transparent),
+  linear-gradient(0deg,#080e18e3,transparent 47%)
+}
+.rg-home .rg-film-actions .rg-hero-operations-link{color:#d3e2ed;font-size:13px;text-underline-offset:5px}
+.rg-home .rg-film-actions .psi-cinematic-entry,
+.wr .ls-intro .wr-row .psi-cinematic-entry{
+ position:relative;isolation:isolate;display:inline-flex;align-items:center;justify-content:space-between;
+ width:max-content;min-width:min(273px,100%);max-width:100%;min-height:48px;gap:22px;
+ padding:8px 0 9px;border:0;border-radius:0;box-shadow:none;background:none;color:#f8fafc;
+ font-weight:850;font-size:clamp(16px,1.45vw,22px);letter-spacing:-.03em;filter:none;
+ text-align:left;text-shadow:0 2px 7px #03070c,0 1px 2px #03070c;--entry-line:#ffd9a0
+}
+.wr .ls-intro .wr-row .psi-cinematic-entry{--entry-line:#b8eaff}
+.psi-cinematic-entry:after{
+ content:"";position:absolute;left:0;right:0;bottom:0;height:2px;pointer-events:none;
+ background:linear-gradient(90deg,var(--entry-line) 0 24%,color-mix(in srgb,var(--entry-line) 46%,transparent) 24% 92%,transparent)
+}
+.psi-cinematic-entry svg{flex:none;width:30px;height:15px;color:var(--entry-line);transition:transform .2s ease}
+:is(.rg-home .rg-film-actions,.wr .ls-intro .wr-row) .psi-cinematic-entry:focus-visible{
+ outline:2px solid var(--entry-line);outline-offset:4px
+}
+@media(hover:hover){
+ :is(.rg-home .rg-film-actions,.wr .ls-intro .wr-row) .psi-cinematic-entry:hover{background:none;color:var(--entry-line)}
+ .psi-cinematic-entry:hover svg{transform:translateX(4px)}
+}
+.wr .wr-cinematic-backdrop{
+ position:absolute;inset:0;pointer-events:none;
+ background:linear-gradient(90deg,#060c17fe,#070f1cbd 37%,#06111b26 65%,transparent),
+ linear-gradient(0deg,#080e17f7 0,transparent 54%),url('/signal-watch-loading/nightshift.webp') center 28%/cover no-repeat
+}
+.wr .ls-intro .ls-cinematic-title{
+ display:block;margin:.12em 0;color:#f8fafc;font:950 clamp(51px,8vw,123px)/.82 system-ui,sans-serif;
+ letter-spacing:-.08em;text-shadow:0 3px 16px #020711
+}
+.wr .ls-intro .ls-cinematic-title em{
+ display:block;color:#b8eaff;font:800 clamp(11px,1.18vw,17px)/1.1 system-ui,sans-serif;
+ letter-spacing:.32em;margin:.85em 0;font-style:normal
+}
+.wr .ls-intro h1{
+ margin:.4em 0 .12em;transform:none;font:850 clamp(20px,3vw,40px)/1.15 system-ui,sans-serif;
+ letter-spacing:-.06em
+}
+.wr .ls-intro>small>b{padding:0;background:none;color:#b8eaff}
+.wr .ls-intro .wr-row{align-items:center}
+.wr .ls-intro .wr-row .ls-classic{background:#081522ba}
+@media(max-width:800px){
+ .rg-home .rg-hero[data-hero-layout=mission-deck] .rg-hero-shade{background:linear-gradient(0deg,#08101bf8 8%,#08101be8 39%,#08101b16 75%,transparent)}
+ .rg-home .rg-film-actions{gap:3px 14px}
+ .rg-home .rg-film-actions .psi-cinematic-entry,.wr .ls-intro .wr-row .psi-cinematic-entry{min-width:min(235px,100%);font-size:17px}
+ .wr .wr-cinematic-backdrop{
+  background:linear-gradient(0deg,#080e17 12%,#080e17e8 40%,#080e175c 65%,transparent 85%),url('/signal-watch-loading/nightshift.webp') 68% top/auto 71% no-repeat #080e17
+ }
+ .wr .ls-intro .ls-cinematic-title{font-size:clamp(42px,12vw,84px)}
+ .wr .ls-intro p{margin:.45em 0}
+}
+@media(max-width:410px) and (orientation:portrait){
+ .wr .ls-intro .wr-row .psi-cinematic-entry{flex-basis:100%}
+ .wr .ls-intro nav{flex-wrap:wrap}
+}
+@media(max-height:560px) and (orientation:landscape){
+ .wr .ls-intro .ls-cinematic-title{font-size:clamp(25px,9vh,47px)}
+ .wr .ls-intro .ls-cinematic-title em{font-size:10px;margin:.6em 0}
+ .wr .ls-intro h1{font-size:20px}
+ .wr .ls-intro p{font-size:11px;margin:4px 0}
+ .wr .ls-intro .wr-row .psi-cinematic-entry{min-height:44px;min-width:175px;font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){.psi-cinematic-entry svg{transition:none}}

@@ -30,6 +30,7 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu}:{
   </section>;
   return <section className="wr-brief ls-intro">
     <small><b>{s.tag}</b> {c.sites.harbor[0]}</small>
+    <span className="ls-cinematic-title" aria-hidden="true">SIGNAL<br/>WATCH <em>REMASTER</em></span>
     <h1>{s.title}</h1>
     <p><b>{s.mission}</b><br/>{s.brief}</p>
     {crew}
@@ -38,7 +39,7 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu}:{
       {log.wins.map(k=><button key={k} aria-pressed={starter===k} onClick={()=>select(k)}>{s.gear[k][0]}</button>)}
     </nav>}
     <div className="wr-row">
-      <button className="wr-go" onClick={start}>{s.launch}<ArrowRight size={20}/></button>
+      <button type="button" className="wr-go psi-cinematic-entry ls-cinematic-entry" onClick={start}>{s.launch}<svg aria-hidden="true" viewBox="0 0 31 15" fill="none"><path d="M1 7.5h28m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.5"/></svg></button>
       <button className="ls-classic" onClick={classic}>{s.classic}</button>
       <button className="wr-select" onClick={menu}>{c.mission}</button>
     </div>

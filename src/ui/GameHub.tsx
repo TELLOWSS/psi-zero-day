@@ -345,15 +345,17 @@ export function GameShell({ session }: { session: EpisodeSession }) {
     onNewGame={newGame}
     onDefense={scenarioId => openDefense(scenarioId ?? null)}
     onSurvivors={() => setSurvivorsLoading(true)}
+    onWatchRemaster={() => setDirectWatch(true)}
   />;
 }
 
-export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors }: {
+export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors, onWatchRemaster }: {
   session: EpisodeSession;
   onPlay: () => void;
   onNewGame: () => void;
   onDefense?: (scenarioId?: string | null) => void;
   onSurvivors?: () => void;
+  onWatchRemaster?: () => void;
 }) {
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const saveHealth=useSyncExternalStore(subscribeEpisodeSaveHealth,readEpisodeSaveHealth,()=> 'ok' as const);
@@ -413,6 +415,7 @@ export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors }: 
     onMap={()=>setPage('map')}
     onGuard={onDefense?()=>onDefense('guard-campaign'):undefined}
     onWatch={onSurvivors}
+    onWatchRemaster={onWatchRemaster}
     onStory={onPlay}
     restartVisible={snapshot.phase!=='start'||saveHealth==='preserved'}
     onRestart={()=>setModePreview('story')}

@@ -7,6 +7,7 @@ import {SurvivorsGraphicsSettings} from './SurvivorsGraphicsSettings';
 import './reignition-title.css';
 import './reignition-premium.css';
 import './psi-experience-ui.css';
+import './watch-cinematic-entry.css';
 
 export const HOME_THEMES=[
  {id:'cinematic',label:'A · 시네마틱',subtitle:'리바이벌'},
@@ -32,6 +33,7 @@ export interface ReignitionTitleProps {
  readonly onMap?:()=>void;
  readonly onGuard?:()=>void;
  readonly onWatch?:()=>void;
+ readonly onWatchRemaster?:()=>void;
  readonly onStory:()=>void;
  readonly onGuide:()=>void;
  readonly onPeople:()=>void;
@@ -163,18 +165,21 @@ export function ReignitionTitle(props:ReignitionTitleProps){
      <div className="rg-hero-content">
       {theme!=='cinematic'&&<span className="rg-hero-eyebrow">{active.eyebrow}</span>}
       {theme!=='cinematic'&&<div className="rg-hero-update"><span aria-hidden="true" className="rg-led"/> MAJOR UPDATE · NOVEMBER 2026</div>}
-      <p className="rg-hero-name">{theme==='cinematic'?<><span>ZERO DAY</span><small>RE:IGNITION</small></>:'RE:IGNITION'}</p>
-      <h1>{status.veteran?active.title:'위험을 읽고, 오늘을 지켜라.'}</h1>
-      <p className="rg-hero-lead">{active.lead}</p>
+      <p className="rg-hero-name">{theme==='cinematic'?<><small>PSI :</small><span>ZERO DAY</span></>:'RE:IGNITION'}</p>
+      <h1>{theme==='cinematic'?'오늘도, 무사히.':status.veteran?active.title:'위험을 읽고, 오늘을 지켜라.'}</h1>
+      <p className="rg-hero-lead">{theme==='cinematic'?'사고가 되기 전, 현장의 신호를 읽어라.':active.lead}</p>
       <div className="rg-hero-brief" aria-label="현재 저장된 작전 진행도">
        <span><small>GUARD</small><strong>{status.guardClears}<em>/ 06</em></strong></span>
        <i aria-hidden="true"/>
        <span><small>WATCH</small><strong>{status.watchClears}<em>/ 50</em></strong></span>
        <span className="rg-hero-record-label">{status.veteran?'VETERAN RECORD SYNCED':'NEW OPERATOR'}</span>
       </div>
-      {theme==='cinematic'?<a className="rg-hero-operations-link" href="#reignition-missions">
-       작전 선택 <span aria-hidden="true">↓</span>
-      </a>:<div className="rg-hero-buttons">
+      {theme==='cinematic'?<div className="rg-film-actions">
+       {props.onWatchRemaster&&<button type="button" className="psi-cinematic-entry rg-remaster-entry" onClick={props.onWatchRemaster}>
+        시그널 워치 리마스터 <svg aria-hidden="true" viewBox="0 0 31 15" fill="none"><path d="M1 7.5h28m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.5"/></svg>
+       </button>}
+       <a className="rg-hero-operations-link" href="#reignition-missions">작전 선택 <span aria-hidden="true">↓</span></a>
+      </div>:<div className="rg-hero-buttons">
        <button type="button" className="rg-hero-action" onClick={theme==='operations'?scrollToMissions:heroGo} disabled={theme!=='operations'&&!heroGo}><span aria-hidden="true">▷</span> {active.primary}</button>
        <button type="button" className="rg-hero-alt" onClick={scrollToMissions}>세 모드 보기 <span aria-hidden="true">↓</span></button>
       </div>}
