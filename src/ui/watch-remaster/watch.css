@@ -116,6 +116,9 @@ dialog.wr {
  .wr .wr-hp progress{width:9vw}
  .wf-inspect{bottom:2vh}
 }
+@media(max-width:400px){
+ .wr header time{position:static;transform:none;font-size:17px}
+}
 .wr .wr-side{--wf-safe:calc(158px + env(safe-area-inset-top))}
 .wr .wr-side[data-pad=true]{background:#063848ef;color:#90ffff;border-style:solid}
 .wr-controls b[data-field=true]{color:#80ffff;background:#052233e0;padding:5px 7px;border-left:2px solid currentColor;word-break:keep-all}
