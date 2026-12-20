@@ -1,3 +1,4 @@
+import lens from '../../../content/localization/watch-field-ko.json';
 import {useState,type ReactNode,type CSSProperties} from 'react';
 import {ArrowRight,RadioTower,ShieldCheck} from 'lucide-react';
 import {gear,type Gear} from '../../engine/watch-campaign';
@@ -113,6 +114,7 @@ export function ShiftReport({g,paused,back,go,log}:Props&{paused:boolean;back:()
     <p>{c.score} {g.score}　{c.count} {g.kills}　{s.bestChain} {a.peak}</p>
     <p>{a.early?s.summoned+' · ':''}{s.stopped} {a.stops}　{s.assists} {a.deflected}　{s.hit} {g.hits}</p>
     {a.arsenal.module&&<p>{s.kit[a.arsenal.module][0]} · {s.hits} {a.arsenal.hits}　{s.core} {a.arsenal.recovered}{a.early?' · '+s.summoned:''}　{s.collection} {log.builds?.length??0}/9</p>}
+    {g.operation.total>0&&<p>{lens.site[g.site][0]} ×{g.operation.total} · {lens.hit} {g.operation.hits}　+{g.operation.bonus}</p>}
     {a.legend&&<p className="wr-stars">★ {s.ultimate[a.legend][0]}　{s.legendTime} {Math.floor(g.time-a.legendAt)}{s.seconds}　{s.after} {a.legendKills}</p>}
     {paused?<><p>{s.brief}<br/>{s.defend} · {s.tip}</p>
       <p>{gear.filter(k=>a.ranks[k]).map(k=>s.gear[k][0]+' '+a.ranks[k]).join(' · ')}</p></>:

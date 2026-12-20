@@ -4,7 +4,7 @@ import {Parts,ice,amber} from './models';
 import type {Site} from '../../engine/watch-campaign';
 
 export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:boolean,site:Site){
-  const deck=new Reflector(new T.PlaneGeometry(35,28),{
+  const deck=new Reflector(new T.PlaneGeometry(86,78),{
     textureWidth:compact?320:640,textureHeight:compact?256:384,multisample:0,
     shader:{
       uniforms:{color:{value:null},textureMatrix:{value:null},tDiffuse:{value:null},rough:{value:null},clock:{value:0},player:{value:new T.Vector2()},flash:{value:0}},
@@ -76,6 +76,14 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
           }else if(sector==5.){
             col+=vec3(.07,.12,.15)*step(.78,fract((p.x+p.y)*5.))*step(.85,fract((p.x-p.y)*5.));
           }
+          // Continue the environment below the edges revealed by oblique and overhead views.
+          float edge=max(x-13.,z-10.9);
+          float grille=step(.86,fract(p.x*1.45))+step(.95,fract(p.y*1.4));
+          vec3 apron=vec3(.009,.024,.044)+.055*tex+.012*grille;
+          if(sector==0.||sector==5.)
+            apron=vec3(.008,.036,.058)+.093*ref+.04*pow(max(0.,cos(p.x*2.+p.y*10.+clock*2.+h*11.)),5.);
+          col=mix(col,apron,smoothstep(.4,2.,edge));
+          col*=1.-.6*smoothstep(3.,15.,edge);
           gl_FragColor=vec4(col,1.);
           #include <colorspace_fragment>
         }`
@@ -197,8 +205,22 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
     lit.tube(12.7*s,1.16,z,.126,.13,.055,s>0?amber:ice);
     if(i<3)structure.line([12.7*s,.77,z],[12.7*s,.77,z+3.2],.042,steel);
   }
-  structure.build(scene);lit.build(scene,true);
+  const eyeLine=new T.Vector3();
+  for(const batch of [structure.build(scene),lit.build(scene,true)]){
+    batch.material.onBeforeCompile=shader=>{
+      shader.uniforms.eyeLine={value:eyeLine};
+      shader.vertexShader='varying vec3 worldPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n worldPos=(modelMatrix*vec4(position,1.)).xyz;');
+      shader.fragmentShader='uniform vec3 eyeLine; varying vec3 worldPos;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`
+        #include <clipping_planes_fragment>
+        vec3 sight=cameraPosition-eyeLine;
+        vec3 offset=worldPos-eyeLine;
+        float depth=dot(offset,sight)/max(.01,dot(sight,sight));
+        if(depth>0. && depth<1. && length(offset-depth*sight)<1.85) discard;`);
+    };
+  }
   return {deck,lamps,update(t:number,x:number,z:number,pulse:number){
+    eyeLine.set(x,1.,z);
     uniforms.clock!.value=t;uniforms.player!.value.set(x,z);uniforms.flash!.value=pulse;
   }};
 }

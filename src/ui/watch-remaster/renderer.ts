@@ -1,3 +1,5 @@
+import {fieldFx} from './FieldFx';
+import {CameraRig,type CameraMode} from './camera';
 import {chassis,lights} from './HarborMachines';
 import {shiftEffects} from './shift-effects';
 import {machine,equipment} from './Machinery';
@@ -25,7 +27,7 @@ function radial(){
 
 export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean,site:Site,operator:Operator){
   const compact=canvas.clientWidth<860||matchMedia('(pointer: coarse)').matches;
-  const gl=new T.WebGLRenderer({canvas,antialias:!compact,powerPreference:'high-performance'});
+  const gl=new T.WebGLRenderer({canvas,antialias:!compact||devicePixelRatio<1.4,powerPreference:'high-performance'});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.09,125);
   scene.background=new T.Color(0x123254);
   scene.fog=new T.FogExp2(0x235273,.026);
@@ -33,7 +35,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const sun=new T.DirectionalLight(0xc8efff,2.22),fill=new T.DirectionalLight(0xffbe8d,1.05);
   sun.position.set(3,8,-5);fill.position.set(-9,3,6);
   const rim=new T.PointLight(ice,4.3,5);
-  scene.add(sun,fill,rim);
+  const keyLight=new T.DirectionalLight(0xe0edff,1.6);
+  keyLight.position.set(4,4,7);
+  scene.add(sun,fill,rim,keyLight);
   const idx=sites.indexOf(site);
   fill.color.setHex([0xffbe8d,0xea9053,0xff7fcd,0x6dfc90,0xff692f,0x61baff][idx]!);
   const dock=quay(scene,images[0]!,images[1]!,compact,site);
@@ -61,6 +65,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   }
   const feet=shadow(2.38),cast=shadow(1.25);
   cast.scale.y=2.45;cast.rotation.z=-.35;cast.material.opacity=.72;
+  const field=fieldFx(scene,site);
   const shiftView=site==='harbor'?shiftEffects(scene):undefined;
   const rig=machine(site),hardware=equipment(scene);
   const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.51);
@@ -133,11 +138,13 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     return {x:50+50*v.x/div,y:50-50*v.y/div,off:div>1,angle:Math.atan2(-v.y,v.x*aspect)};
   }
 
-  function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number){
+  const rigView=new CameraRig();
+  function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
-    if(dt>.043&&dt<.3)slow++;else slow=Math.max(0,slow-.25);
-    if(slow>26&&scale>.65){scale*=.81;slow=0;lastW=0}
+    if(!brief&&dt>.043&&dt<.3)slow++;else slow=Math.max(0,slow-.25);
+    if(!brief&&slow>26&&scale>.75){scale=Math.max(.75,scale*.85);slow=0;lastW=0}
+    if(brief&&scale!==1){scale=1;lastW=0}
     if(w!==lastW||h!==lastH){
       lastW=w;lastH=h;aspect=w/h;
       gl.setPixelRatio(scale*Math.min(devicePixelRatio,1.65,Math.sqrt((compact?1020000:2100000)/(w*h))));
@@ -152,16 +159,26 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     const portrait=aspect<.8;
     const boss=g.boss;
     crane=T.MathUtils.damp(crane,boss?1:0,3,dt);
-    const ahead=boss?T.MathUtils.clamp((p.z-boss.z)*.46,-2,4):0;
-    const lead=T.MathUtils.lerp(portrait?1.25:2.48,ahead,crane);
+    const examining=brief&&inspect!==undefined;
+    rigView.update(g,mode,dt,portrait,reduced,brief);
+    const sin=Math.sin(rigView.yaw),cos=Math.cos(rigView.yaw);
+    const ahead=boss?T.MathUtils.clamp(((p.z-boss.z)*cos+(p.x-boss.x)*sin)*.38,-1.8,3.1):0;
+    const lead=mode==='auto'&&!reduced?T.MathUtils.lerp(rigView.lead,ahead,crane):rigView.lead;
     const sway=reduced?0:Math.sin(t*.26);
-    camera.fov=T.MathUtils.lerp(portrait?65:51,portrait?59:46,intro);
+    keyLight.intensity=brief?2.15:1.15;
+    camera.fov=examining?(portrait?54:43):T.MathUtils.lerp(portrait?65:51,portrait?59:46,intro);
     camera.updateProjectionMatrix();
-    camera.position.set(p.x+(portrait?1.35:1.75+sway*.46)*intro+shake*Math.sin(t*139),
-      T.MathUtils.lerp((g.shift?(portrait?12.4:10.25):portrait?8.5:6.25)+crane*3.75,portrait?1.6:1.52,intro)+shake*Math.cos(t*182),
-      p.z+T.MathUtils.lerp(portrait?7.65:7.25,portrait?4.3:3.55,intro));
-    camera.lookAt(p.x-(portrait?Math.min(.97,aspect*1.93):2.2)*intro,.28+intro*(portrait?.87:1.07),p.z-T.MathUtils.lerp(lead,portrait?.68:1.47,intro));
-    suit(g,t,dt,brief);worker(g,t,dt,brief,g.worker);
+    if(examining){
+      camera.position.set(p.x,1.35,p.z+(portrait?3.28:3.46));
+      camera.lookAt(p.x,1.03,p.z);
+    }else{
+      camera.position.set(p.x+T.MathUtils.lerp(sin*rigView.distance,portrait?1.35:1.75+sway*.46,intro)+shake*Math.sin(t*139),
+        T.MathUtils.lerp(rigView.height,portrait?1.6:1.52,intro)+shake*Math.cos(t*182),
+        p.z+T.MathUtils.lerp(cos*rigView.distance,portrait?4.3:3.55,intro));
+      camera.lookAt(p.x-T.MathUtils.lerp(sin*lead,portrait?Math.min(.97,aspect*1.93):2.2,intro),
+        .28+intro*(portrait?.87:1.07),p.z-T.MathUtils.lerp(cos*lead,portrait?.68:1.47,intro));
+    }
+    suit(g,t,dt,brief,undefined,inspect);worker(g,t,dt,brief,g.worker);
     aidCircle.visible=g.showWorker&&g.rescue==='waiting';
     aidCircle.position.set(g.worker.x,.044,g.worker.z);
     panelCircle.visible=consoleUnit.visible=g.showPanel;
@@ -171,6 +188,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     gas.position.set(g.leak.x,.05,g.leak.z);
     gas.material.opacity=g.hazard>3?.15:.49;
     rim.position.set(p.x-.89,1.83,p.z-.44);rim.intensity=5+flash*40;
+    field(g,reduced?0:t);
     dock.update(reduced?0:t,p.x,p.z,flash);
     feet.position.set(p.x,.016,p.z);cast.position.set(p.x-.19,.013,p.z+.45);
     buddy.position.set(p.x-.86,1.65+Math.sin(t*3.5)*.092,p.z+.46);
@@ -181,7 +199,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     for(const d of g.drones){
       const o=enemies[d.heavy?maxEscorts:index++]!;
       const role=d.role??'scout';
-      const kind=g.shift?(g.shift.raider===d?'carrier':d.special??role):'scout';
+      const kind=g.shift?.raider===d?'carrier':d.special??role;
       const grounded=kind==='armor'||kind==='carrier';
       const paint=d.relayGuard||d.frozen?ice:kind==='scout'?beacons[role]:lights[kind];
       o.model.userData.fixed=kind!=='scout';
@@ -299,7 +317,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     shiftView?.(g);
     gl.render(scene,camera);
   }
-  return {render,project,dispose(){
+  return {render,project,get yaw(){return rigView.yaw},dispose(){
     const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();
     scene.traverse(o=>{
       if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Line||o instanceof T.Points){

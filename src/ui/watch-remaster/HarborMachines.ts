@@ -76,7 +76,9 @@ export function harness(parent:T.Group,id:Operator){
     b.box(s*.306,.58,.133,.155,.052,.077,white);
     b.box(s*.154,.355,.224,.092,.13,.054,dark);
     l.box(s*.154,.381,.254,.063,.021,.015,paint);
-    b.box(s*.21,.866,0,.048,.08,.21,paint);
+    for(let i=0;i<3;i++)b.box(s*.303,.62,-.065+i*.056,.219,.037,.026,dark);
+    b.box(s*.281,.532,-.125,.101,.124,.075,paint);
+    l.box(s*.282,.543,-.168,.072,.022,.018,ice);
     if(id==='kang_taesik'){
       b.tube(s*.26,.46,-.29,.094,.12,.51,white);
       b.tube(s*.26,.72,-.29,.061,.091,.1,brass);
@@ -97,8 +99,7 @@ export function harness(parent:T.Group,id:Operator){
       l.box(s*.21,.6,-.389,.072,.13,.023,ice);
     }
   }
-  b.oval(0,.788,.171,.183,.096,.082,0x082743);
-  l.box(0,.808,.247,.224,.023,.015,paint);
+
   b.build(parent);l.build(parent,true);
   const mounts=['boost','scanner','capacitor'].map(k=>{
     const node=new T.Group();parent.add(node);
@@ -112,7 +113,12 @@ export function harness(parent:T.Group,id:Operator){
       b.tube(0,.09,0,.28,.19,.14,dark);l.tube(0,.17,0,.21,.21,.044,0x4affa6);
       for(let i=0;i<3;i++)b.box(0,.18,.24*Math.cos(i*2.094),.11,.28,.12,white,.4,0,i*2.094);
     }else{
-      b.box(0,0,0,.45,.37,.65,brass);b.box(0,0,.33,.406,.33,.03,dark);
+      b.box(0,0,0,.45,.37,.65,dark);
+      for(const side of [-1,1]){
+        b.box(.214*side,0,0,.048,.34,.64,brass);
+        b.box(.116*side,.185,0,.078,.035,.51,steel);
+        for(let j=0;j<3;j++)l.box(.11*side,.063*j-.028,-.334,.089,.021,.02,amber);
+      }b.box(0,0,.33,.406,.33,.03,dark);
       for(const x of [-.13,0,.13])for(const y of [-.08,.08])l.tube(x,y,.38,.05,.054,.16,amber,Math.PI/2);
     }
     b.build(node);l.build(node,true);return {node,k};

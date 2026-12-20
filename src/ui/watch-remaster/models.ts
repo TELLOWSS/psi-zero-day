@@ -43,22 +43,55 @@ export function officer(parent:T.Object3D,operator?:Operator){
   suit.box(0,.293,-.332,.29,.064,.038,vest);
   led.box(0,.545,-.353,.179,.029,.014,ice);
   for(let i=0;i<3;i++)led.box(.08-.08*i,.406,-.334,.045,.017,.014,i===2?amber:ice);
+  // The helmet looks independently into turns. Its pivot sits above the collar.
+  const neck=new T.Group(),head=new T.Group(),shell=new Parts(),lamp=new Parts();
+  body.add(neck);neck.add(head);neck.position.y=.643;head.position.y=-.643;
   // Helmet rim, illuminated torch, protective visor, ear defenders and mask.
-  suit.oval(0,.763,.013,.175,.203,.171,carbon);
-  suit.oval(0,.78,.098,.172,.105,.129,0x0c3950);
-  suit.oval(0,.695,.157,.11,.079,.063,ink);
-  suit.oval(0,.885,0,.206,.166,.212,helmet);
-  suit.oval(0,.857,.032,.23,.033,.263,helmet);
-  suit.oval(0,.927,0,.055,.14,.186,helmet);
-  suit.box(0,.916,.207,.153,.074,.04,ink);
-  led.box(0,.916,.229,.115,.046,.01,0xf3ffff);
-  led.box(0,.801,.223,.133,.012,.008,ice);
+  shell.oval(0,.763,.013,.175,.203,.171,carbon);
+  shell.oval(0,.78,.098,.172,.105,.129,0x0c3950);
+  shell.oval(0,.695,.157,.11,.079,.063,ink);
+  shell.oval(0,.885,0,.206,.166,.212,helmet);
+  shell.oval(0,.857,.032,.23,.033,.263,helmet);
+  shell.oval(0,.927,0,.055,.14,.186,helmet);
+  shell.box(0,.916,.207,.153,.074,.04,ink);
+  lamp.box(0,.916,.229,.115,.046,.01,0xf3ffff);
+  lamp.box(0,.801,.223,.133,.012,.008,ice);
   for(const s of [-1,1]){
-    suit.oval(.178*s,.759,0,.045,.093,.07,ink);
-    suit.box(.215*s,.772,0,.023,.105,.078,vest);
-    suit.box(s*.084,.688,.204,.042,.042,.015,silver);
-    suit.box(s*.12,.94,-.144,.027,.035,.062,vest);
+    shell.oval(.178*s,.759,0,.045,.093,.07,ink);
+    shell.box(.215*s,.772,0,.023,.105,.078,vest);
+    shell.box(s*.084,.688,.204,.042,.042,.015,silver);
+    shell.box(s*.12,.94,-.144,.027,.035,.062,vest);
   }
+  const accent=operator?vest:amber;
+  shell.oval(0,.782,.168,.18,.094,.088,0x08334e);
+  lamp.box(0,.798,.256,.246,.013,.009,ice);
+  shell.box(0,.672,.218,.11,.079,.031,carbon);
+  for(let j=0;j<3;j++)shell.box(0,.654+j*.019,.236,.084,.008,.013,silver);
+  for(const side of [-1,1]){
+    shell.tube(side*.118,.683,.19,.045,.046,.075,slate,Math.PI/2);
+    lamp.tube(side*.118,.683,.231,.028,.028,.01,amber,Math.PI/2);
+    shell.box(side*.217,.765,0,.034,.067,.099,accent);
+    shell.box(side*.215,.847,0,.035,.074,.122,carbon);
+    shell.box(side*.21,.87,.004,.042,.026,.15,accent);
+    shell.line([side*.11,.965,-.124],[side*.11,1.037,.043],.031,accent);
+    shell.box(side*.093,.931,-.181,.076,.045,.032,carbon);
+    lamp.box(side*.093,.934,-.199,.058,.014,.01,amber);
+    suit.line([side*.19,.545,.163],[side*.06,.305,.223],.042,ink);
+    suit.box(side*.154,.446,.212,.077,.081,.047,silver);
+    suit.box(side*.154,.446,.241,.048,.044,.015,ink);
+    suit.box(side*.183,.511,-.25,.064,.128,.089,vest);
+    suit.box(side*.189,.213,.131,.105,.109,.096,slate);
+    suit.box(side*.189,.239,.182,.112,.024,.012,ivory);
+  }
+  shell.line([-.202,.741,.011],[-.199,.685,.219],.014,ink);
+  shell.line([-.199,.685,.219],[-.069,.698,.255],.014,ink);
+  shell.oval(-.073,.698,.255,.032,.02,.021,ink);
+  shell.build(head);lamp.build(head,true);
+  // Articulated respirator visor catches the dock lights.
+  const visor=new T.Mesh(new T.SphereGeometry(1,24,14),new T.MeshPhongMaterial({
+    color:0x084a68,shininess:70,specular:0xc9faff,emissive:0x011c29
+  }));
+  visor.position.set(0,.785,.175);visor.scale.set(.179,.081,.082);head.add(visor);
   // The back of the rig is visible in the chase camera.
   if(operator==='kang_taesik'){
     for(const side of [-1,1])suit.tube(side*.195,.42,-.27,.073,.073,.41,vest);
@@ -98,6 +131,13 @@ export function officer(parent:T.Object3D,operator?:Operator){
       hand.box(0,-.34,.083,.11,.24,.083,vest);
       hand.box(0,-.34,.127,.083,.165,.015,ice);
     }
+    shin.box(0,-.067,.089,.152,.139,.065,carbon,.08);
+    shin.box(0,-.067,.125,.119,.087,.026,vest,.08);
+    shin.box(0,-.365,.163,.159,.075,.049,slate);
+    arm.box(s*.088,-.071,.026,.069,.145,.182,vest,0,s*.16);
+    hand.box(s*.069,-.118,.009,.058,.143,.116,ink);
+    hand.box(s*.105,-.115,.007,.017,.084,.078,ice);
+    for(let j=0;j<3;j++)hand.box(0,-.245-j*.033,.062,.121,.024,.046,slate);
     const upper=thigh.build(hips),lower=shin.build(upper),shoulder=arm.build(body),elbow=hand.build(shoulder);
     upper.position.set(.125*s,.025,0); lower.position.y=-.38;
     shoulder.position.set(.296*s,.534,0);elbow.position.y=-.28;
@@ -105,14 +145,17 @@ export function officer(parent:T.Object3D,operator?:Operator){
   });
   const mount=operator?harness(body,operator):undefined;
   let phase=0,blend=0,yaw=.45;
-  return (g:WestGate,t:number,dt:number,brief:boolean,escort?:Point)=>{
+  return (g:WestGate,t:number,dt:number,brief:boolean,escort?:Point,inspect?:number)=>{
     const p=escort?{...escort,yaw:Math.atan2(g.player.x-escort.x,g.player.z-escort.z),moving:g.rescue==='escort'&&g.player.moving}:g.player;
     const fast=!escort&&g.dash>g.dodgePeriod-.16;
     root.visible=!escort||g.showWorker||g.rescue==='escort';
     root.scale.setScalar(escort?.91:brief?1.09:g.shift?1.24:1);
     blend=T.MathUtils.damp(blend,p.moving||fast?1:0,18,dt);
     phase+=dt*blend*15.6;
-    const aim=brief?.48+Math.sin(t*.43)*.16:p.yaw;
+    const aim=inspect??(brief?.48+Math.sin(t*.43)*.16:p.yaw);
+    const glance=Math.atan2(Math.sin(aim-yaw),Math.cos(aim-yaw));
+    neck.rotation.y=T.MathUtils.damp(neck.rotation.y,brief?.2*Math.sin(t*.9):T.MathUtils.clamp(glance,-.47,.47),9,dt);
+    neck.rotation.x=fast?-.54:brief?.055*Math.sin(t*1.7):-.13*blend;
     yaw+=Math.atan2(Math.sin(aim-yaw),Math.cos(aim-yaw))*(1-Math.exp(-dt*22));
     root.position.set(p.x,0,p.z);root.rotation.y=yaw;
     mount?.(g,t,yaw);
@@ -125,7 +168,7 @@ export function officer(parent:T.Object3D,operator?:Operator){
       lower.rotation.x=.135+blend*(.23+.83*Math.max(0,-Math.cos(a)));
       shoulder.rotation.set(.06+.68*swing+Math.sin(t*2)*.038,0,s*.155);
       elbow.rotation.x=-.4-.61*blend-(s===1?.29:0);
-      if(brief&&s===1){shoulder.rotation.x=-.48;elbow.rotation.x=-1.34}
+      if(brief&&inspect===undefined&&s===1){shoulder.rotation.x=-.48;elbow.rotation.x=-1.34}
       if(!escort&&g.skillTime>0)shoulder.rotation.z=s*.95;
     }
   };

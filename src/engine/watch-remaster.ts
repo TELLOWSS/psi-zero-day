@@ -1,3 +1,4 @@
+import {FieldAction} from './watch-field';
 import type {Special} from './watch-arsenal';
 import type {Shift} from './watch-shift';
 import {advanceZone,incident,inside,type Zone,readLegacy,rank,finaleOpen,type Legacy} from './watch-legacy';
@@ -29,6 +30,7 @@ const position=(p:Point)=>({x:p.x,z:p.z});
 
 export class WestGate {
   readonly site:Site;
+  readonly operation:FieldAction;
   readonly index:number;
   readonly maxHP:number;
   readonly heavyHP:number;
@@ -172,7 +174,7 @@ export class WestGate {
     this.operator=loadout.operator;
     this.difficulty=loadout.difficulty;
     this.site=site;this.index=sites.indexOf(site);
-    this.seed=seed;
+    this.seed=seed;this.operation=new FieldAction(site,seed);
     const start=mastery(records);
     this.player.hp=this.maxHP=start.health+(this.operator==='kang_taesik'?30:0);
     this.charge=start.charge;
@@ -230,11 +232,11 @@ export class WestGate {
     return this.boss?[this.boss]:this.objective==='exit'?[gate]:[];
   }
   get score(){
-    if(this.shift)return Math.round(this.rules.reward*(this.kills*10+this.shift.arsenal.recovered*350+this.shift.stops*500+this.shift.peak*5+this.shift.deflected*100+
+    if(this.shift)return Math.round(this.rules.reward*(this.operation.bonus+this.kills*10+this.shift.arsenal.recovered*350+this.shift.stops*500+this.shift.peak*5+this.shift.deflected*100+
       (this.status==='clear'?2000+Math.ceil(this.limit-this.time)*15+this.player.hp*4:0)));
     const objectives=this.wave*500+(this.rescue==='safe'?600:0)+(this.switched?400:0);
     const bonus=this.status==='clear'?Math.ceil(totalTime-this.time)*10+this.player.hp*5:0;
-    return Math.round(this.rules.reward*(this.kills*100+objectives+bonus));
+    return Math.round(this.rules.reward*(this.operation.bonus+this.kills*100+objectives+bonus));
   }
   cue(kind:Cue['kind'],p:Point,from?:Point){
     this.effects.push({...position(p),kind,time:this.time,from:from&&position(from)});
@@ -559,6 +561,7 @@ export class WestGate {
     }
     if(this.shift)this.shift.tick(this,dt);
     else this.standardCombat(dt,p,protectedBoss);
+    this.operation.tick(this,dt);
     this.intercept();
     for(const d of this.drones){
       if(d.hp<=0){
