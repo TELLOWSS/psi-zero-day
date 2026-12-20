@@ -406,6 +406,7 @@ export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors, on
   }, [castQuotesEnabled]);
 
   if(page==='home'&&!playFirst)return <ReignitionTitle
+    winterShift
     status={endgameStatus}
     brand={homePremiumArt.mark.companyName}
     emblem={homePremiumArt.mark.uri}

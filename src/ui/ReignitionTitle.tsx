@@ -8,6 +8,9 @@ import './reignition-title.css';
 import './reignition-premium.css';
 import './psi-experience-ui.css';
 import './watch-cinematic-entry.css';
+import './zero-day-winter-shift.css';
+
+const WINTER_HERO = '/assets/branding/zero-day-winter-shift';
 
 export const HOME_THEMES=[
  {id:'cinematic',label:'A · 시네마틱',subtitle:'리바이벌'},
@@ -29,6 +32,7 @@ export interface ReignitionTitleProps {
  readonly emblem:string;
  readonly heroWide:string;
  readonly heroPortrait:string;
+ readonly winterShift?:boolean;
  readonly crew?:readonly {id:string;uri?:string;name:string;role:string}[];
  readonly onMap?:()=>void;
  readonly onGuard?:()=>void;
@@ -105,6 +109,7 @@ export function ReignitionTitle(props:ReignitionTitleProps){
  const settingsDialog=useDialogFocus(settings,()=>setSettings(false));
  const {status}=props;
  const active=descriptions[theme];
+ const winterShift=theme==='cinematic'&&props.winterShift===true;
  const guardUnlocked=status.guardUnlocked;
  const watchUnlocked=status.watchUnlocked;
  const guardPercent=Math.max(0,Math.min(100,status.guardClears/6*100));
@@ -151,23 +156,25 @@ export function ReignitionTitle(props:ReignitionTitleProps){
    </nav>
    <div className="rg-main">
     <section className="rg-hero" aria-label="PSI 제로데이 엔드게임 메인"
-     data-hero-layout={theme==='cinematic'?'mission-deck':undefined}>
+     data-hero-layout={theme==='cinematic'?'mission-deck':undefined}
+     data-home-season={winterShift?'winter-shift':undefined}>
      <picture className="rg-hero-picture">
-      {(theme==='cinematic'||theme==='elite')&&<source media="(max-width:670px) and (orientation:portrait)" srcSet={props.heroPortrait}/>}
-      <img src={theme==='operations'?'/'+DEFENSE_PREMIUM_HERO:theme==='terminal'?SIGNAL_WATCH_KEY_ART:props.heroWide} className={theme==='cinematic'?'rg-hero-art rg-story-keyart':'rg-hero-art'}
+      {(theme==='cinematic'||theme==='elite')&&<source media="(max-width:670px) and (orientation:portrait)" srcSet={winterShift?WINTER_HERO+'/portrait.webp':props.heroPortrait}/>}
+      <img src={theme==='operations'?'/'+DEFENSE_PREMIUM_HERO:theme==='terminal'?SIGNAL_WATCH_KEY_ART:winterShift?WINTER_HERO+'/wide.webp':props.heroWide} className={theme==='cinematic'?'rg-hero-art rg-story-keyart':'rg-hero-art'}
        alt="" fetchPriority="high" decoding="async"
        />
      </picture>
      <div className="rg-terminal-grid" aria-hidden="true"><span/><span/><span/><span/></div>
      <div className="rg-hero-shade" aria-hidden="true"/>
      <div className="rg-cinematic-rings" aria-hidden="true"><span/><span/></div>
-     <div className="rg-hero-micro" aria-hidden="true"><span>PSI / OPERATIONS</span><span>SEASON 01 — RE:IGNITION</span></div>
+     <div className="rg-hero-micro" aria-hidden="true"><span>PSI / OPERATIONS</span>{!winterShift&&<span>SEASON 01 — RE:IGNITION</span>}</div>
      <div className="rg-hero-content">
       {theme!=='cinematic'&&<span className="rg-hero-eyebrow">{active.eyebrow}</span>}
       {theme!=='cinematic'&&<div className="rg-hero-update"><span aria-hidden="true" className="rg-led"/> MAJOR UPDATE · NOVEMBER 2026</div>}
       <p className="rg-hero-name">{theme==='cinematic'?<><small>PSI :</small><span>ZERO DAY</span></>:'RE:IGNITION'}</p>
-      <h1>{theme==='cinematic'?'오늘도, 무사히.':status.veteran?active.title:'위험을 읽고, 오늘을 지켜라.'}</h1>
-      <p className="rg-hero-lead">{theme==='cinematic'?'사고가 되기 전, 현장의 신호를 읽어라.':active.lead}</p>
+      {winterShift&&<p className="rg-winter-kicker"><span lang="en">WINTER SHIFT</span><span>겨울 교대</span></p>}
+      <h1>{winterShift?'올해의 마지막 교대도, 무사히.':theme==='cinematic'?'오늘도, 무사히.':status.veteran?active.title:'위험을 읽고, 오늘을 지켜라.'}</h1>
+      <p className="rg-hero-lead">{winterShift?'눈 내리는 야간 현장. 마지막 한 사람까지, 새해로 돌아간다.':theme==='cinematic'?'사고가 되기 전, 현장의 신호를 읽어라.':active.lead}</p>
       <div className="rg-hero-brief" aria-label="현재 저장된 작전 진행도">
        <span><small>GUARD</small><strong>{status.guardClears}<em>/ 06</em></strong></span>
        <i aria-hidden="true"/>

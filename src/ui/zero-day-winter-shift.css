@@ -1,0 +1,27 @@
+/* Seasonal art for the cinematic homepage only; Watch and the other layouts are unchanged. */
+.rg-home .rg-hero[data-home-season=winter-shift] .rg-story-keyart {
+  object-position: right top;
+}
+.rg-home .rg-hero[data-home-season=winter-shift] .rg-hero-shade {
+  background:
+    linear-gradient(90deg,#060e1aec 0%,#060e1ac9 30%,#060e1a38 54%,transparent 72%),
+    linear-gradient(0deg,#080e19 0%,#080e1980 19%,transparent 52%);
+}
+.rg-home .rg-hero[data-home-season=winter-shift] .rg-winter-kicker {
+  display:flex; flex-wrap:wrap; gap:.36rem .7rem; align-items:center;
+  margin:.38rem 0 .65rem; color:#ffd7aa; font-size:.72rem; font-weight:750;
+}
+.rg-home .rg-hero[data-home-season=winter-shift] .rg-winter-kicker [lang=en] {
+  letter-spacing:.19em; padding-right:.65rem; border-right:1px solid #d09570;
+}
+.rg-home .rg-hero[data-home-season=winter-shift] h1 {text-wrap:balance;}
+@media (max-width:800px) and (orientation:portrait) {
+  .rg-home .rg-hero[data-home-season=winter-shift] .rg-story-keyart {object-position:71% top;}
+  .rg-home .rg-hero[data-home-season=winter-shift] .rg-hero-shade {
+    background:linear-gradient(0deg,#080e19 2%,#080e19f5 22%,#080e19ba 42%,#080e1910 69%,transparent);
+  }
+}
+@media (max-width:670px) and (orientation:portrait) {
+  .rg-home .rg-hero[data-home-season=winter-shift] .rg-story-keyart {object-position:64% top;}
+  .rg-home .rg-hero[data-home-season=winter-shift] h1 {font-size:clamp(1.16rem,5vw,1.8rem);}
+}
