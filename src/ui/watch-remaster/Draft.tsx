@@ -1,3 +1,4 @@
+import {ChipLabel} from './Counter';
 import {rank} from '../../engine/watch-legacy';
 import l from '../../../content/localization/watch-legacy-ko.json';
 import {RadioTower} from 'lucide-react';
@@ -32,7 +33,7 @@ export function Draft({g,pick}:{g:WestGate;pick:(item:Gear)=>void}){
       const hint=pair&&wave===1?c.gear[catalysts[pair]][0]+' / '+c.gear[alternates[pair].item][0]+' → '+c.ultimate:
         final||pair?'＋ '+c.gear[item][0]+' · '+c.gear[item][1]:wave<2?
         '＋ '+c.gear[partner][0]+' → '+c.routeNames[path]:r.noEvolution;
-      return <UpgradeCard key={item} item={item} index={i} slot={id} tone={hues[id]} art={<RelayArt id={id}/>}
+      return <UpgradeCard chip={<ChipLabel g={g} index={i}/>} key={item} item={item} index={i} slot={id} tone={hues[id]} art={<RelayArt id={id}/>}
         tier={tier!} name={title!} effect={effect!} hint={hint!} choose={pick}/>;
     })}</div>
   </section>;

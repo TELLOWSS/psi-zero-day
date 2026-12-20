@@ -1,3 +1,5 @@
+import {CounterHud,CounterReport,recordCircuits} from './Counter';
+import counterText from '../../../content/localization/watch-counter-ko.json';
 import {missionId,missions,nextMission,type Tour,terrain,readTour,recordTour,isOuter,type Mission as MissionId} from '../../engine/watch-route';
 import {RouteBoard,info,panelName} from './RouteBoard';
 import story from '../../../content/localization/watch-route-ko.json';
@@ -170,6 +172,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     const g=game.current;
     const special=g.shift?.special;
     if(g.equip(item)){
+        try{recordCircuits(g)}catch{setFailed(true)}
       switchMode('run');
       if((special||g.combo)&&allowed.current)audio.current?.radio.say('EVOLUTION',2);
     }
@@ -233,7 +236,8 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
         const held=(...codes:string[])=>Number(codes.some(k=>keys.current.has(k)));
         const u=input.current,before=g.time;
         const motion=localDirection(u.x+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),u.z+held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),view.current.yaw);
-        g.step(dt,{...motion,dash:u.dash,pulse:u.pulse,skill:u.skill,repair:u.repair});
+        const focus=!reduced&&g.effects.some(e=>(e.kind==='perfect'||e.kind==='finish')&&g.time-e.time<.15);
+        g.step(focus?dt*.45:dt,{...motion,dash:u.dash,pulse:u.pulse,skill:u.skill,repair:u.repair});
         u.skill=u.dash=u.pulse=u.repair=false;
         audio.current?.tick(g,before);
         if(!g.choices.length&&g.status==='active')audio.current?.scene(musicFor('run',g),id);
@@ -408,16 +412,17 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
       })}
       {joy.current.id>=0&&<div className="wr-stick" style={{left:joy.current.x,top:joy.current.y}}>
         <i style={{transform:'translate('+input.current.x*32+'px,'+input.current.z*32+'px)'}}/></div>}
+      <CounterHud g={g}/>
       <div className="wr-controls">
         <div><b data-field={!!advice}>{blocked>=0?story.unjam:advice??(g.echoReady?story.echo:g.machinery&&g.time>11?linked?story.armed:g.showPanel?story.linkHint:story.machine:g.shift?(g.time<12?shiftText.pre:g.shift.raider?shiftText.defend:g.skillTime>0?l.skill[g.operator][0]:shiftText.tip):g.linkWindow>0?story.speedHint:copy.tutorial)}</b><span>{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
         <button className="wl-skill" disabled={g.skill<100||g.skillTime>0} title={l.skill[g.operator][0]} onClick={()=>input.current.skill=true}>
           <Shield/>{l.skillLabel}<small>{g.skill<100?Math.floor(g.skill)+'%':'Q'}</small>
         </button>
-        <button disabled={g.dash>0} onClick={()=>input.current.dash=true}>
+        <button data-perfect={g.counter.danger(g)<=g.counter.window&&!g.dash} disabled={g.dash>0} onPointerDown={e=>{if(e.button===0)input.current.dash=true}} onClick={e=>{if(!e.detail)input.current.dash=true}}>
           <ChevronRight/>{copy.dash}<small>{g.dash>0?g.dash.toFixed(1):'SPACE'}</small>
         </button>
-        <button disabled={g.charge<100} onClick={()=>input.current.pulse=true}>
-          <Zap/>{copy.pulse}<small>{g.charge<100?Math.floor(g.charge)+'%':'E'}</small>
+        <button data-return={!!g.counter.remaining(g.time)} disabled={g.charge<100} onClick={()=>input.current.pulse=true}>
+          <Zap/>{g.counter.remaining(g.time)?counterText.counter:copy.pulse}<small>{g.charge<100?Math.floor(g.charge)+'%':'E'}</small>
         </button>
       </div>
     </>}
@@ -427,6 +432,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     {!mixOpen&&!g.shift&&(mode==='result'||mode==='paused')&&<section className="wr-end rt-short-report">
       <small>{copy.crew[g.operator][0]} / {levels[g.difficulty]} ×{g.rules.reward}</small>
       <h2>{mode==='paused'||g.status==='active'?copy.pause:g.finale&&g.stars===3?l.complete:copy[g.status]}</h2>
+      <CounterReport g={g} paused={mode==='paused'}/>
       <p>{story.short} · {story.relay} {g.wave}/3　 {copy.count} {g.kills}　 {copy.score} {g.score}</p>
       <p>{mode==='paused'?story.speedRule:story.speed+' '+g.quickLinks+'/3　+'+Math.round(g.rules.reward*g.linkBonus)}</p>
       {op.total>0&&<p>{trick[0]} ×{op.total} · {lens.hit} {op.hits}　+{op.bonus}</p>}
