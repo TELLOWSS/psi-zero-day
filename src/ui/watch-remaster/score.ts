@@ -46,6 +46,8 @@ export class Soundtrack {
   private muted=false;
   private low=false;
   private lastFoot=0;
+  private lastBurst=0;
+  private lastAlert=0;
   private heartbeat=0;
   private rumble:GainNode;
   private rotor:OscillatorNode;
@@ -216,12 +218,25 @@ export class Soundtrack {
     const pan=(e.x-game.player.x)/8,gain=1/(1+distance(game.player,e)*.092);
     const sound=(a:number,b:number,l:number,v:number,type:OscillatorType|'noise'='sine',offset=0)=>
       this.voice(this.buses.effects,t+offset,a,b,l,v*gain,type,pan);
+    if(game.shift){
+      if(e.kind==='burst'){
+        if(t<this.lastBurst)return;
+        this.lastBurst=t+.13;
+        sound(164,39,.23,.16);sound(1700,110,.17,.13,'noise');return;
+      }
+      if(e.kind==='alarm'){
+        if(t<this.lastAlert)return;
+        this.lastAlert=t+.75;
+      }
+    }
     this.radio.event(e.kind,game);
     switch(e.kind){
       case 'arrival':case 'incident':case 'support':case 'trace':case 'link':case 'research':
         sound(500,1250,.24,.095,'triangle');break;
       case 'skill':case 'finish':case 'break':
         sound(144,28,1,.38);sound(990,120,.48,.28,'triangle');break;
+      case 'rail':sound(2200,75,.22,.16,'sawtooth');sound(121,32,.42,.21);break;
+      case 'salvo':for(let i=0;i<3;i++)sound(750,3400,.2,.1,'noise',.055*i);break;
       case 'beam':sound(1330,176,.16,.085,'triangle');sound(6900,1600,.061,.09,'noise');break;
       case 'burst':case 'strike':case 'hit':
         sound(148,32,.62,.32);sound(2100,85,.57,.41,'noise');sound(1270,890,.24,.048,'triangle',.04);break;

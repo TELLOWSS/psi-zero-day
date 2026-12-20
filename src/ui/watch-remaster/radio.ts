@@ -80,7 +80,7 @@ export class WatchRadio{
     if(kind==='incident'&&g.zone?.site==='plant')this.say('GAS_WARNING',4);
     if(kind==='incident'&&g.zone?.site==='demolition'&&g.site==='demolition')this.say('FALL_WARNING',4,0);
     if(kind==='break'&&g.boss&&!g.shields)this.say('CORE_OPEN',3);
-    if(kind==='finish')this.say('SECURED',3);
+    if(kind==='finish'&&(!g.shift||g.shift.won))this.say('SECURED',3);
     if(kind==='clear')this.say(g.finale&&g.stars===3?'FINAL_CLEAR':'CLEAR',5);
   }
 }

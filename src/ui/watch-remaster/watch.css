@@ -102,3 +102,24 @@ dialog.wr {
   .wr-brief footer {display:none}
   .wr-controls {bottom:2vh}
 }
+.wr .wf-camera,.wr .wf-inspect-button{font-size:12px;gap:5px;padding:0 10px;color:#bbf7ff}
+.wr .wf-inspect-button[aria-pressed=true]{background:#114856}
+.wf-inspect{position:absolute;bottom:5vh;left:5vw;display:grid;gap:6px;pointer-events:none;background:#011525c9;border-left:3px solid var(--mint);padding:9px 15px;font-size:13px}
+.wf-inspect b{color:var(--mint);font-size:18px}
+@media(max-width:520px){
+ .wr header div{gap:3px}
+ .wr .wf-camera,.wr .wf-inspect-button{padding:0 6px;font-size:11px}
+ .wr .wf-camera{flex-direction:column;gap:0}
+ .wr .wf-inspect-button svg{display:none}
+ .wr header button{padding:0 6px;gap:3px;font-size:11px}
+ .wr .wr-hp{gap:2px;font-size:14px}
+ .wr .wr-hp progress{width:9vw}
+ .wf-inspect{bottom:2vh}
+}
+@media(max-width:400px){
+ .wr header time{position:static;transform:none;font-size:17px}
+}
+.wr .wr-side{--wf-safe:calc(158px + env(safe-area-inset-top))}
+.wr .wr-side[data-pad=true]{background:#063848ef;color:#90ffff;border-style:solid}
+.wr-controls b[data-field=true]{color:#80ffff;background:#052233e0;padding:5px 7px;border-left:2px solid currentColor;word-break:keep-all}
+@media(max-height:520px),(max-width:680px){.wr .wr-side{--wf-safe:calc(116px + env(safe-area-inset-top))}}
