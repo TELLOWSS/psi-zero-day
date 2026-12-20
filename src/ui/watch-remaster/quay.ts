@@ -1,9 +1,11 @@
+import {buildDistrict} from './DistrictView';
+import type {Outer} from '../../engine/watch-route';
 import * as T from 'three';
 import {Reflector} from 'three/addons/objects/Reflector.js';
 import {Parts,ice,amber} from './models';
 import type {Site} from '../../engine/watch-campaign';
 
-export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:boolean,site:Site){
+export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:boolean,site:Site,outer?:Outer){
   const deck=new Reflector(new T.PlaneGeometry(86,78),{
     textureWidth:compact?320:640,textureHeight:compact?256:384,multisample:0,
     shader:{
@@ -99,10 +101,19 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
   } as const;
   const [sector,r,g,b]=palettes[site];
   uniforms.sector={value:sector};uniforms.tint={value:new T.Vector3(r,g,b)};
+  if(outer){
+    const hues={rail:[1.14,.82,1.9],solar:[1.8,1.26,.74],wind:[1.6,1.5,1.62],cryo:[.85,1.8,1.9],forge:[2.2,.62,.36],dam:[.44,1.01,1.81]};
+    uniforms.tint!.value.fromArray(hues[outer]);
+  }
   scene.add(deck);
   harbor.colorSpace=T.SRGBColorSpace;
-  const skyline=new T.Mesh(new T.PlaneGeometry(148,83),new T.MeshBasicMaterial({map:harbor,fog:false}));
-  skyline.position.set(0,site==='harbor'?23:site==='tower'?7:1,-50);scene.add(skyline);
+  // Centre the panorama between the briefing and tactical camera headings.
+  // The open arc extends past both edges of a wide phone in diagonal view.
+  const horizon=new T.CylinderGeometry(51,51,102,64,1,true,-2.44,4.16);
+  horizon.scale(1,1,-1);
+  const skyline=new T.Mesh(horizon,new T.MeshBasicMaterial({map:harbor,fog:false}));
+  skyline.position.y=outer?15:site==='harbor'?26:site==='tower'?9:1;
+  scene.add(skyline);
   const structure=new Parts(),lit=new Parts();
   const steel=0x395064,dark=0x172436,rail=0xe48d23,paint=0xa93910;
   const lamps:{x:number;y:number;z:number;color:number}[]=[];
@@ -111,7 +122,8 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
   };
   for(const s of [-1,1]){
     // The north extraction frame is shared. The surrounding work structures change with the site.
-    if(site==='harbor'){
+    if(outer)buildDistrict(outer,s,structure,lit);
+    else if(site==='harbor'){
     for(const z of [-11.8,1,11.8]){
       const x=s*13.3;
       for(const a of [-1,1]){
@@ -187,7 +199,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
       if(i%2)lamp(12.67*s,.41,z,s<0?ice:amber);
     }
   }
-  if(site==='harbor'||site==='tunnel'){
+  if(!outer&&(site==='harbor'||site==='tunnel')){
   structure.box(0,9,-11.82,28,.98,.88,paint);
   for(let i=-13;i<=13;i++){
     structure.line([i,8.51,-11.36],[i+.94,9.45,-11.36],.105,rail);

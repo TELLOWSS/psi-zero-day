@@ -1,3 +1,5 @@
+import {missions,type Mission} from '../../engine/watch-route';
+import {info} from './RouteBoard';
 import {useState} from 'react';
 import lens from '../../../content/localization/watch-field-ko.json';
 import routeCopy from '../../../content/localization/watch-expedition-ko.json';
@@ -32,8 +34,8 @@ export function SiteMenu({site,records,select,difficulty,dispatch}:{difficulty:D
 
 type Arrangement=keyof typeof l.arrange;
 export function MixPanel({site,enabled,mix,update,toggle,close,listen,demo}:{
-  listen:(id:Site,scene:Arrangement)=>void;demo:()=>void;
-  site:Site;enabled:boolean;mix:Mix;update:(m:Mix)=>void;toggle:()=>void;close:()=>void
+  listen:(id:Mission,scene:Arrangement)=>void;demo:()=>void;
+  site:Mission;enabled:boolean;mix:Mix;update:(m:Mix)=>void;toggle:()=>void;close:()=>void
 }){
   const [song,setSong]=useState(site);
   const [section,setSection]=useState<Arrangement>();
@@ -41,8 +43,8 @@ export function MixPanel({site,enabled,mix,update,toggle,close,listen,demo}:{
     <strong><Headphones size={19}/>{c.mix}</strong>
     <p>{l.listenTrack}</p>
     <select aria-label={l.listenTrack} value={song} disabled={!enabled} onChange={e=>{
-      const id=e.target.value as Site;setSong(id);setSection(section??'field');listen(id,section??'field');
-    }}>{sites.map(id=><option value={id} key={id}>{c.sites[id][0]} · {c.sites[id][5]}</option>)}</select>
+      const id=e.target.value as Mission;setSong(id);setSection(section??'field');listen(id,section??'field');
+    }}>{missions.map(id=><option value={id} key={id}>{info(id).name} · {info(id).song}</option>)}</select>
     <nav>{(Object.keys(l.arrange) as Arrangement[]).map(id=><button key={id} disabled={!enabled} aria-pressed={id===section}
       onClick={()=>{setSection(id);listen(song,id)}}>{l.arrange[id]}</button>)}</nav>
     {(['music','effects','world','voice'] as Bus[]).map(k=><label key={k}>

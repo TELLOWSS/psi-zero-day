@@ -1,7 +1,7 @@
 import {WatchRadio} from './radio';
 import type {Cue,WestGate} from '../../engine/watch-remaster';
 import {distance} from '../../engine/watch-remaster';
-import {sites,type Site} from '../../engine/watch-campaign';
+import {missions,type Mission} from '../../engine/watch-route';
 
 export type Bus='voice'|'music'|'world'|'effects';
 export type Mix=Record<Bus,number>;
@@ -15,7 +15,13 @@ const scores=[
   {bpm:126,key:41,bass:[0,-2,-4,-5],hook:[19,22,24,26,24,19,15,17]},
   {bpm:118,key:37,bass:[0,-5,-4,1],hook:[12,13,7,10,15,13,12,7]},
   {bpm:132,key:35,bass:[0,-2,3,-5],hook:[12,7,12,15,17,22,19,10]},
-  {bpm:140,key:40,bass:[0,-9,-4,-2],hook:[7,12,14,15,19,22,26,24]}
+  {bpm:140,key:40,bass:[0,-9,-4,-2],hook:[7,12,14,15,19,22,26,24]},
+  {bpm:148,key:34,bass:[0,0,-2,3],hook:[12,15,14,12,19,15,22,19]},
+  {bpm:116,key:40,bass:[0,-3,5,-2],hook:[7,10,14,19,26,22,19,14]},
+  {bpm:132,key:43,bass:[0,-5,-3,2],hook:[19,26,24,22,17,22,15,14]},
+  {bpm:92,key:36,bass:[0,-2,-7,-5],hook:[26,19,15,12,14,7,19,10]},
+  {bpm:144,key:33,bass:[0,3,1,-2],hook:[12,12,19,13,17,15,19,22]},
+  {bpm:128,key:38,bass:[0,-4,-7,-2],hook:[12,19,22,19,26,24,15,19]}
 ];
 const hz=(midi:number)=>440*2**((midi-69)/12);
 const volume=(v:number)=>Math.max(0,Math.min(100,v))/100;
@@ -179,8 +185,8 @@ export class Soundtrack {
       }
     }
   }
-  scene(scene:Scene,id:Site){
-    const c=this.ctx,t=c.currentTime,idx=sites.indexOf(id);
+  scene(scene:Scene,id:Mission){
+    const c=this.ctx,t=c.currentTime,idx=missions.indexOf(id);
     if(idx===this.site&&scene===this.playing)return;
     const previous=this.playing;
     this.playing=scene;
@@ -191,7 +197,7 @@ export class Soundtrack {
     if(idx!==this.site||scene==='brief'||scene==='field'&&(previous==='clear'||previous==='loss'||previous==='brief')){
       this.step=0;this.next=t+.035;this.site=idx;this.bossIn=0;this.low=false;
       this.echo.delayTime.value=45/scores[idx]!.bpm;
-      this.wind.frequency.value=[5400,580,1650,2400,870,7300][idx]!;
+      this.wind.frequency.value=[5400,580,1650,2400,870,7300,1350,2350,5100,1250,680,6600][idx]!;
       this.filter.frequency.value=17500;
     }
     const v=this.music.gain;

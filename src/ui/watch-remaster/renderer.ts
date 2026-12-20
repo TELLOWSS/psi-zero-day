@@ -1,3 +1,5 @@
+import {districtView} from './DistrictView';
+import {outer,isOuter,type Mission} from '../../engine/watch-route';
 import {fieldFx} from './FieldFx';
 import {CameraRig,type CameraMode} from './camera';
 import {chassis,lights} from './HarborMachines';
@@ -10,9 +12,16 @@ import {maxEscorts,maxWarnings} from '../../engine/watch-encounters';
 import {beacons,drone,officer,ice,amber,red,Parts,rotors} from './models';
 import {quay} from './quay';
 
-export function loadPort(site:Site){
+export function loadPort(site:Mission){
   const loader=new T.TextureLoader();
-  return Promise.all([site,'floor'].map(id=>loader.loadAsync('/watch-remaster/'+id+'.webp')));
+  return Promise.all([isOuter(site)?'grid-two':site,'floor'].map(id=>loader.loadAsync('/watch-remaster/'+id+'.webp'))).then(textures=>{
+    if(isOuter(site)){
+      const i=outer.indexOf(site),map=textures[0]!;
+      map.repeat.set(.495,.327);
+      map.offset.set(i%2*.5+.0025,(2-Math.floor(i/2))/3+.003);
+    }
+    return textures;
+  });
 }
 
 function radial(){
@@ -25,7 +34,8 @@ function radial(){
   return tex;
 }
 
-export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean,site:Site,operator:Operator){
+export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean,site:Site,operator:Operator,mission:Mission=site){
+  const district=isOuter(mission)?mission:undefined;
   const compact=canvas.clientWidth<860||matchMedia('(pointer: coarse)').matches;
   const gl=new T.WebGLRenderer({canvas,antialias:!compact||devicePixelRatio<1.4,powerPreference:'high-performance'});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.09,125);
@@ -40,7 +50,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   scene.add(sun,fill,rim,keyLight);
   const idx=sites.indexOf(site);
   fill.color.setHex([0xffbe8d,0xea9053,0xff7fcd,0x6dfc90,0xff692f,0x61baff][idx]!);
-  const dock=quay(scene,images[0]!,images[1]!,compact,site);
+  const dock=quay(scene,images[0]!,images[1]!,compact,site,district);
   const suit=officer(scene,operator),worker=officer(scene),halo=radial();
   const consoleUnit=new T.Group(),cabinet=new Parts();
   cabinet.box(0,.56,0,.72,1.12,.64,0xe09112);
@@ -66,8 +76,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const feet=shadow(2.38),cast=shadow(1.25);
   cast.scale.y=2.45;cast.rotation.z=-.35;cast.material.opacity=.72;
   const field=fieldFx(scene,site);
-  const shiftView=site==='harbor'?shiftEffects(scene):undefined;
+  const shiftView=shiftEffects(scene);
   const rig=machine(site),hardware=equipment(scene);
+  const extra=district?districtView(scene,district,rig.arm):undefined;
   const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.51);
   const friendGlow=glow(ice,1),small=drone();
   const shells={scout:small,lancer:drone(false,false,0,'lancer'),mortar:drone(false,false,0,'mortar'),armor:drone(false,false,0,'armor')};
@@ -188,6 +199,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     gas.position.set(g.leak.x,.05,g.leak.z);
     gas.material.opacity=g.hazard>3?.15:.49;
     rim.position.set(p.x-.89,1.83,p.z-.44);rim.intensity=5+flash*40;
+    extra?.(g,reduced?0:t);
     field(g,reduced?0:t);
     dock.update(reduced?0:t,p.x,p.z,flash);
     feet.position.set(p.x,.016,p.z);cast.position.set(p.x-.19,.013,p.z+.45);
@@ -306,7 +318,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       const j=k/6,y=12-(j*11.241+t*13)%12,x=(j*3.52%33)-16.5+y*.17,z=(j*2.33341%32)-12;
       drops[k]=x;drops[k+1]=y;drops[k+2]=z;drops[k+3]=x+.046;drops[k+4]=y+.27;drops[k+5]=z;
     }
-    rain.visible=!reduced&&(site==='harbor'||site==='offshore');
+    rain.visible=!reduced&&(district?district==='dam':site==='harbor'||site==='offshore');
     rain.material.opacity=g.hazardActive?.59:.22;rainGeometry.attributes.position!.needsUpdate=true;
     steam.forEach((sprite,i)=>{
       const a=(t*.24+i*.137)%1;
@@ -314,7 +326,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       sprite.scale.setScalar(1.7+a*4);sprite.material.opacity=.3*Math.sin(a*Math.PI);
       sprite.material.color.setHex(site==='plant'?0x72ff70:site==='demolition'?0xf89552:0x98dcf9);
     });
-    shiftView?.(g);
+    shiftView(g);
     gl.render(scene,camera);
   }
   return {render,project,get yaw(){return rigView.yaw},dispose(){
