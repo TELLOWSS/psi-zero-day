@@ -1,3 +1,5 @@
+import {useState} from 'react';
+import l from '../../../content/localization/watch-legacy-ko.json';
 import {Activity,ArrowRight,BatteryCharging,ChevronsRight,Crosshair,Headphones,Heart,RadioTower,Scan,ShieldCheck,Star,Zap} from 'lucide-react';
 import type {ReactNode} from 'react';
 import levels from '../../../content/localization/survivors-challenge-ko.json';
@@ -25,17 +27,26 @@ export function SiteMenu({site,records,select,difficulty}:{difficulty:Difficulty
   </section>;
 }
 
-export function MixPanel({site,enabled,mix,update,toggle,close}:{
+type Arrangement=keyof typeof l.arrange;
+export function MixPanel({site,enabled,mix,update,toggle,close,listen,demo}:{
+  listen:(id:Site,scene:Arrangement)=>void;demo:()=>void;
   site:Site;enabled:boolean;mix:Mix;update:(m:Mix)=>void;toggle:()=>void;close:()=>void
 }){
-  return <section className="wr-mix" aria-label={c.mix}>
+  const [song,setSong]=useState(site);
+  const [section,setSection]=useState<Arrangement>();
+  return <section className="wr-mix"  aria-label={c.mix}>
     <strong><Headphones size={19}/>{c.mix}</strong>
-    <p>{c.music}　/　{c.sites[site][5]}</p>
-    {(['music','effects','world'] as Bus[]).map(k=><label key={k}>
+    <p>{l.listenTrack}</p>
+    <select aria-label={l.listenTrack} value={song} disabled={!enabled} onChange={e=>{
+      const id=e.target.value as Site;setSong(id);setSection(section??'field');listen(id,section??'field');
+    }}>{sites.map(id=><option value={id} key={id}>{c.sites[id][0]} · {c.sites[id][5]}</option>)}</select>
+    <nav>{(Object.keys(l.arrange) as Arrangement[]).map(id=><button key={id} disabled={!enabled} aria-pressed={id===section}
+      onClick={()=>{setSection(id);listen(song,id)}}>{l.arrange[id]}</button>)}</nav>
+    {(['music','effects','world','voice'] as Bus[]).map(k=><label key={k}>
       {c[k]}<input type="range" min="0" max="100" value={mix[k]} onChange={e=>update({...mix,[k]:Number(e.target.value)})}/>
       <output>{Math.round(mix[k])}</output>
     </label>)}
-    <div><button onClick={toggle}>{enabled?c.mute:c.listen}</button><button onClick={close}>{c.done}</button></div>
+    <div><button onClick={()=>{setSection(undefined);toggle()}}>{enabled?c.mute:c.listen}</button><button disabled={!enabled} onClick={demo}>{l.demo}</button><button onClick={close}>{c.done}</button></div>
   </section>;
 }
 export function Badges({g}:{g:WestGate}){

@@ -1,14 +1,15 @@
+import {advanceZone,incident,inside,type Zone,readLegacy,rank,finaleOpen,type Legacy} from './watch-legacy';
 import {bossPattern,capacity,maxWarnings,sortie,type Pattern,type Role} from './watch-encounters';
 import {challenge,defaultLoadout,finalEvolution,type Loadout,draft,evolution,mastery,patterns,sites,type Gear,type Site,type Records} from './watch-campaign';
 /** All distances in metres, time in seconds. The original campaign owns no part of this run. */
 export interface Point {x:number; z:number}
-export interface Command extends Point {dash:boolean; pulse:boolean}
+export interface Command extends Point {dash:boolean; pulse:boolean;skill?:boolean}
 export interface Flyer extends Point {id:number; heavy:boolean; hp:number; cooldown:number; hit:number;
   relayGuard?:boolean; role?:Role; aim?:Point; windup?:number; frozen?:number
 }
 interface Strike extends Point {delay:number; radius:number; duration:number; source?:'mortar'|'boss'|'site'}
 export interface Cue extends Point {
-  kind:'beam'|'burst'|'hit'|'dash'|'pulse'|'aid'|'power'|'alarm'|'strike'|'clear'|'rescue'|'switch'|'crisis'|'guard'|'link';
+  kind:'beam'|'burst'|'hit'|'dash'|'pulse'|'aid'|'power'|'alarm'|'strike'|'clear'|'rescue'|'switch'|'crisis'|'guard'|'link'|'trace'|'support'|'skill'|'incident'|'break'|'arrival'|'finish'|'research';
   time:number; from?:Point;
 }
 export const gate={x:0,z:-9};
@@ -54,7 +55,114 @@ export class WestGate {
   get dodgePeriod(){return this.operator==='lim_junho'?2:dashPeriod}
   get relayTime(){return this.operator==='safety_monitor'?.9:holdTime}
   get final(){return finalEvolution(this.loot)}
-  constructor(site:Site='harbor',seed=1,records:Records={},loadout:Loadout=defaultLoadout){
+  readonly book:Legacy;
+  readonly finale:boolean;
+  readonly beacon:Point;
+  found=false;
+  skill=25;
+  skillTime=0;
+  usedSkill=false;
+  hits=0;
+  assisted=false;
+  helpTime=0;
+  zone?:Zone;
+  crises=0;
+  private incidentIndex=0;
+  private crisisAt=3;
+  private backup=0;
+  broken=false;
+  part=0;
+  partSide=1;
+  get partTarget(){
+    const d=this.boss;
+    return d&&!this.broken?{x:d.x+this.partSide*2.45,z:d.z}:undefined;
+  }
+  get research(){return this.final?rank(this.book,this.final):0}
+  get support(){return this.book.support}
+  get trace(){return !this.found&&this.wave>=1&&!this.book.signals.includes(this.site)&&this.objective!=='exit'}
+  get lockdown(){return this.finale&&(this.crises<6||!!this.zone)}
+  get scrambled(){return this.zone?.site==='tunnel'&&inside(this.zone,this.player)&&!this.loot.includes('scanner')}
+  get halted(){return this.operator==='player'&&this.skillTime>0}
+  private useSkill(){
+    if(this.skill<100||this.skillTime>0)return;
+    this.skill=0;this.usedSkill=true;this.skillTime=4;
+    this.cue('skill',this.player);
+    switch(this.operator){
+      case 'player':
+        this.skillTime=3;this.strikes=[];
+        for(const d of this.drones){d.frozen=3;d.aim=undefined}
+        break;
+      case 'kang_taesik':this.immune=4;break;
+      case 'yoon_sungho':
+        this.immune=Math.max(this.immune,1.1);
+        for(const d of this.drones)if(distance(this.player,d)<7&&!(d.heavy&&this.shields)){
+          d.hp-=d.heavy?24:16;d.hit=.3;this.cue('beam',d,this.player);
+        }
+        this.skillTime=1.1;break;
+      case 'lim_junho':this.dash=0;break;
+      case 'safety_monitor':this.skillTime=6;this.weak=6;
+        for(const s of this.strikes){s.duration+=1;s.delay+=1}
+        break;
+      case 'lee_jaehoon':this.shot=0;break;
+    }
+  }
+  private supportCheck(){
+    if(!this.support||this.assisted)return;
+    const p=this.player;
+    switch(this.support){
+      case 'harbor':
+        if(!this.strikes.length&&!this.drones.some(d=>d.aim))return;
+        for(const s of this.strikes){s.delay+=1.2;s.duration+=1.2}
+        for(const d of this.drones)if(d.aim)d.windup=(d.windup??0)+1.2;
+        break;
+      case 'tunnel':
+        if(!this.zone||this.zone.age<.5)return;
+        this.charge=100;this.hazard=0;this.zone=undefined;break;
+      case 'tower':
+        if(p.hp>this.maxHP*.65)return;
+        this.guard=1;this.immune=Math.max(this.immune,2);break;
+      case 'plant':
+        if(!this.boss)return;
+        this.weak=Math.max(3,this.weak);this.skill=Math.min(100,this.skill+30);break;
+      case 'demolition':
+        if(this.drones.length<5)return;
+        this.strikes=[];this.zone=undefined;
+        for(const d of this.drones)if(!d.heavy){d.frozen=2;d.aim=undefined}
+        break;
+      case 'offshore':
+        if(p.hp>this.maxHP*.35||!p.hp)return;
+        p.hp=Math.min(this.maxHP,p.hp+25);break;
+    }
+    this.helpTime=3;this.assisted=true;this.cue('support',p);
+  }
+  private field(dt:number){
+    const p=this.player;
+    if(this.trace&&distance(this.beacon,p)<1.45){
+      this.found=true;this.skill=Math.min(100,this.skill+25);this.cue('trace',this.beacon);
+    }
+    if(this.finale&&this.crises<6&&this.time>=this.crisisAt){
+      this.zone=incident(sites[this.crises]!,this.seed,this.crises,p);
+      this.crises++;this.crisisAt=this.time+5;
+      this.cue('incident',p);
+      this.deploy();
+    }
+    this.supportCheck();
+    const a=this.zone;
+    if(!a)return;
+    advanceZone(a,dt);
+    if(a.age>=4){this.zone=undefined;return}
+    if(!inside(a,p)||this.dash>this.dodgePeriod-.16||this.halted)return;
+    const force=this.skillTime&&this.operator==='kang_taesik'?0:dt;
+    if(a.site==='harbor')p.x=bound(p.x+force*3.5*a.dir,dock.x);
+    if(a.site==='offshore'){p.z=bound(p.z+force*3*a.dir,dock.z);this.charge=Math.max(0,this.charge-dt*5)}
+    if(a.site==='tower')p.x=bound(p.x-force*3*a.dir,dock.x);
+    if(a.site==='plant')this.harm(7);
+    if(a.site==='demolition')p.z=bound(p.z-force*4*a.dir,dock.z);
+  }
+  constructor(site:Site='harbor',seed=1,records:Records={},loadout:Loadout=defaultLoadout,book:Legacy=readLegacy(),finale=false){
+    this.book=book;this.finale=finale&&finaleOpen(book,records);
+    this.partSide=seed%2?1:-1;
+    this.beacon={x:(seed%2?1:-1)*8,z:seed%3?7:-7};
     this.operator=loadout.operator;
     this.difficulty=loadout.difficulty;
     this.site=site;this.index=sites.indexOf(site);
@@ -107,7 +215,7 @@ export class WestGate {
   get shields(){return this.drones.reduce((n,d)=>n+Number(!!d.relayGuard&&d.hp>0),0)}
   get objective(){
     if(this.wave<3)return this.time<this.nextWave?'sweep':'relay';
-    return this.boss?'boss':'exit';
+    return this.boss?'boss':this.lockdown?'sweep':'exit';
   }
   get targets():readonly Point[]{
     if(this.objective==='relay')return this.route.slice(this.wave*2,this.wave*2+2);
@@ -122,6 +230,8 @@ export class WestGate {
     this.effects.push({...position(p),kind,time:this.time,from:from&&position(from)});
   }
   private spawnBoss(){
+    this.part=4+this.index;
+    this.cue('arrival',{x:0,z:-3});
     this.drones.push({id:++this.serial,heavy:true,x:0,z:-3,hp:this.heavyHP,cooldown:1.6,hit:0});
   }
   private deploy(reinforce=false){
@@ -154,13 +264,14 @@ export class WestGate {
   }
   private warn(p:Point,radius:number,duration:number,source:Strike['source']='site'){
     if(this.strikes.length>=maxWarnings)return;
+    if(this.operator==='safety_monitor'&&this.skillTime>0)duration+=1;
     this.strikes.push({...position(p),radius,duration,delay:duration,source});
     this.cue('alarm',p);
   }
   private harm(amount:number){
     if(this.immune>0)return;
     if(this.guard){this.guard=0;this.immune=1;this.cue('guard',this.player);return}
-    this.player.hp=Math.max(0,this.player.hp-Math.round(amount*this.rules.damage));
+    this.hits++;this.player.hp=Math.max(0,this.player.hp-Math.round(amount*this.rules.damage));
     this.immune=.85;
     this.cue('hit',this.player);
   }
@@ -181,13 +292,13 @@ export class WestGate {
     this.cue(reward,p);
     this.links.push(reward);
     this.progress=0;this.channel=-1;
-    this.wave++;
+    this.wave++;this.skill=Math.min(100,this.skill+24);
     if(this.rescue==='escort'){
       this.rescue='safe';this.cue('rescue',p);
       p.hp=Math.min(this.maxHP,p.hp+20);
     }
     this.choices=draft(this.seed+this.wave*113,this.loot);
-    this.immune=1.5;
+    this.immune=Math.max(1.5,this.immune);
     this.nextWave=this.time+9;
     if(this.wave===3){
       this.spawnBoss();
@@ -215,20 +326,24 @@ export class WestGate {
       }
     }
     if(this.showPanel&&distance(this.panel,p)<1.65){
-      this.switched=true;this.hazard=0;this.cue('switch',p);
-      this.charge=100;this.strikes=[];this.immune=1.2;
+      this.switched=true;this.hazard=0;if(!this.finale)this.zone=undefined;this.cue('switch',p);
+      this.charge=100;this.strikes=[];this.immune=Math.max(1.2,this.immune);
     }
     if(this.switched||this.objective==='exit'){this.hazard=0;return}
     this.hazard=Math.max(0,this.hazard-dt);
     this.eventIn-=dt;
     if(this.eventIn<=0){
-      this.hazard=4;this.eventIn=10.5;this.leak=position(p);this.cue('crisis',p);
+      this.hazard=4;this.eventIn=9.5+(this.seed+this.incidentIndex)%3;
+      if(!this.finale){
+        this.zone=incident(this.site,this.seed,this.incidentIndex++,p);
+        this.cue('incident',p);
+      }this.leak=position(p);this.cue('crisis',p);
       if(this.site==='demolition')for(let i=0;i<4;i++)this.warn({x:p.x+(i-1.5)*3,z:p.z},1.95,1.3+i*.32);
       if(this.site==='offshore')for(let i=0;i<4;i++)this.warn({x:p.x,z:p.z+(i-1.5)*3},2.15,1.5+i*.25);
     }
     if(!this.hazardActive)return;
-    if(this.site==='plant'&&this.hazard<3&&distance(p,this.leak)<3.25)this.harm(7);
-    if(this.site==='tower')p.x=bound(p.x+dt*(this.leak.x<0?1.42:-1.42),dock.x);
+    if(this.site==='plant'&&!this.zone&&this.hazard<3&&distance(p,this.leak)<3.25)this.harm(7);
+    if(this.site==='tower'&&!this.halted)p.x=bound(p.x+dt*(this.leak.x<0?1.42:-1.42),dock.x);
   }
   private pursue(d:Flyer,dt:number,r:number){
     const p=this.player;
@@ -273,7 +388,8 @@ export class WestGate {
     const angle=this.index*Math.PI/6+this.pattern++*Math.PI/2;
     const duration=phase?1.05:1.29;
     this.alertUntil=this.time+duration;
-    d.cooldown=(phase?2.9:3.7)*this.rules.interval;
+    d.cooldown=(phase?2.9:3.7)*this.rules.interval+(this.broken?.45:0);
+    if(this.finale&&!this.broken)this.deploy();
     const mark=(x:number,z:number,size:number,lag=0)=>
       this.warn({x:center.x+x,z:center.z+z},size,duration+lag,'boss');
     const count=phase?4:2;
@@ -327,9 +443,15 @@ export class WestGate {
   private tick(dt:number,input:Command,edges:boolean){
     const p=this.player;
     this.time+=dt;
+    this.skillTime=Math.max(0,this.skillTime-dt);
+    this.helpTime=Math.max(0,this.helpTime-dt);
+    this.backup-=dt;
+    this.skill=Math.min(100,this.skill+dt*1.4);
+    if(edges&&input.skill)this.useSkill();
     this.weak=Math.max(0,this.weak-dt);
     this.effects=this.effects.filter(e=>this.time-e.time<1);
     this.dash=Math.max(0,this.dash-dt);
+    if(this.operator==='lim_junho'&&this.skillTime>0&&this.dash<this.dodgePeriod-.55)this.dash=0;
     this.immune=Math.max(0,this.immune-dt);
     const len=Math.hypot(input.x,input.z);
     p.moving=len>.1;
@@ -341,6 +463,9 @@ export class WestGate {
     if(edges&&input.dash&&!this.dash){
       this.dash=this.dodgePeriod;this.immune=Math.max(this.combo==='aegis'?.95:.35,this.immune);this.cue('dash',p);
       if(this.combo==='aegis')this.guard=1;
+      if(this.operator==='lim_junho'&&this.skillTime>0){
+        for(const d of this.drones)if(!d.heavy&&distance(d,p)<5){d.frozen=.8;d.aim=undefined}
+      }
       if(this.final==='repulse'){
         for(const d of this.drones)if(d!==protectedBoss&&distance(d,p)<=6){
           d.hp-=9;d.hit=.25;this.cue('beam',d,p);
@@ -353,12 +478,12 @@ export class WestGate {
     const speed=this.dash>this.dodgePeriod-.16?19:p.moving?walk:0;
     p.x=bound(p.x+this.direction.x*speed*dt,dock.x);
     p.z=bound(p.z+this.direction.z*speed*dt,dock.z);
-    this.siteEvent(dt);
+    this.siteEvent(dt);this.field(dt);
     if(this.objective==='relay')this.relay(dt);
     this.charge=Math.min(100,this.charge+dt*(this.loot.includes('capacitor')?7:4));
     if(edges&&input.pulse&&this.charge>=100){
       this.cue('pulse',p);this.charge=0;
-      this.immune=1;
+      this.immune=Math.max(1,this.immune);
       this.strikes=[];
       const form=this.final;
       if(form==='stasis'){this.guard=1;this.charge=20}
@@ -373,45 +498,65 @@ export class WestGate {
         for(const d of targets){d.hp-=10;d.hit=.25;this.cue('beam',d,p)}
       }
     }
-    this.spawn-=dt;
+    if(!this.halted)this.spawn-=dt;
     if(this.spawn<=0&&this.objective!=='exit'){
       this.spawn=(this.boss?4.4:2.6-this.wave*.31)*this.rules.interval;
       this.deploy();
     }
-    this.bombard-=dt;
+    if(!this.halted)this.bombard-=dt;
     if(this.bombard<=0&&this.wave<3){
       this.bombard=5.2-this.wave*.75;
       this.warn(p,2.15,1.35);
     }
-    this.shot-=dt;
-    const range=this.loot.includes('scanner')?12:this.site==='tunnel'&&this.hazardActive?5.6:8.8;
+    const rapid=this.skillTime>0&&this.operator==='lee_jaehoon';
+    this.shot-=dt*(rapid?2:1);
+    const range=this.scrambled?5:this.loot.includes('scanner')?12:this.site==='tunnel'&&this.hazardActive?5.6:8.8;
     const near=this.drones.filter(d=>d!==protectedBoss&&d.hp>0&&distance(d,p)<range)
       .sort((a,b)=>distance(a,p)-distance(b,p));
     if(this.shot<=0&&near.length){
       this.shot=(.32-this.power*.035-(this.combo==='storm'?.085:0))*(this.operator==='lee_jaehoon'?.85:1);
-      for(const d of near.slice(0,this.final==='storm'?3:this.loot.includes('split')?2:1)){
+      for(const d of near.slice(0,rapid?5:this.final==='storm'?3:this.loot.includes('split')?2:1)){
         this.cue('beam',d,p);
         // Reinforced shell opens for the counter after a strike.
         const damage=(this.loot.includes('boost')?3:2)+(this.operator==='yoon_sungho'&&distance(d,p)<=5?1:0);
         const multiplier=d.heavy?(this.weak?1.3:this.difficulty==='extreme'?.45:.65):1;
         d.hp-=damage*multiplier;d.hit=.12;
+        const target=d.heavy&&this.partTarget;
+        if(target&&(p.x-d.x)*this.partSide>1.1&&--this.part<=0){
+          this.broken=true;this.weak=Math.max(this.weak,2.4);
+          this.skill=Math.min(100,this.skill+20);
+          this.cue('break',target);
+        }
       }
+    }
+    const tier=this.research;
+    if(tier&&this.backup<=0&&near.length){
+      this.backup=tier===2?2.4:3.6;
+      for(const d of near.slice(0,tier===2?near.length:1)){
+        if(d.hp<=0)continue;
+        d.hp-=this.combo==='storm'?3:2;
+        if(this.combo==='nova'&&!d.heavy){d.frozen=Math.max(d.frozen??0,.55);d.aim=undefined}
+        this.cue('beam',d,p);
+      }
+      if(this.combo==='aegis')this.charge=Math.min(100,this.charge+7);
+      this.cue('research',p);
     }
     this.intercept();
     for(const d of this.drones){
       if(d.hp<=0){
-        this.cue('burst',d);this.kills++;this.charge=Math.min(100,this.charge+(this.difficulty==='extreme'?3:this.difficulty==='hard'?5:9));
-        if(d.heavy){this.strikes=[];this.attackName=undefined;this.weak=0}
+        this.cue('burst',d);this.kills++;this.skill=Math.min(100,this.skill+1.5);this.charge=Math.min(100,this.charge+(this.difficulty==='extreme'?3:this.difficulty==='hard'?5:9));
+        if(d.heavy){this.cue('finish',d);this.strikes=[];this.attackName=undefined;this.weak=0}
         continue;
       }
       const r=distance(p,d)||.001;
       d.hit=Math.max(0,d.hit-dt);
       if(d.frozen&&d.frozen>0){d.frozen=Math.max(0,d.frozen-dt);continue}
+      if(this.halted)continue;
       d.cooldown-=dt;
       this.pursue(d,dt,r);
     }
     this.drones=this.drones.filter(d=>d.hp>0);
-    if(protectedBoss&&!this.shields){this.weak=1.6;this.charge=Math.min(100,this.charge+20)}
+    if(protectedBoss&&!this.shields){this.weak=Math.max(this.weak,1.6);this.charge=Math.min(100,this.charge+20)}
     for(const s of this.strikes){
       s.delay-=dt;
       if(s.delay<=0){

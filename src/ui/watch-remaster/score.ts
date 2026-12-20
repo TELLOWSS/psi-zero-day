@@ -1,10 +1,11 @@
+import {WatchRadio} from './radio';
 import type {Cue,WestGate} from '../../engine/watch-remaster';
 import {distance} from '../../engine/watch-remaster';
 import {sites,type Site} from '../../engine/watch-campaign';
 
-export type Bus='music'|'world'|'effects';
+export type Bus='voice'|'music'|'world'|'effects';
 export type Mix=Record<Bus,number>;
-export const defaultMix:Mix={music:65,world:54,effects:72};
+export const defaultMix:Mix={voice:86,music:65,world:54,effects:72};
 export type Scene='brief'|'field'|'threat'|'draft'|'boss'|'escape'|'clear'|'loss'|'paused';
 
 // Original four-bar motifs. Each pitch is relative to that site's tonic.
@@ -30,6 +31,7 @@ export function loadMix(){
 export function saveMix(mix:Mix){try{localStorage.setItem(mixKey,JSON.stringify(mix))}catch{/* session only */}}
 
 export class Soundtrack {
+  readonly radio:WatchRadio;
   private readonly ctx:AudioContext;
   private buses:Record<Bus,GainNode>;
   private music:GainNode;
@@ -56,8 +58,11 @@ export class Soundtrack {
     limit.threshold.value=-15;limit.knee.value=9;limit.ratio.value=6;limit.attack.value=.004;limit.release.value=.18;
     limit.connect(c.destination);
     this.filter=c.createBiquadFilter();this.filter.frequency.value=17500;this.filter.connect(limit);
-    this.buses={music:c.createGain(),world:c.createGain(),effects:c.createGain()};
-    for(const b of Object.values(this.buses))b.connect(this.filter);
+    this.buses={voice:c.createGain(),music:c.createGain(),world:c.createGain(),effects:c.createGain()};
+    const bed=c.createGain();bed.connect(this.filter);
+    for(const bus of [this.buses.music,this.buses.effects,this.buses.world])bus.connect(bed);
+    this.buses.voice.connect(limit);
+    this.radio=new WatchRadio(c,this.buses.voice,this.buses.effects,bed);
     this.music=c.createGain();this.music.connect(this.buses.music);
     this.echo=c.createDelay();this.echo.delayTime.value=.32;
     const repeats=c.createGain();repeats.gain.value=.28;
@@ -79,7 +84,7 @@ export class Soundtrack {
     this.rotor=c.createOscillator();this.rotor.type='triangle';this.rotor.frequency.value=88;
     const motor=c.createGain();motor.gain.value=.024;
     this.rotor.connect(motor).connect(this.buses.world);this.rotor.start();
-    this.setMix(mix);
+    for(const bus of Object.keys(this.buses) as Bus[])this.buses[bus].gain.value=volume(mix[bus]);
     this.timer=window.setInterval(()=>this.schedule(),35);
   }
   setMix(m:Mix){
@@ -87,11 +92,11 @@ export class Soundtrack {
       this.buses[bus].gain.setTargetAtTime(volume(m[bus]),this.ctx.currentTime,.025);
   }
   resume(){
-    this.muted=false;
+    this.muted=false;this.radio.resume();
     if(this.playing!=='paused')void this.ctx.resume().catch(()=>{});
   }
-  mute(){this.muted=true;void this.ctx.suspend().catch(()=>{})}
-  close(){clearInterval(this.timer);void this.ctx.close().catch(()=>{})}
+  mute(){this.radio.stop();this.muted=true;void this.ctx.suspend().catch(()=>{})}
+  close(){this.radio.stop();clearInterval(this.timer);void this.ctx.close().catch(()=>{})}
   private voice(dest:AudioNode,t:number,f:number,end:number,len:number,level:number,
     shape:OscillatorType|'noise'='sine',pan=0,attack=.006,delay=false){
     const c=this.ctx;
@@ -177,6 +182,8 @@ export class Soundtrack {
     if(idx===this.site&&scene===this.playing)return;
     const previous=this.playing;
     this.playing=scene;
+    if(scene==='paused'||scene==='brief'||scene==='loss')this.radio.stop();
+    if(!this.muted&&scene!=='paused'&&scene!=='brief')this.radio.resume();
     if(scene==='paused'){void c.suspend().catch(()=>{});return}
     if(!this.muted)void c.resume().catch(()=>{});
     if(idx!==this.site||scene==='brief'||scene==='field'&&(previous==='clear'||previous==='loss'||previous==='brief')){
@@ -209,7 +216,12 @@ export class Soundtrack {
     const pan=(e.x-game.player.x)/8,gain=1/(1+distance(game.player,e)*.092);
     const sound=(a:number,b:number,l:number,v:number,type:OscillatorType|'noise'='sine',offset=0)=>
       this.voice(this.buses.effects,t+offset,a,b,l,v*gain,type,pan);
+    this.radio.event(e.kind,game);
     switch(e.kind){
+      case 'arrival':case 'incident':case 'support':case 'trace':case 'link':case 'research':
+        sound(500,1250,.24,.095,'triangle');break;
+      case 'skill':case 'finish':case 'break':
+        sound(144,28,1,.38);sound(990,120,.48,.28,'triangle');break;
       case 'beam':sound(1330,176,.16,.085,'triangle');sound(6900,1600,.061,.09,'noise');break;
       case 'burst':case 'strike':case 'hit':
         sound(148,32,.62,.32);sound(2100,85,.57,.41,'noise');sound(1270,890,.24,.048,'triangle',.04);break;
@@ -233,7 +245,7 @@ export class Soundtrack {
   tick(game:WestGate,since:number){
     if(this.muted)return;
     const t=this.ctx.currentTime,p=game.player;
-    this.phaseTwo=game.secondPhase;
+    this.phaseTwo=game.secondPhase;this.radio.observe(game);
     const low=p.hp<=30;
     if(this.low!==low){
       this.low=low;

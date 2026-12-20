@@ -1,3 +1,4 @@
+import {machine,equipment} from './Machinery';
 import * as T from 'three';
 import {radius,type Point,type WestGate} from '../../engine/watch-remaster';
 import {sites,type Site,type Operator} from '../../engine/watch-campaign';
@@ -58,21 +59,22 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   }
   const feet=shadow(2.38),cast=shadow(1.25);
   cast.scale.y=2.45;cast.rotation.z=-.35;cast.material.opacity=.72;
+  const rig=machine(site),hardware=equipment(scene);
   const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.51);
   const friendGlow=glow(ice,1),small=drone();
   const shells={scout:small,lancer:drone(false,false,0,'lancer'),mortar:drone(false,false,0,'mortar'),armor:drone(false,false,0,'armor')};
   // Keep shared geometry attached to the scene for disposal, never allocate it during a wave.
   for(const shell of Object.values(shells)){shell.visible=false;scene.add(shell)}
   const enemies=Array.from({length:maxEscorts+1},(_,i)=>{
-    const heavy=i===maxEscorts,model=heavy?drone(true,false,idx):small.clone();
+    const heavy=i===maxEscorts,model=heavy?rig.group:small.clone();
     scene.add(model);
     const path=flat(new T.PlaneGeometry(1,1),amber,.57,false);
     const tether=new T.Mesh(new T.CylinderGeometry(.04,.04,1,5),new T.MeshBasicMaterial({color:0x82ebff,transparent:true,opacity:.86}));
     scene.add(tether);
     return {model,path,tether,disk:shadow(heavy?5:2.2),lamp:glow(red,heavy?4:1.6),mark:flat(new T.RingGeometry(.95,1,32),red,.64)};
   });
-  const spin=rotors(scene),vehicles=[buddy,...enemies.map(o=>o.model)];
-  const heavyParts=vehicles[vehicles.length-1]!.children.filter((o):o is T.Mesh<T.BufferGeometry,T.Material>=>o instanceof T.Mesh);
+  const spin=rotors(scene),vehicles=[buddy,...enemies.slice(0,maxEscorts).map(o=>o.model)];
+  const heavyParts=rig.group.children.filter((o):o is T.Mesh<T.BufferGeometry,T.Material>=>o instanceof T.Mesh);
   for(const part of heavyParts)part.material.transparent=true;
   function zone(color:number){
     const group=new T.Group(),beacon=new Parts();
@@ -136,15 +138,16 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       gl.setSize(w,h,false);camera.aspect=aspect;
     }
     const p=g.player;
-    const pulse=g.effects.find(e=>e.kind==='pulse');
+    const pulse=g.effects.find(e=>e.kind==='pulse'||e.kind==='skill'||e.kind==='finish');
     const flash=pulse?Math.max(0,1-(g.time-pulse.time)*2):0;
     const hit=g.effects.find(e=>e.kind==='hit'||e.kind==='strike'||e.kind==='dash');
     const shake=hit&&!reduced?.128*Math.max(0,1-(g.time-hit.time)*4):0;
     const intro=brief?1:reduced?0:1-T.MathUtils.smoothstep(transition,0,1.4);
     const portrait=aspect<.8;
     const boss=g.boss;
-    crane=T.MathUtils.damp(crane,boss&&!reduced?1:0,3,dt);
-    const lead=(portrait?1.25:2.48)-crane*.87;
+    crane=T.MathUtils.damp(crane,boss?1:0,3,dt);
+    const ahead=boss?T.MathUtils.clamp((p.z-boss.z)*.46,-2,4):0;
+    const lead=T.MathUtils.lerp(portrait?1.25:2.48,ahead,crane);
     const sway=reduced?0:Math.sin(t*.26);
     camera.fov=T.MathUtils.lerp(portrait?65:51,portrait?59:46,intro);
     camera.updateProjectionMatrix();
@@ -158,7 +161,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     panelCircle.visible=consoleUnit.visible=g.showPanel;
     panelCircle.position.set(g.panel.x,.044,g.panel.z);
     consoleUnit.position.set(g.panel.x,0,g.panel.z);
-    gas.visible=g.hazardActive&&site==='plant';
+    gas.visible=!g.zone&&g.hazardActive&&site==='plant';
     gas.position.set(g.leak.x,.05,g.leak.z);
     gas.material.opacity=g.hazard>3?.15:.49;
     rim.position.set(p.x-.89,1.83,p.z-.44);rim.intensity=5+flash*40;
@@ -208,6 +211,14 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         o.lamp.material.opacity=opacity;
       }
     }
+    hardware(g,reduced?0:t);
+    if(boss){
+      const turn=reduced?0:t*(g.secondPhase?7:4);
+      if(site==='tunnel')rig.arm.rotation.z=turn;
+      else if(site==='tower'||site==='offshore')rig.arm.rotation.y=turn;
+      else rig.arm.position.y=.13*Math.sin(turn);
+      rig.toolMesh.material.opacity=heavyParts[0]!.material.opacity;
+    }
     spin(vehicles,reduced?0:t);
     zones.forEach((a,i)=>{
       const point=g.targets[i];
@@ -237,13 +248,13 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       ring.visible=beam.visible=flare.visible=false;
       const e=cues[i];if(!e||e.kind==='alarm')return;
       const age=g.time-e.time;
-      const laser=e.kind==='beam',strike=e.kind==='strike',shock=e.kind==='pulse';
-      const c=strike||e.kind==='hit'?red:e.kind==='burst'||e.kind==='power'?amber:ice;
+      const laser=e.kind==='beam',strike=e.kind==='strike',shock=e.kind==='pulse'||e.kind==='skill'||e.kind==='finish'||e.kind==='research';
+      const c=e.kind==='break'||e.kind==='finish'?amber:strike||e.kind==='hit'?red:e.kind==='burst'||e.kind==='power'?amber:ice;
       if(strike||laser||e.kind==='burst')for(let j=0;j<(laser?9:36);j++)spark(e.x,laser?1.2:.5,e.z,age,j);
       if(laser&&age<.137){
         const end=v.set(e.x,g.boss&&Math.hypot(e.x-g.boss.x,e.z-g.boss.z)<.55?2.1:1.17,e.z);
         beam.visible=true;
-        beam.material.color.setHex(g.final==='salvo'?0xffba58:g.final==='repulse'?0x81ff96:g.final==='storm'?0xa994ff:0xcfffff);
+        beam.material.color.setHex(g.research===2?0xffec67:g.final==='salvo'?0xffba58:g.final==='repulse'?0x81ff96:g.final==='storm'?0xa994ff:0xcfffff);
         beam.position.copy(end).lerp(buddy.position,.5);
         beam.scale.y=end.distanceTo(buddy.position);
         beam.quaternion.setFromUnitVectors(up,end.sub(buddy.position).normalize());

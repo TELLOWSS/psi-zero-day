@@ -1,3 +1,4 @@
+import l from '../../../content/localization/watch-legacy-ko.json';
 import {useState} from 'react';
 import {Check,ChevronRight} from 'lucide-react';
 import {resolveCharacterBrandingUri} from '../../app/character-branding';
@@ -32,7 +33,7 @@ export function Crew({value,apply}:{value:Loadout;apply:(v:Loadout)=>void}){
       </div>
       <div className="wr-profile">
         <div aria-live="polite"><h2>{c.crew[id][0]} <small>{c.crew[id][1]}</small></h2>
-          <p>{c.crew[id][2]}</p></div>
+          <p>{c.crew[id][2]}</p><p className="wl-trait">Q · {l.skill[id][0]}　{l.skill[id][1]}</p></div>
         <div className="wr-levels" role="group" aria-label={c.level}>
           {difficulties.map(key=><button key={key} aria-pressed={level===key} onClick={()=>setLevel(key)}>
             {levels[key]}<small>×{challenge[key].reward.toFixed(1)}</small>
