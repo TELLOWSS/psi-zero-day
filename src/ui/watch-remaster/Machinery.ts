@@ -1,0 +1,119 @@
+import * as T from 'three';
+import {Parts,ice,amber,red} from './models';
+import {sites,operators,type Site} from '../../engine/watch-campaign';
+import type {WestGate} from '../../engine/watch-remaster';
+
+const graphite=0x182639,steel=0x8ba7ba,white=0xf4f3e9;
+const paint={harbor:0xff841c,tunnel:0xffc631,tower:0xab7afe,plant:0x1ee090,demolition:0xed492a,offshore:0x308bff};
+const half=Math.PI/2;
+export function machine(site:Site){
+  const group=new T.Group(),arm=new T.Group(),body=new Parts(),tool=new Parts(),light=new Parts();
+  const c=paint[site];
+  body.box(0,0,0,.92,.51,.81,graphite);
+  body.box(0,.26,0,.74,.14,.6,c);
+  body.box(0,.07,.43,.53,.21,.09,steel);
+  light.box(0,.08,.49,.44,.09,.04,red);
+  for(const s of [-1,1]){
+    body.tube(s*.51,-.14,0,.24,.19,.36,steel);
+    body.tube(s*.51,-.31,0,.2,.23,.12,graphite);
+    light.tube(s*.51,-.39,0,.18,.14,.035,c);
+    body.box(s*.39,.01,.42,.1,.27,.1,c);
+    if(site==='harbor'){
+      body.line([s*.44,.08,0],[s*.78,.68,0],.105,c);
+      body.box(s*.47,.66,0,.94,.12,.2,c);
+      body.line([s*.76,.59,0],[s*.45,.3,0],.035,steel);
+      tool.line([s*.64,.61,.29],[s*.64,-.48,.29],.028,steel);
+      tool.box(s*.64,-.58,.29,.16,.28,.19,c);
+      tool.box(s*.56,-.73,.29,.29,.09,.18,c);
+    }else if(site==='tunnel'){
+      body.box(s*.64,.14,-.05,.43,.45,.95,c);
+      for(let n=0;n<6;n++)body.box(s*.87,.15,.34-n*.145,.08,.34,.067,graphite);
+      light.box(s*.68,.23,.46,.25,.06,.07,white);
+    }else if(site==='tower'){
+      body.box(s*.53,.33,0,.36,.28,.33,c);
+      tool.box(s*.59,.52,0,1.2,.09,.13,c);
+      tool.box(s*1.05,.53,0,.16,.11,.21,white);
+      body.line([s*.54,.02,.4],[0,-.53,.38],.045,steel);
+    }else if(site==='plant'){
+      body.tube(s*.58,.26,0,.25,.25,.86,c);
+      body.oval(s*.58,.7,0,.245,.14,.245,steel);
+      for(let i=0;i<3;i++)body.tube(s*.58,.58-.31*i,0,.266,.266,.065,graphite);
+      tool.tube(s*.52,.11,.59,.14,.16,.53,steel,half);
+      light.tube(s*.52,.11,.87,.1,.1,.04,c,half);
+    }else if(site==='demolition'){
+      body.line([s*.27,.25,0],[s*.93,.53,.19],.23,c);
+      body.line([s*.93,.53,.19],[s*.92,-.16,.48],.18,steel);
+      tool.box(s*.92,-.22,.5,.4,.64,.4,graphite);
+      tool.tube(s*.92,-.62,.5,.17,.035,.4,c);
+      light.box(s*.92,-.34,.71,.36,.06,.04,amber);
+    }else{
+      body.box(s*.67,.02,-.18,.37,.53,1.56,c,-.15);
+      body.oval(s*.67,.14,.55,.18,.26,.37,white);
+      body.box(s*.66,.41,-.71,.08,.89,.41,steel,-.39);
+      tool.box(s*.44,.67,0,.67,.24,.05,white);
+      light.box(s*.67,.27,.51,.29,.06,.47,ice);
+    }
+  }
+  if(site==='tunnel'){
+    tool.tube(0,0,.6,.53,.48,.24,steel,half);
+    tool.tube(0,0,.77,.13,.45,.31,c,half);
+    for(let i=0;i<12;i++){
+      const a=i*Math.PI/6;
+      tool.box(.46*Math.sin(a),.46*Math.cos(a),.72,.115,.19,.21,graphite,0,-a);
+    }
+  }
+  if(site==='tower'){
+    body.line([0,-.52,.38],[0,-.8,.38],.1,amber);
+    body.box(.1,-.83,.38,.31,.1,.11,amber);
+    body.box(.25,-.77,.38,.08,.17,.1,amber);
+  }
+  if(site==='offshore')body.tube(0,.52,0,.04,.08,.54,steel);
+  body.build(group);light.build(group,true);const toolMesh=tool.build(arm);group.add(arm);
+  group.traverse(o=>{if(o instanceof T.Mesh)o.material.transparent=true});
+  return {group,arm,toolMesh};
+}
+export function equipment(scene:T.Scene){
+  const chip=new T.Group(),plate=new Parts(),cargo=new T.Group();
+  plate.box(0,0,0,.55,.63,.55,graphite);
+  for(const s of [-1,1])plate.box(.27*s,0,0,.1,.74,.74,amber);
+  plate.build(chip);plate.box(0,0,.29,.28,.42,.05,amber);plate.box(0,.34,0,.46,.1,.51,amber);plate.build(chip,true);
+  plate.box(0,.51,0,4.9,.94,1.95,0xa74922);
+  for(let i=-8;i<=8;i++)plate.box(i*.28,.54,0,.08,1.01,2,0xd77729);
+  for(const s of [-1,1])plate.box(s*2.4,.55,0,.13,1.15,2.03,steel);
+  plate.build(cargo);scene.add(cargo,chip);
+  function wash(geo:T.BufferGeometry,color:number){
+    const m=new T.Mesh(geo,new T.MeshBasicMaterial({color,transparent:true,opacity:.46,depthWrite:false,side:T.DoubleSide}));
+    m.rotation.x=-half;scene.add(m);return m;
+  }
+  const zone=wash(new T.PlaneGeometry(),red),halo=wash(new T.RingGeometry(.77,.95,32),amber);
+  const scan=wash(new T.RingGeometry(.93,1,48),ice),locator=wash(new T.RingGeometry(.9,1.12,6),0xe1aaff);
+  const drones=[-1,1].map(()=>{
+    const wing=new T.Group();
+    plate.box(0,0,0,.43,.22,.56,graphite);
+    for(const s of [-1,1])plate.box(s*.26,0,0,.25,.1,.35,steel,0,s*.4);
+    plate.build(wing);plate.box(0,0,.32,.33,.15,.12,ice);plate.build(wing,true);scene.add(wing);return wing;
+  });
+  return (g:WestGate,t:number)=>{
+    const a=g.zone,p=g.player,b=g.partTarget;
+    zone.visible=!!a;cargo.visible=a?.site==='harbor';
+    if(a){
+      zone.position.set(a.x,.068,a.z);zone.scale.set(a.w,a.h,1);
+      zone.material.color.setHex(a.age<1?amber:paint[a.site]);
+      zone.material.opacity=a.age<1?.22:.42;
+      if(cargo.visible)cargo.position.set(a.x,a.age<1?2*(1-a.age):0,a.z);
+    }
+    chip.visible=halo.visible=!!b;
+    if(b){chip.position.set(b.x,2.1,b.z+.4);chip.rotation.y=t;halo.position.set(b.x,.065,b.z)}
+    locator.visible=g.trace;locator.position.set(g.beacon.x,.08,g.beacon.z);locator.rotation.z=t*.82;
+    scan.visible=g.skillTime>0;
+    scan.position.set(p.x,.086,p.z);scan.scale.setScalar(1.5+(t*2%1)*(g.operator==='yoon_sungho'?6:2));
+    scan.material.color.setHex(paint[sites[operators.indexOf(g.operator)]!]);
+    const tier=g.research;
+    drones.forEach((drone,i)=>{
+      drone.visible=tier>i||g.operator==='lee_jaehoon'&&g.skillTime>0;
+      const angle=t*2+i*Math.PI;
+      drone.position.set(p.x+1.4*Math.cos(angle),1.45,p.z+Math.sin(angle));
+      drone.rotation.y=-angle;
+    });
+  };
+}

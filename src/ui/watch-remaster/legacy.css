@@ -1,0 +1,59 @@
+.wr header .wl-open{color:var(--gold);background:#201a0bee;border-color:#ffa92899;font-size:14px}
+.wr .wl-trait{color:var(--gold);font-size:13px;margin:4px 0 10px}
+.wl-hq{position:absolute;inset:0;background:linear-gradient(130deg,#030f1bf7,#0b2435e6);display:flex;flex-direction:column;align-items:center;padding:70px 4vw 0;color:#eefaff;word-break:keep-all}
+.wl-hq>*{width:min(100%,1050px)}
+.wl-hq nav,.wl-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:7px}
+.wl-hq nav button{border-radius:0;border-width:0 0 2px;padding:0 4px;font-size:clamp(12px,2vw,16px)}
+.wl-hq button[aria-pressed=true]{border-color:var(--mint);color:var(--mint);background-color:#16424e}
+.wl-top,.wl-training,.wl-grid em,.wl-hq small,.wl-track{display:flex;gap:6px;align-items:center}
+.wl-top{justify-content:space-between;margin:6px 0 12px;font-size:18px}
+.wl-hq small,.wr .wl-gains,.wl-training span[data-on=true]{color:var(--mint)}
+.wl-hq article{overflow:auto;touch-action:pan-y;overscroll-behavior:contain;padding:0 4px 40px}
+.wl-hq article *{touch-action:pan-y}
+.wl-hq p,.wl-grid span{color:#d4e5f2;line-height:1.52;font-size:14px}
+.wl-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,265px),1fr));gap:12px;margin-top:14px}
+.wr .wl-grid button,.wl-final{display:flex;flex-direction:column;align-items:flex-start;justify-content:start;
+  text-align:left;padding:16px;background-size:cover;background-position:center;gap:9px;background-color:#112337}
+.wl-grid b{font-size:20px;letter-spacing:-.04em}
+.wl-grid em{margin-top:auto;color:var(--gold);font-size:13px;font-style:normal}
+.wl-training{flex-wrap:wrap}
+.wl-training span{color:#b5c6d4;font-size:12px;padding:3px 5px;background:#041223b8}
+.wl-track{width:100%}
+.wl-track i{flex:1;height:4px;background:#344d63}
+.wl-track i[data-on=true]{background:var(--mint)}
+.wr .wl-grid button[data-grade="2"]{border-color:var(--gold);background:linear-gradient(130deg,#42291b,#061426)}
+.wl-final{margin-top:1em;padding:5%;border-left:3px solid var(--gold)}
+.wl-final h2{font-size:clamp(28px,5vw,60px);margin:0;letter-spacing:-.04em}
+.wl-final button:disabled{opacity:.6}
+.wr .wr-controls .wl-skill:not(:disabled){color:#f1bfff;background:#461d62e6;box-shadow:0 0 18px #dd65ff77}
+.wr .wr-marker.wl-trace{color:#efbfff;border-color:#df8aff;background:#201031db}
+.wl-call{position:absolute;pointer-events:none;left:50%;bottom:20%;transform:translateX(-50%);font-size:13px;text-align:center;width:max-content;max-width:90vw;padding:6px 10px;color:#ffe3a8;background:#031422e8;border-left:3px solid var(--gold)}
+.wl-fail{position:absolute;bottom:2px;text-align:center;width:100%;color:#ffbe67;pointer-events:none}
+.wr .wr-end{padding:66px 4vw 12px;overflow:auto;touch-action:pan-y;justify-content:safe center;word-break:keep-all}
+.wr-end>*{flex-shrink:0}
+.wr .wr-end .wl-epilogue{color:#ffcf70;font-weight:800;max-width:500px}
+.wr .wr-mix{overflow:auto;touch-action:pan-y}
+@media(max-width:550px){
+ .wr .wr-controls{gap:5px;right:2vw;left:2vw}
+ .wr .wr-controls button{width:60px;height:60px;font-size:11px;padding:3px;gap:0}
+ .wr .wr-controls button svg{width:16px;height:16px}
+ .wr .wr-controls div{max-width:calc(96vw - 200px)}
+ .wr .wr-controls div span{font-size:10px}
+ .wl-top{font-size:14px}
+}
+@media(max-height:500px){
+ .wl-hq{padding-top:54px}
+ .wl-top{display:none}
+ .wr .wr-end p,.wr .wr-profile .wl-trait{margin:2px auto;font-size:11px;line-height:1.35}
+ .wr .wr-end h2{font-size:26px;margin:4px 0}
+ .wr .wr-end .wr-row{margin-top:8px}
+ .wl-call{bottom:26%;font-size:11px}
+ .wr .wr-crew{overflow:auto;touch-action:pan-y;align-items:safe center}
+}
+.wr .wr-mix select{font:inherit;font-size:14px;width:100%;padding:9px;border:1px solid #42898d;background:#0b2234;color:white}
+.wr .wr-mix nav{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;margin:6px 0 10px}
+.wr .wr-mix nav button,.wr .wr-mix div button{padding:0 6px;min-width:0;font-size:13px}
+.wr .wr-mix nav button[aria-pressed=true]{border-color:var(--mint);color:var(--mint)}
+.wr .wr-mix div{position:sticky;bottom:-4px;background:#061725}
+.wr .wr-mix button:disabled{opacity:.52}
+.wr .wr-mix button{touch-action:pan-y}

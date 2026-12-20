@@ -1,3 +1,5 @@
+import {rank} from '../../engine/watch-legacy';
+import l from '../../../content/localization/watch-legacy-ko.json';
 import {ArrowRight,ChevronRight,Check,ChevronsUp} from 'lucide-react';
 import {alternates,evolution,finalEvolution,partnerFor,type Gear,type Final} from '../../engine/watch-campaign';
 import type {WestGate} from '../../engine/watch-remaster';
@@ -58,7 +60,8 @@ export function Draft({g,pick}:{g:WestGate;pick:(item:Gear)=>void}){
         const {path,partner}=partnerFor(item);
         const id=final||pair||item;
         const [title,effect]=final?c.final[final].split(' · '):pair?c.evo[pair].split(' · '):c.gear[item];
-        const tier=final?c.ultimate:pair?c.evolve:g.wave===1?c.basic:c.extra;
+        const level=final?rank(g.book,final):0;
+        const tier=level?l.rank[level]!.split(' · ')[0]:final?c.ultimate:pair?c.evolve:g.wave===1?c.basic:c.extra;
         return <button type="button" key={item} className="wd-card" data-evolution={!!pair||!!final} data-final={!!final}
           style={{'--tone':hues[id]} as React.CSSProperties} onClick={()=>pick(item)}>
           <div className="wd-index"><span>{(final||pair)&&<ChevronsUp size={15}/>}{tier}</span><kbd>0{i+1}</kbd></div>
