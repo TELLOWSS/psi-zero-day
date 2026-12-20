@@ -2,7 +2,8 @@ import {localDirection,restoreView,nextView} from './camera';
 import {Camera,Rotate3D} from 'lucide-react';
 import lens from '../../../content/localization/watch-field-ko.json';
 import {Shift,journal,saveShift,type Weapon} from '../../engine/watch-shift';
-import {ShiftBrief,ShiftDraft,ShiftHud,ShiftReport} from './LastShift';
+import {shiftJournalKey} from '../../engine/watch-expedition';
+import {ShiftBrief,ShiftDraft,ShiftHud,ShiftReport,expeditionHint} from './LastShift';
 import shiftText from '../../../content/localization/watch-shift-ko.json';
 import l from '../../../content/localization/watch-legacy-ko.json';
 import {Archive,Report} from './Legacy';
@@ -17,7 +18,7 @@ import {Crew,CrewButton} from './Crew';
 import levels from '../../../content/localization/survivors-challenge-ko.json';
 import {readLoadout,type Loadout,type Difficulty,readRecords,saveClear,sites,type Gear,type Site} from '../../engine/watch-campaign';
 import {Soundtrack,loadMix,saveMix,type Scene} from './score';
-import {Badges,Brief,Draft,SiteMenu,MixPanel} from './Operations';
+import {Badges,Draft,SiteMenu,MixPanel} from './Operations';
 
 type Mode='hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'run'|'paused'|'result'|'error';
 type View=ReturnType<typeof import('./renderer').createView>;
@@ -62,7 +63,7 @@ export function WatchRemaster(props:Props){
 function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:Props&{loadout:Loadout;configure:(next:Loadout)=>void;site:Site;select:(id:Site)=>void;enabled:boolean;setEnabled:(v:boolean)=>void}){
   const dialog=useRef<HTMLDialogElement>(null),canvas=useRef<HTMLCanvasElement>(null);
   const campaignKey=keyFor(loadout.difficulty);
-  const shiftKey=campaignKey+'.lastShift.v1';
+  const shiftKey=shiftJournalKey(campaignKey,site);
   const [log,setLog]=useState(()=>{
     try{return journal(JSON.parse(localStorage.getItem(shiftKey)??'{}'))}catch{return journal()}
   });
@@ -266,6 +267,8 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
   const trick=lens.site[g.site],tip=pad?(pad.step?lens.second:lens[op.rule.trigger]):'';
   const advice=pad?trick[0]+' · '+tip:action?trick[1]:undefined;
   const side:{point:Point;label:string}[]=[];
+  const route=g.expedition, checkpoint=route?.active;
+  if(checkpoint)side.push({point:checkpoint,label:expeditionHint(g)});
   if(pad)side.push({point:pad,label:trick[0]+' '+Math.ceil(pad.until-g.time)+lens.time});
   if(g.shift?.canCall(g))side.push({point:g.shift.callPoint,label:shiftText.summon});
   const core=g.shift?.arsenal.cores[0];
@@ -325,12 +328,14 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
       if(next.operator===loadout.operator&&next.difficulty===loadout.difficulty)choose(site);
       else configure(next);
     }}/>}
-    {mode==='brief'&&!inspect&&site==='harbor'&&<ShiftBrief log={log} starter={starter} select={setStarter}
+    {mode==='brief'&&!inspect&&<ShiftBrief site={site} log={log} starter={starter} select={setStarter}
       crew={<CrewButton value={loadout} open={()=>switchMode('crew')}/>} menu={()=>switchMode('menu')}
       start={()=>start(false,true)} classic={()=>start()}/>}
-    {mode==='brief'&&!inspect&&site!=='harbor'&&<Brief site={site} best={best} relayTime={g.relayTime}
-      crew={<CrewButton value={loadout} open={()=>switchMode('crew')}/>} showMenu={()=>switchMode('menu')} start={()=>start()}/>}
-    {mode==='menu'&&<SiteMenu site={site} records={records} difficulty={loadout.difficulty} select={choose}/>}
+    {mode==='menu'&&<SiteMenu site={site} records={records} difficulty={loadout.difficulty} select={choose}
+      dispatch={Object.fromEntries(sites.map(id=>{
+        try{return [id,journal(JSON.parse(localStorage.getItem(shiftJournalKey(campaignKey,id))??'{}')).best]}
+        catch{return [id,0]}
+      }))}/>}
     {mode==='draft'&&(g.shift?<ShiftDraft g={g} log={log} pick={pick}/>:<Draft g={g} pick={pick}/>)}
     {active&&<>
       {g.effects.some(e=>e.kind==='hit'&&g.time-e.time<.24)&&<div className="wr-damage"/>}
@@ -347,8 +352,9 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
           (g.finale?l.crisis+' '+g.crises+'/6　':'')+(g.zone?l.incident[g.zone.site]:'')}</div>}
       {side.map(({point,label},i)=>{
         const pos=view.current!.project(point);
-        return <div key={i} data-pad={point===pad} data-call={point===g.shift?.callPoint} data-core={point===core} data-raid={label===shiftText.raider} className={'wr-marker wr-side'+(label===l.record?' wl-trace':'')} style={{left:pos.x+'%',top:'max('+pos.y+'%, var(--wf-safe))'}}>
+        return <div key={i} data-pad={point===pad} data-checkpoint={point===checkpoint} data-call={point===g.shift?.callPoint} data-core={point===core} data-raid={label===shiftText.raider} className={'wr-marker wr-side'+(label===l.record?' wl-trace':'')} style={{left:pos.x+'%',top:'max('+pos.y+'%, var(--wf-safe))'}}>
           {pos.off?<ChevronRight size={15} style={{transform:'rotate('+pos.angle+'rad)'}}/>:<Shield size={14}/>}{label}
+          {point===checkpoint&&checkpoint?.seconds&&<progress value={route?.progress??0} max={checkpoint.seconds}/>}
           {pad&&point===pad&&op.rule.trigger==='hold'&&<progress value={pad.hold} max={.75}/>}
           {point===g.shift?.callPoint&&<progress value={g.shift.callProgress} max={1}/>}
         </div>;
@@ -379,7 +385,8 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
       </div>
     </>}
     {!mixOpen&&g.shift&&(mode==='result'||mode==='paused')&&<ShiftReport g={g} log={log} paused={mode==='paused'}
-      go={()=>mode==='paused'?switchMode('run'):start(false,true)} back={()=>choose(site)}/>}
+      go={()=>mode==='paused'?switchMode('run'):start(false,true)} back={()=>choose(site)}
+      next={sites[sites.indexOf(site)+1]?()=>choose(sites[sites.indexOf(site)+1]!):undefined}/>}
     {!mixOpen&&!g.shift&&(mode==='result'||mode==='paused')&&<section className="wr-end">
       <small>{copy.crew[g.operator][0]} / {levels[g.difficulty]} ×{g.rules.reward}</small>
       <h2>{mode==='paused'||g.status==='active'?copy.pause:g.finale&&g.stars===3?l.complete:copy[g.status]}</h2>

@@ -1,0 +1,55 @@
+import type {Site} from './watch-campaign';
+
+export type ExpeditionSite=Exclude<Site,'harbor'>;
+export type ExpeditionAction='hold'|'dash'|'pulse'|'window'|'visit';
+type Point={x:number;z:number};
+export type Milestone=Point&{readonly action:ExpeditionAction;readonly seconds?:number;readonly radius:number;readonly opens:number};
+const node=(x:number,z:number,action:ExpeditionAction,opens:number,seconds?:number):Milestone=>({x,z,action,opens,seconds,radius:1.9});
+
+/** Fictional gameplay objectives; no control of the actual environment or storage. */
+export const expeditionRoutes:Readonly<Record<ExpeditionSite,readonly Milestone[]>>={
+  tunnel:[node(-7,1,'hold',8,1.4),node(5,-3,'hold',41,1.4)],
+  tower:[node(-5,2,'window',12,1.1),node(6,-3,'window',47,1.1)],
+  plant:[node(6,2,'pulse',8),node(-5,-3,'pulse',51)],
+  demolition:[node(-6,0,'dash',12),node(6,-4,'dash',56)],
+  offshore:[node(-8,4,'visit',6),node(0,0,'window',34,.8),node(7,-5,'visit',63)],
+};
+
+export const expeditionGateOpen=(time:number)=>time%8<4.6;
+type Tick={position:Point;moving:boolean;dash:boolean;pulse:boolean;time:number;dt:number};
+export class ExpeditionRoute{
+  index=0;
+  progress=0;
+  constructor(readonly site:ExpeditionSite){}
+  get steps(){return expeditionRoutes[this.site]}
+  get active(){return this.steps[this.index]}
+  get complete(){return this.index===this.steps.length}
+  tick({position,moving,dash,pulse,time,dt}:Tick){
+    const active=this.active;
+    if(!active||time<active.opens)return false;
+    if(Math.hypot(active.x-position.x,active.z-position.z)>active.radius){
+      this.progress=0;return false;
+    }
+    let confirmed=false;
+    switch(active.action){
+      case 'visit':confirmed=true;break;
+      case 'dash':confirmed=dash;break;
+      case 'pulse':confirmed=pulse;break;
+      case 'hold':
+      case 'window': {
+        if(moving||(active.action==='window'&&!expeditionGateOpen(time))){this.progress=0;return false}
+        this.progress+=Math.max(0,Math.min(dt,.15));
+        confirmed=this.progress+1e-6>=(active.seconds??0);
+      }
+    }
+    if(!confirmed)return false;
+    this.index++;
+    this.progress=0;
+    return true;
+  }
+}
+
+/** Preserve the original harbor journal key and keep other 5-minute journals isolated. */
+export function shiftJournalKey(campaignKey:string,site:Site){
+  return campaignKey+'.lastShift.v1'+(site==='harbor'?'':'.'+site)
+}

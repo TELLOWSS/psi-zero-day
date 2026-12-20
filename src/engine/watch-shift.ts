@@ -2,6 +2,15 @@ import {Arsenal,modules} from './watch-arsenal';
 import {gear,type Gear} from './watch-campaign';
 import {distance,gate,type Point,type WestGate,type Flyer} from './watch-remaster';
 import {maxEscorts,type Role} from './watch-encounters';
+import type {ExpeditionSite} from './watch-expedition';
+
+const expeditionThreats:Readonly<Record<ExpeditionSite,readonly Role[]>>={
+  tunnel:['scout','lancer','scout','mortar'],
+  tower:['lancer','lancer','scout','mortar'],
+  plant:['armor','mortar','lancer','armor'],
+  demolition:['mortar','armor','mortar','scout'],
+  offshore:['scout','lancer','mortar','lancer'],
+};
 
 export const shiftLimit=345, lieutenantAt=145, finalAt=265;
 export const weapons=['split','shield','boots'] as const;
@@ -130,7 +139,7 @@ export class Shift{
   }
   private scatter(g:WestGate){
     const elapsed=g.time,stage=elapsed<40?0:elapsed<90?1:elapsed<180?2:3;
-    const pool=roles[stage]!;
+    const pool=g.expedition&&stage>0?expeditionThreats[g.expedition.site]:roles[stage]!;
     const hard=g.intense,elite=g.difficulty==='extreme';
     const n=2+stage+(hard?1:0)+(this.miniDone&&!g.boss?2:0);
     const limit=g.difficulty==='story'?15:g.intense?maxEscorts:20;
