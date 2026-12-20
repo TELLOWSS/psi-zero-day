@@ -1,4 +1,6 @@
 import {useState} from 'react';
+import lens from '../../../content/localization/watch-field-ko.json';
+import {fieldRules} from '../../engine/watch-field';
 import l from '../../../content/localization/watch-legacy-ko.json';
 import {Activity,ArrowRight,BatteryCharging,ChevronsRight,Crosshair,Headphones,Heart,RadioTower,Scan,ShieldCheck,Star,Zap} from 'lucide-react';
 import type {ReactNode} from 'react';
@@ -66,6 +68,7 @@ export function Brief({site,best,showMenu,start,crew,relayTime}:{crew:ReactNode;
     <h1>{text[0]}</h1>
     <strong>{numberOf(site)} / {text[1]}</strong>
     <p>{c.rule.replace('{time}',String(relayTime))}<br/>{text[2]}</p>
+    <p className="wr-field-preview"><b>{lens.site[site][0]}</b> · {lens[fieldRules[site].trigger]}</p>
     {crew}
     <div className="wr-row">
       <button className="wr-go" onClick={start}>{c.start}<ArrowRight/></button>
