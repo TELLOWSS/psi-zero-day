@@ -70,6 +70,11 @@ try{
     // Keep explicit source-aware minimum resolution checks instead.
     const artValid=images.length===2&&images.every((image,index)=>{
       if(index===0)return image.width>=900&&image.height>=650; // Guard landscape key art
+      if(image.src.startsWith('/assets/branding/zero-day-winter-shift/')){
+        return width<=670&&height>width
+          ? image.src.endsWith('/portrait.webp')&&image.width===730&&image.height===874
+          : image.src.endsWith('/wide.webp')&&image.width===1536&&image.height===1024;
+      }
       if(image.src==='/assets/branding/home-new-psi-v7/portrait.webp')
         return image.width===940&&image.height===1672;
       if(image.src==='/assets/branding/home-new-psi-v7/wide.webp')

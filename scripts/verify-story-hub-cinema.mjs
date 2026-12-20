@@ -23,10 +23,13 @@ try{
    await home.waitFor();
    if(await home.getAttribute('data-reignition-concept')!=='cinematic')
     throw Error('The older appearance preference hid the updated default title');
-   await page.waitForFunction(()=>{
-    const art=document.querySelector('.rg-story-keyart');
-    return art?.complete&&art.naturalWidth>0&&/\/assets\/branding\/home-new-psi-v7\/(wide|portrait)\.webp$/.test(new URL(art.currentSrc).pathname);
-   });
+   await page.waitForFunction(({asset,naturalWidth,naturalHeight})=>{
+    const art=document.querySelector('[data-home-season="winter-shift"] .rg-story-keyart');
+    return art?.complete&&art.naturalWidth===naturalWidth&&art.naturalHeight===naturalHeight&&
+      new URL(art.currentSrc).pathname==='/assets/branding/zero-day-winter-shift/'+asset+'.webp';
+   },width<=670&&height>width
+     ? {asset:'portrait',naturalWidth:730,naturalHeight:874}
+     : {asset:'wide',naturalWidth:1536,naturalHeight:1024});
    const missionDeck=home.locator('[data-hero-layout="mission-deck"]');
    const jump=missionDeck.getByRole('link',{name:'작전 선택'});
    if(await jump.getAttribute('href')!=='#reignition-missions'||
