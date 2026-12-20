@@ -107,8 +107,13 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
   }
   scene.add(deck);
   harbor.colorSpace=T.SRGBColorSpace;
-  const skyline=new T.Mesh(new T.PlaneGeometry(148,83),new T.MeshBasicMaterial({map:harbor,fog:false}));
-  skyline.position.set(0,outer?12:site==='harbor'?23:site==='tower'?7:1,-50);scene.add(skyline);
+  // Centre the panorama between the briefing and tactical camera headings.
+  // The open arc extends past both edges of a wide phone in diagonal view.
+  const horizon=new T.CylinderGeometry(51,51,102,64,1,true,-2.44,4.16);
+  horizon.scale(1,1,-1);
+  const skyline=new T.Mesh(horizon,new T.MeshBasicMaterial({map:harbor,fog:false}));
+  skyline.position.y=outer?15:site==='harbor'?26:site==='tower'?9:1;
+  scene.add(skyline);
   const structure=new Parts(),lit=new Parts();
   const steel=0x395064,dark=0x172436,rail=0xe48d23,paint=0xa93910;
   const lamps:{x:number;y:number;z:number;color:number}[]=[];

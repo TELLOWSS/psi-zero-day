@@ -77,6 +77,8 @@ export class Shift{
   secondary?:Weapon;
   focus=0;
   private raid=0;
+  private sprintAt=Infinity;
+  sprintCountdown(now:number){return this.raider?this.sprintAt-now:Infinity}
   private lastBlast=0;
   private next=1;
   private squad=0;
@@ -303,6 +305,7 @@ export class Shift{
     const at=(g.intense?siege:raids)[this.raid];
     if(at===undefined||g.time<at||this.raider||g.boss||g.drones.length>=maxEscorts||this.final)return;
     this.raid++;
+    this.sprintAt=g.machinery&&g.intense&&this.raid%2===0?g.time+2.6:Infinity;
     const x=(this.roll()<.5?-1:1)*10;
     this.raiderMax=Math.round((this.miniDone?104:47)*g.rules.boss);
     this.raider={x,z:g.machinery?6+2*(this.raid%2):8,hp:this.raiderMax,id:++this.attacker,heavy:false,role:'armor',hit:0,cooldown:0};
@@ -316,7 +319,7 @@ export class Shift{
       // Remove an escaped carrier without awarding a kill or XP.
       d.hp=0;return;
     }
-    const stride=dt*(g.intense?2.52:1.96)/r;
+    const stride=dt*(g.time>=this.sprintAt?5.6:g.intense?2.52:1.96)/r;
     d.x+=(gate.x-d.x)*stride;d.z+=(gate.z-d.z)*stride;
   }
   tick(g:WestGate,dt:number){

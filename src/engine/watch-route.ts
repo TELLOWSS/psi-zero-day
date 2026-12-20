@@ -13,6 +13,14 @@ export const missionId=(raw:unknown)=>missions.find(k=>k===raw)??'harbor';
 
 // Terrain determines the support team and field device. Each outer district has
 // its own attack deck, approach lane, evacuation route and live machinery.
+export const districtRelays={
+  rail:[[-6,4],[6,4],[-6,-5],[6,-5],[0,0],[0,8]],
+  solar:[[0,3],[6,0],[-7,-6],[8,5],[5,-7],[-6,6]],
+  wind:[[-8,-1],[7,5],[8,-4],[-5,5],[-8,-7],[4,0]],
+  cryo:[[-4,4],[4,-4],[8,4],[-8,-4],[-1,-7],[1,7]],
+  forge:[[7,2],[-7,2],[0,6],[0,-6],[-8,-5],[8,-5]],
+  dam:[[-7,6],[5,6],[6,0],[-6,0],[-4,-6],[8,-6]]
+} as const satisfies Record<Outer,readonly (readonly [number,number])[]>;
 export const districts={
   rail:{terrain:'tunnel',moves:['rail','pincer','trail'],unit:'lancer',worker:[-6,6],panel:[9,-5],color:0xc297ff},
   solar:{terrain:'harbor',moves:['fan','spiral','ring'],unit:'mortar',worker:[8,5],panel:[-7,-5],color:0xffb433},

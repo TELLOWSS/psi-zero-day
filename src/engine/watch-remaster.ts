@@ -1,4 +1,4 @@
-import {Machinery,isOuter,type Mission} from './watch-route';
+import {Machinery,districtRelays,isOuter,type Mission} from './watch-route';
 import {ExpeditionRoute,applyExpeditionSupport} from './watch-expedition';
 import {FieldAction} from './watch-field';
 import type {Special} from './watch-arsenal';
@@ -187,7 +187,7 @@ export class WestGate {
     this.heavyHP=Math.round((bossHp+this.index*14)*this.rules.boss);
     this.spawn*=this.rules.interval;
     const mirror=this.index>0&&seed%2?-1:1;
-    this.route=patterns[this.index]!.map(([x,z])=>({x:x*mirror,z}));
+    this.route=(isOuter(mission)?districtRelays[mission]:patterns[this.index]!).map(([x,z])=>({x:x*mirror,z}));
     this.worker.x=seed%2?-9:9;
     this.panel.x=-this.worker.x;
     if(isOuter(mission)){
@@ -221,6 +221,14 @@ export class WestGate {
   quickStreak=0;
   linkBonus=0;
   echoReady=false;
+  private clearedWave=-1;
+  // One of the two channels is jammed on later elite relays. The other
+  // remains live. A nearby charged pulse opens the contested one early.
+  get jammedChannel(){
+    if(!this.machinery||this.shift||!this.intense||this.wave<1||this.wave>=3||this.clearedWave===this.wave||this.objective!=='relay')return -1;
+    const duration=this.difficulty==='extreme'?4.5:3;
+    return this.time<this.nextWave+duration?(this.seed+this.index+this.wave)%2:-1;
+  }
   get linkWindow(){return this.objective==='relay'?Math.max(0,this.nextWave+6-this.time):0}
   charge=50;
   dash=0;
@@ -329,6 +337,7 @@ export class WestGate {
     if(channel!==this.channel)this.progress=0;
     this.channel=channel;
     if(channel<0)return;
+    if(channel===this.jammedChannel){this.progress=0;return}
     this.progress+=dt;
     if(this.progress+1e-6<this.relayTime)return;
     const reward=channel===0?'aid':'power';
@@ -591,6 +600,8 @@ export class WestGate {
     if(pulse){
       this.cue('pulse',p);this.charge=0;
       this.machinery?.counter(this);
+      const blocked=this.targets[this.jammedChannel];
+      if(blocked&&distance(p,blocked)<=5){this.clearedWave=this.wave;this.cue('power',blocked)}
       this.immune=Math.max(1,this.immune);
       this.strikes=[];
       const form=this.final;

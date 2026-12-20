@@ -135,3 +135,4 @@
  .wr .rt-short-report p{font-size:11px;line-height:1.22;margin:3px auto}
  .wr .rt-short-report .wr-row{margin-top:6px}
 }
+.wr .wr-marker[data-jammed=true]{color:#fff;border-color:#ff8d7a;background:#892e29e6}

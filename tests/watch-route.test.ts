@@ -75,3 +75,28 @@ it('allows late relay completion without awarding the speed bonus',()=>{
  for(let i=0;i<14;i++)g.step(.1,idle);
  expect(g.wave).toBe(1);expect(g.linkBonus).toBe(0);
 });
+it('keeps an alternate relay open and lets a local pulse clear the blocked channel',()=>{
+ const g=new WestGate('tunnel',2,{}, {operator:'player',difficulty:'extreme'},undefined,false,undefined,'rail');
+ g.wave=1;
+ const blocked=g.jammedChannel;
+ expect([0,1]).toContain(blocked);
+ Object.assign(g.player,g.targets[blocked]);g.charge=100;
+ g.step(.1,idle);expect(g.progress).toBe(0);
+ g.step(.1,{...idle,pulse:true});expect(g.jammedChannel).toBe(-1);
+ g.step(.1,idle);expect(g.progress).toBeGreaterThan(0);
+ const other=new WestGate('tunnel',2,{}, {operator:'player',difficulty:'extreme'},undefined,false,undefined,'rail');
+ other.wave=1;Object.assign(other.player,other.targets[1-blocked]);other.step(.1,idle);
+ expect(other.progress).toBeGreaterThan(0);
+});
+it('telegraphs a sprint on the second outer raid while leaving the original patrol unchanged',()=>{
+  for(const id of ['rail','tunnel'] as const){
+    const s=new Shift(1),g=new WestGate('tunnel',1,{}, {operator:'player',difficulty:'hard'},undefined,false,s,id);
+    g.time=48;g.step(.1,idle);
+    expect(s.sprintCountdown(g.time)).toBe(Infinity);
+    s.raider!.hp=0;g.step(.1,idle);
+    g.time=83;g.step(.1,idle);
+    expect(s.raider).toBeDefined();
+    if(id==='rail')expect(s.sprintCountdown(g.time)).toBeCloseTo(2.5,1);
+    else expect(s.sprintCountdown(g.time)).toBe(Infinity);
+  }
+});

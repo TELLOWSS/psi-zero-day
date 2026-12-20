@@ -113,7 +113,9 @@ export function ShiftHud({g,repair}:Props&{repair?:()=>void}){
   const justUsed=used!==undefined&&g.time-used<2.2;
   const front=g.machinery?.front,data=info(g.mission);
   const warning=front&&!g.switched?data.danger+' '+(front.until-g.time).toFixed(1):'';
-  const order=alert||warning||(offer&&distance(g.player,a.callPoint)<1.55?s.pay:h.surgeUntil>g.time?s.blocked:g.time<a.counterUntil?s.counter:r?s.raid:leader?.special==='sniper'&&leader.aim?s.sniper:h.jammed?s.jammer:g.shields?s.guard:g.boss?
+  const sprint=a.sprintCountdown(g.time);
+  const raid=!Number.isFinite(sprint)?s.raid:sprint>0?route.sprint+' '+sprint.toFixed(1):route.rush;
+  const order=alert||warning||(offer&&distance(g.player,a.callPoint)<1.55?s.pay:h.surgeUntil>g.time?s.blocked:g.time<a.counterUntil?s.counter:r?raid:leader?.special==='sniper'&&leader.aim?s.sniper:h.jammed?s.jammer:g.shields?s.guard:g.boss?
     (g.weak>0?s.break:g.time<g.alertUntil&&g.attackName?c.moves[g.attackName]:g.broken?s.tip:g.partSide===1?l.partRight:l.partLeft):
     fresh?(fresh.kind==='rescue'?s.shield:g.machinery?route.electric:g.expedition?expedition.stabilized:s.repairOn):g.objective==='exit'?s.evac:
     g.rescue==='escort'?s.carry:g.showWorker?s.fetch:g.showPanel?g.machinery?panelName(g)+(g.machinery.linked?' · 2/2':' · 1/2'):s.repair:g.expedition?.active?expeditionHint(g):

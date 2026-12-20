@@ -301,7 +301,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
   const g=game.current,left=Math.max(0,Math.ceil(g.limit-g.time));
   const active=mode==='run';
   const op=g.operation,pad=op.pad,action=op.action;
-  const data=info(id),next=nextMission(id);
+  const data=info(id),next=nextMission(id),blocked=g.jammedChannel;
   const linked=g.machinery&&g.switched;
   const warning=g.machinery?.front&&!linked?data.danger+' '+(g.machinery.front.until-g.time).toFixed(1):'';
   const trick=[data.device,data.effect],tip=pad?(pad.step?lens.second:lens[op.rule.trigger]):'';
@@ -399,17 +399,17 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
       {g.targets.map((target,i)=>{
         const pos=view.current!.project(target);
         if(g.boss&&!pos.off)return null;
-        return <div key={i} className="wr-marker" data-type={g.boss?'boss':i?'power':'aid'}
+        return <div key={i} className="wr-marker" data-jammed={i===blocked} data-type={g.boss?'boss':i?'power':'aid'}
           style={{left:pos.x+'%',top:pos.y+'%',marginTop:g.channel===i?'-13vh':0}}>
           {pos.off?<ChevronRight style={{transform:'rotate('+pos.angle+'rad)'}}/>:i?<Zap size={16}/>:<Cross size={16}/>}
-          {g.boss?(g.shift&&!g.shift.final?shiftText.mid:data.boss):g.objective==='exit'?copy.north:i?copy.power:copy.aid}
+          {i===blocked?story.blocked+' · ':''}{g.boss?(g.shift&&!g.shift.final?shiftText.mid:data.boss):g.objective==='exit'?copy.north:i?copy.power:copy.aid}
           {g.channel===i&&<progress value={g.progress} max={g.relayTime}/>}
         </div>;
       })}
       {joy.current.id>=0&&<div className="wr-stick" style={{left:joy.current.x,top:joy.current.y}}>
         <i style={{transform:'translate('+input.current.x*32+'px,'+input.current.z*32+'px)'}}/></div>}
       <div className="wr-controls">
-        <div><b data-field={!!advice}>{advice??(g.echoReady?story.echo:g.machinery&&g.time>11?linked?story.armed:g.showPanel?story.linkHint:story.machine:g.shift?(g.time<12?shiftText.pre:g.shift.raider?shiftText.defend:g.skillTime>0?l.skill[g.operator][0]:shiftText.tip):g.linkWindow>0?story.speedHint:copy.tutorial)}</b><span>{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
+        <div><b data-field={!!advice}>{blocked>=0?story.unjam:advice??(g.echoReady?story.echo:g.machinery&&g.time>11?linked?story.armed:g.showPanel?story.linkHint:story.machine:g.shift?(g.time<12?shiftText.pre:g.shift.raider?shiftText.defend:g.skillTime>0?l.skill[g.operator][0]:shiftText.tip):g.linkWindow>0?story.speedHint:copy.tutorial)}</b><span>{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
         <button className="wl-skill" disabled={g.skill<100||g.skillTime>0} title={l.skill[g.operator][0]} onClick={()=>input.current.skill=true}>
           <Shield/>{l.skillLabel}<small>{g.skill<100?Math.floor(g.skill)+'%':'Q'}</small>
         </button>
