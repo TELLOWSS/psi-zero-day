@@ -1,0 +1,63 @@
+import {renderToStaticMarkup} from 'react-dom/server';
+import {expect,it} from 'vitest';
+import {gate,WestGate} from '../src/engine/watch-remaster';
+import {Shift,journal,saveShift} from '../src/engine/watch-shift';
+import {readRecords,saveClear,sites} from '../src/engine/watch-campaign';
+import {ShiftBrief,ShiftReport} from '../src/ui/watch-remaster/LastShift';
+import {Brief} from '../src/ui/watch-remaster/Operations';
+import lens from '../content/localization/watch-field-ko.json';
+import s from '../content/localization/watch-shift-ko.json';
+const noop=()=>{};
+const idle={x:0,z:0,dash:false,pulse:false};
+
+it('keeps the five-minute entry separate from optional controls',()=>{
+  const html=renderToStaticMarkup(<ShiftBrief crew={<button>대원</button>} log={journal({wins:['split']})} start={noop} select={noop} classic={noop} menu={noop}/>);
+  expect(html.indexOf(s.launch)).toBeLessThan(html.indexOf('id="ls-launch-options"'));
+  expect(html).toContain('id="ls-launch-options" hidden=""');
+  expect(html).toContain(s.classic);
+  expect(html).toContain(s.gear.split[0]);
+});
+it.each(sites)('tells players the existing site mechanic before dispatch: %s',site=>{
+  const html=renderToStaticMarkup(<Brief site={site} relayTime={8} best={0} crew={null} showMenu={noop} start={noop}/>);
+  expect(html).toContain(lens.site[site][0]);
+});
+it('shows successful evacuation without claiming a failure when no legend was acquired',()=>{
+  const shift=new Shift(1),g=new WestGate('harbor',1,{},undefined,undefined,false,shift);
+  shift.won=true;g.switched=true;g.rescue='safe';
+  Object.assign(g.player,gate);g.step(.016,idle);
+  expect(g.status).toBe('clear');expect(shift.legend).toBeUndefined();
+  const html=renderToStaticMarkup(<ShiftReport g={g} log={journal()} paused={false} back={noop} go={noop}/>);
+  expect(html).toContain(s.safeReturn);
+  expect(html).not.toContain(s.out);
+  expect(html).toContain('id="ls-result-details" hidden=""');
+});
+it('preserves prior records and unlocks when loading and settling the same run twice',()=>{
+  const raw={tunnel:{stars:2,best:1234},harbor:{stars:3,best:5000}};
+  const original=readRecords(JSON.parse(JSON.stringify(raw)));
+  expect(original).toEqual(raw);
+  const records=saveClear(original,'harbor',1,3000);
+  expect(records).toEqual(raw);
+  expect(saveClear(records,'harbor',1,3000)).toEqual(records);
+  const previous=journal(JSON.parse('{"best":99000,"chain":32,"wins":["split"],"builds":["split-boost"]}'));
+  const shift=new Shift(1),g=new WestGate('harbor',1,{},undefined,undefined,false,shift);
+  g.status='clear';shift.legend='shield';
+  const next=saveShift(previous,g);
+  expect(next).toEqual({...previous,wins:['split','shield']});
+  expect(saveShift(next,g)).toEqual(next);
+  expect(previous.wins).toEqual(['split']);
+});
+it('awards the existing classic rescue score once after a gate return',()=>{
+  const go=(escort:boolean)=>{
+    const g=new WestGate();
+    g.wave=3;g.switched=true;
+    g.rescue=escort?'escort':'waiting';
+    Object.assign(g.player,gate);
+    g.step(.016,idle);
+    expect(g.status).toBe('clear');
+    const score=g.score;
+    for(let i=0;i<8;i++)g.step(.1,idle);
+    expect(g.score).toBe(score);
+    return score;
+  };
+  expect(go(true)-go(false)).toBe(600);
+});

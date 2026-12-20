@@ -15,6 +15,7 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu}:{
   crew:ReactNode;log:Journal;start:()=>void;starter?:Weapon;select:(w?:Weapon)=>void;classic:()=>void;menu:()=>void
 }){
   const [open,setOpen]=useState(false);
+  const [options,setOptions]=useState(false);
   if(open)return <section className="ls-book">
     <h2>{s.combos}　{log.builds?.length??0}/9</h2>
     <div><small>{s.collection}</small>{modules.map(m=><b key={m}><Item k={m} row={1}/>{s.kit[m][0]}</b>)}
@@ -33,17 +34,20 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu}:{
     <span className="ls-cinematic-title" aria-hidden="true">SIGNAL<br/>WATCH <em>REMASTER</em></span>
     <h1>{s.title}</h1>
     <p><b>{s.mission}</b><br/>{s.brief}</p>
-    {crew}
-    {!!log.wins.length&&<nav aria-label={s.starter}>
-      <button aria-pressed={!starter} onClick={()=>select()}>{s.bare}</button>
-      {log.wins.map(k=><button key={k} aria-pressed={starter===k} onClick={()=>select(k)}>{s.gear[k][0]}</button>)}
-    </nav>}
-    <div className="wr-row">
+    <div className="wr-row ls-launch-row">
       <button type="button" className="wr-go psi-cinematic-entry ls-cinematic-entry" onClick={start}>{s.launch}<svg aria-hidden="true" viewBox="0 0 31 15" fill="none"><path d="M1 7.5h28m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.5"/></svg></button>
-      <button className="ls-classic" onClick={classic}>{s.classic}</button>
-      <button className="wr-select" onClick={menu}>{c.mission}</button>
+      <button type="button" className="wr-select" onClick={menu}>{c.mission}</button>
+      <button type="button" className="ls-disclosure" aria-expanded={options} aria-controls="ls-launch-options" onClick={()=>setOptions(!options)}>{s.options}</button>
     </div>
-    <button className="ls-open" onClick={()=>setOpen(true)}>{s.collection}　{log.builds?.length??0} / 9　›</button>
+    <div id="ls-launch-options" hidden={!options} className="ls-launch-options">
+      {crew}
+      {!!log.wins.length&&<nav aria-label={s.starter}>
+        <button aria-pressed={!starter} onClick={()=>select()}>{s.bare}</button>
+        {log.wins.map(k=><button key={k} aria-pressed={starter===k} onClick={()=>select(k)}>{s.gear[k][0]}</button>)}
+      </nav>}
+      <button type="button" className="ls-classic" onClick={classic}>{s.classic}</button>
+      <button type="button" className="ls-open" onClick={()=>setOpen(true)}>{s.collection}　{log.builds?.length??0} / 9　›</button>
+    </div>
     <footer>{log.best?s.wins+' '+log.wins.length+'/3　'+c.best+' '+log.best+'　'+s.bestChain+' '+log.chain:s.startHint}</footer>
   </section>;
 }
@@ -107,19 +111,24 @@ export function ShiftHud({g}:Props){
   </>;
 }
 export function ShiftReport({g,paused,back,go,log}:Props&{paused:boolean;back:()=>void;go:()=>void;log:Journal}){
+  const [details,setDetails]=useState(false);
   const a=g.shift!,clear=g.status==='clear';
   const cause=!a.hull?s.breach:g.status==='down'?s.tip:!a.won?s.unfinished:g.rescue!=='safe'?s.noRescue:!g.switched?s.noSwitch:s.out;
   return <section className="wr-end ls-report">
     <small>{s.title}　/　{c.crew[g.operator][0]}　LV.{a.level}</small>
     <h2>{paused||g.status==='active'?c.pause:c[g.status]}</h2>
     <p>{c.score} {g.score}　{c.count} {g.kills}　{s.bestChain} {a.peak}</p>
+    {!paused&&<p>{clear?s.safeReturn:cause}</p>}
+    {!paused&&<button type="button" className="ls-disclosure" aria-expanded={details} aria-controls="ls-result-details" onClick={()=>setDetails(!details)}>{s.details}</button>}
+    <div id="ls-result-details" hidden={!details||paused}>
     <p>{a.early?s.summoned+' · ':''}{s.stopped} {a.stops}　{s.assists} {a.deflected}　{s.hit} {g.hits}</p>
     {a.arsenal.module&&<p>{s.kit[a.arsenal.module][0]} · {s.hits} {a.arsenal.hits}　{s.core} {a.arsenal.recovered}{a.early?' · '+s.summoned:''}　{s.collection} {log.builds?.length??0}/9</p>}
     {g.operation.total>0&&<p>{lens.site[g.site][0]} ×{g.operation.total} · {lens.hit} {g.operation.hits}　+{g.operation.bonus}</p>}
     {a.legend&&<p className="wr-stars">★ {s.ultimate[a.legend][0]}　{s.legendTime} {Math.floor(g.time-a.legendAt)}{s.seconds}　{s.after} {a.legendKills}</p>}
-    {paused?<><p>{s.brief}<br/>{s.defend} · {s.tip}</p>
-      <p>{gear.filter(k=>a.ranks[k]).map(k=>s.gear[k][0]+' '+a.ranks[k]).join(' · ')}</p></>:
-      <p>{clear&&a.legend?s.unlocked+' · '+s.gear[a.legend][0]+'　'+s.wins+' '+log.wins.length+'/3':cause}</p>}
+    {clear&&a.legend&&<p>{s.unlocked} · {s.gear[a.legend][0]}　{s.wins} {log.wins.length}/3</p>}
+    </div>
+    {paused&&<><p>{s.brief}<br/>{s.defend} · {s.tip}</p>
+      <p>{gear.filter(k=>a.ranks[k]).map(k=>s.gear[k][0]+' '+a.ranks[k]).join(' · ')}</p></>}
     <div className="wr-row"><button className="wr-go" onClick={go}>{paused?c.resume:c.retry}<ArrowRight/></button>
       <button onClick={back}>{s.back}</button></div>
   </section>;
