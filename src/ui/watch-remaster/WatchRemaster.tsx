@@ -242,6 +242,9 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
   const g=game.current,left=Math.max(0,Math.ceil(g.limit-g.time));
   const active=mode==='run';
   const side:{point:Point;label:string}[]=[];
+  if(g.shift?.canCall(g))side.push({point:g.shift.callPoint,label:shiftText.summon});
+  const core=g.shift?.arsenal.cores[0];
+  if(core&&!g.shift?.raider)side.push({point:core,label:shiftText.core+' '+Math.ceil(core.until-g.time)+'s'});
   if(g.shift?.raider)side.push({point:g.shift.raider,label:shiftText.raider});
   if(g.shift&&g.rescue==='escort')side.push({point:gate,label:shiftText.north});
   if(g.trace)side.push({point:g.beacon,label:l.record});
@@ -299,7 +302,7 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
     {mode==='brief'&&site!=='harbor'&&<Brief site={site} best={best} relayTime={g.relayTime}
       crew={<CrewButton value={loadout} open={()=>switchMode('crew')}/>} showMenu={()=>switchMode('menu')} start={()=>start()}/>}
     {mode==='menu'&&<SiteMenu site={site} records={records} difficulty={loadout.difficulty} select={choose}/>}
-    {mode==='draft'&&(g.shift?<ShiftDraft g={g} pick={pick}/>:<Draft g={g} pick={pick}/>)}
+    {mode==='draft'&&(g.shift?<ShiftDraft g={g} log={log} pick={pick}/>:<Draft g={g} pick={pick}/>)}
     {active&&<>
       {g.effects.some(e=>e.kind==='hit'&&g.time-e.time<.24)&&<div className="wr-damage"/>}
       {g.shift?<ShiftHud g={g}/>:<div className="wr-order">
@@ -315,8 +318,9 @@ function Mission({muted,close,site,select,enabled,setEnabled,loadout,configure}:
           (g.finale?l.crisis+' '+g.crises+'/6　':'')+(g.zone?l.incident[g.zone.site]:'')}</div>}
       {side.map(({point,label})=>{
         const pos=view.current!.project(point);
-        return <div key={label} data-raid={label===shiftText.raider} className={'wr-marker wr-side'+(label===l.record?' wl-trace':'')} style={{left:pos.x+'%',top:pos.y+'%'}}>
+        return <div key={label} data-call={point===g.shift?.callPoint} data-core={point===core} data-raid={label===shiftText.raider} className={'wr-marker wr-side'+(label===l.record?' wl-trace':'')} style={{left:pos.x+'%',top:pos.y+'%'}}>
           {pos.off?<ChevronRight size={15} style={{transform:'rotate('+pos.angle+'rad)'}}/>:<Shield size={14}/>}{label}
+          {point===g.shift?.callPoint&&<progress value={g.shift.callProgress} max={1}/>}
         </div>;
       })}
       {g.targets.map((target,i)=>{

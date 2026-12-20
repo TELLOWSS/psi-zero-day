@@ -1,0 +1,37 @@
+import * as T from 'three';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+// Batch painted parts by articulation, not by paint colour.
+export class Parts {
+  private parts:T.BufferGeometry[]=[];
+  private add(g:T.BufferGeometry,x:number,y:number,z:number,color:number,tilt=0,roll=0,turn=0){
+    g.rotateX(tilt).rotateZ(roll).rotateY(turn).translate(x,y,z);
+    const c=new T.Color(color),rgb=new Float32Array(g.getAttribute('position').count*3);
+    for(let i=0;i<rgb.length;i+=3)c.toArray(rgb,i);
+    g.setAttribute('color',new T.BufferAttribute(rgb,3));
+    this.parts.push(g);
+  }
+  box(x:number,y:number,z:number,w:number,h:number,d:number,c:number,tilt=0,roll=0,turn=0){
+    this.add(new T.BoxGeometry(w,h,d),x,y,z,c,tilt,roll,turn);
+  }
+  tube(x:number,y:number,z:number,top:number,bottom:number,h:number,c:number,tilt=0,roll=0){
+    this.add(new T.CylinderGeometry(top,bottom,h,12),x,y,z,c,tilt,roll);
+  }
+  oval(x:number,y:number,z:number,w:number,h:number,d:number,c:number){
+    this.add(new T.SphereGeometry(1,16,10).scale(w,h,d),x,y,z,c);
+  }
+  line(a:number[],b:number[],width:number,color:number){
+    const start=new T.Vector3().fromArray(a), end=new T.Vector3().fromArray(b);
+    const vec=end.clone().sub(start),p=end.lerp(start,.5);
+    const shape=new T.BoxGeometry(width,width,vec.length());
+    shape.applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,0,1),vec.normalize()));
+    this.add(shape,p.x,p.y,p.z,color);
+  }
+  build(parent:T.Object3D,unlit=false){
+    const g=mergeGeometries(this.parts);
+    this.parts.forEach(p=>p.dispose());this.parts=[];
+    const mesh=new T.Mesh(g,unlit?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshPhongMaterial({vertexColors:true,shininess:26,specular:0x425361,flatShading:true}));
+    parent.add(mesh);
+    return mesh;
+  }
+}
+export const ice=0x55ffff, amber=0xffae32,red=0xff3422;

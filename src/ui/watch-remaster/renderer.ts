@@ -1,3 +1,4 @@
+import {chassis,lights} from './HarborMachines';
 import {shiftEffects} from './shift-effects';
 import {machine,equipment} from './Machinery';
 import * as T from 'three';
@@ -65,6 +66,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.51);
   const friendGlow=glow(ice,1),small=drone();
   const shells={scout:small,lancer:drone(false,false,0,'lancer'),mortar:drone(false,false,0,'mortar'),armor:drone(false,false,0,'armor')};
+  const fleet={jammer:chassis('jammer'),splitter:chassis('splitter'),sniper:chassis('sniper'),shard:chassis('shard'),
+    lancer:chassis('lancer'),armor:chassis('armor'),mortar:chassis('mortar'),carrier:chassis('carrier')};
+  for(const model of Object.values(fleet)){model.visible=false;scene.add(model)}
   // Keep shared geometry attached to the scene for disposal, never allocate it during a wave.
   for(const shell of Object.values(shells)){shell.visible=false;scene.add(shell)}
   const enemies=Array.from({length:maxEscorts+1},(_,i)=>{
@@ -176,19 +180,24 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     for(const o of enemies)o.path.visible=o.tether.visible=o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=false;
     for(const d of g.drones){
       const o=enemies[d.heavy?maxEscorts:index++]!;
-      const role=d.role??'scout',paint=d.relayGuard||d.frozen?ice:beacons[role];
+      const role=d.role??'scout';
+      const kind=g.shift?(g.shift.raider===d?'carrier':d.special??role):'scout';
+      const grounded=kind==='armor'||kind==='carrier';
+      const paint=d.relayGuard||d.frozen?ice:kind==='scout'?beacons[role]:lights[kind];
+      o.model.userData.fixed=kind!=='scout';
       if(!d.heavy){
-        const shell=shells[role];
+        const shell=kind==='scout'?shells[role]:fleet[kind];
         for(let i=0;i<2;i++)(o.model.children[i] as T.Mesh).geometry=(shell.children[i] as T.Mesh).geometry;
       }
       o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=true;
-      const y=(d.heavy?2.14:1.16)+.135*Math.sin(t*4+d.id);
-      o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?(g.shift?(g.shift.final?2.42:1.45):2.05):d===g.shift?.raider?1.55:d.relayGuard?1.24:role==='armor'?1.08:role==='lancer'?.81:.91);
+      const y=grounded?.44:kind==='shard'?.38:(d.heavy?2.14:1.16)+.135*Math.sin(t*4+d.id);
+      o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?(g.shift?(g.shift.final?2.42:1.45):2.05):kind==='shard'?.54:d.special?1.4:d===g.shift?.raider?1.36:d.relayGuard?1.24:role==='armor'?1.08:role==='lancer'?.81:.91);
       if(d.aim){
         const dx=d.aim.x-d.x,dz=d.aim.z-d.z;
         o.path.visible=true;
         o.path.position.set(d.x+dx/2,.089,d.z+dz/2);
-        o.path.scale.set(.32+Math.max(0,d.windup??0),Math.hypot(dx,dz),1);
+        o.path.material.color.setHex(d.special?0xff295a:amber);
+        o.path.scale.set(d.special?1.7:.32+Math.max(0,d.windup??0),Math.hypot(dx,dz),1);
         o.path.rotation.z=Math.atan2(dx,dz);
         o.path.material.opacity=reduced?.68:.52+.22*Math.sin(t*21);
       }
@@ -199,7 +208,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         o.tether.scale.y=end.distanceTo(o.model.position);
         o.tether.quaternion.setFromUnitVectors(up,end.sub(o.model.position).normalize());
       }
-      o.model.rotation.set(d.hit>0?-.24:.08,Math.atan2((d.aim??p).x-d.x,(d.aim??p).z-d.z),.11*Math.sin(t*4+d.id),'YXZ');
+      const look=kind==='carrier'?{x:0,z:-9}:d.aim??p;
+      o.model.rotation.set(d.hit>0?-.24:grounded?0:.08,kind==='splitter'||kind==='shard'?t*3:
+        Math.atan2(look.x-d.x,look.z-d.z),grounded?0:.11*Math.sin(t*4+d.id),'YXZ');
       o.disk.position.set(d.x,.019,d.z);o.mark.position.set(d.x,.042,d.z);
       o.mark.scale.setScalar(d.heavy?1.55:.62);
       o.lamp.position.set(d.x,y,d.z+.18);o.lamp.material.color.setHex(d.hit>0?0xffffff:d.heavy&&g.weak>0?ice:paint);

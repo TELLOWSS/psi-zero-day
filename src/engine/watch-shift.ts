@@ -1,3 +1,4 @@
+import {Arsenal,modules} from './watch-arsenal';
 import {gear,type Gear} from './watch-campaign';
 import {distance,gate,type Point,type WestGate,type Flyer} from './watch-remaster';
 import {maxEscorts,type Role} from './watch-encounters';
@@ -5,11 +6,13 @@ import {maxEscorts,type Role} from './watch-encounters';
 export const shiftLimit=345, lieutenantAt=145, finalAt=265;
 export const weapons=['split','shield','boots'] as const;
 export type Weapon=typeof weapons[number];
-export type Journal={best:number;wins:Weapon[];chain:number};
+export const combinations=weapons.flatMap(k=>modules.map(m=>k+'-'+m));
+export type Journal={builds?:string[];best:number;wins:Weapon[];chain:number};
 export function journal(raw?:unknown):Journal{
   const r=raw as Partial<Journal>|null;
   const count=(n=0)=>Number.isSafeInteger(n)&&n>=0?n:0;
-  return {best:count(r?.best),chain:count(r?.chain),wins:weapons.filter(k=>Array.isArray(r?.wins)&&r.wins.includes(k))};
+  const builds=combinations.filter(id=>Array.isArray(r?.builds)&&r.builds.includes(id));
+  return {...(builds.length?{builds}:{}),best:count(r?.best),chain:count(r?.chain),wins:weapons.filter(k=>Array.isArray(r?.wins)&&r.wins.includes(k))};
 }
 export function saveShift(old:Journal,g:WestGate){
   const run=g.shift;
@@ -17,6 +20,7 @@ export function saveShift(old:Journal,g:WestGate){
   const next=journal(old);
   next.best=Math.max(old.best,g.score);next.chain=Math.max(old.chain,run.peak);
   if(run.legend&&!next.wins.includes(run.legend))next.wins.push(run.legend);
+  if(run.buildId&&!next.builds?.includes(run.buildId))next.builds=[...(next.builds??[]),run.buildId];
   return next;
 }
 type Drop=Point&{value:number;born:number};
@@ -30,9 +34,19 @@ const roles:Role[][]=[
   ['mortar','lancer','armor','lancer','scout','armor']
 ];
 const requirements=[3,7,12,17,23,30,36,42,49,53,60,70];
-const raids=[52,108,178,235],siege=[48,83,116,175,207,242];
+const raids=[52,108,178,210,242],siege=[48,83,116,175,207,242];
 export class Shift{
   readonly limit=shiftLimit;
+  readonly callPoint={x:0,z:8.6};
+  callProgress=0;
+  get early(){return this.arsenal.spent>0}
+  canCall(g:WestGate){
+    return !!this.legend&&!this.final&&g.time>=185&&g.time<finalAt&&g.switched&&g.rescue==='safe'
+      &&!this.raider&&this.arsenal.upgraded;
+  }
+  readonly arsenal:Arsenal;
+  get moduleDraft(){return !!this.main&&!this.arsenal.module&&!this.special}
+  get buildId(){return this.legend&&this.arsenal.module?this.legend+'-'+this.arsenal.module:undefined}
   readonly ranks:Record<Gear,number>={split:0,shield:0,boots:0,scanner:0,boost:0,capacitor:0};
   level=0;xp=0;chain=0;peak=0;lastKill=-10;
   drops:Drop[]=[];arcs:Arc[]=[];fields:Field[]=[];
@@ -62,7 +76,7 @@ export class Shift{
   private armAt=0;
   private get maxLevel(){return requirements.length}
   constructor(private seed:number,readonly start?:Weapon){
-    this.random=seed>>>0;
+    this.arsenal=new Arsenal(seed);this.random=seed>>>0;
     if(start){this.main=start;this.ranks[start]=1}
   }
   stat(k:Gear,n:number,g:WestGate){
@@ -83,6 +97,7 @@ export class Shift{
   }
   private draft(g:WestGate){
     if(this.special||!this.main){g.choices=[...weapons];return}
+    if(this.moduleDraft){g.choices=[...modules];return}
     const deck=gear.filter(k=>this.ranks[k]<4&&(k===this.main||!weapons.some(w=>w===k)));
     for(let i=deck.length-1;i>0;i--){
       const j=Math.floor(this.roll()*(i+1));[deck[i],deck[j]]=[deck[j]!,deck[i]!];
@@ -105,6 +120,7 @@ export class Shift{
       this.surge=7;this.armAt=g.time+6;
     }else{
       if(this.ranks[id]>=4||this.goalMet)return false;
+      if(this.moduleDraft)this.arsenal.module=modules.find(k=>k===id);
       this.main??=weapons.find(k=>k===id);
       this.xp-=this.need;this.level++;this.ranks[id]++;
     }
@@ -127,7 +143,8 @@ export class Shift{
       if(distance(g.player,{x,z})<5){x=-x;z=-z}
       const role=elapsed<12?'scout':pool[(j+this.squad+this.seed)%pool.length]!;
       const hp=(role==='armor'?9:role==='lancer'?4:5)+stage+(elite?2:0)+(this.miniDone?4:0);
-      g.drones.push({x,z,id:++this.attacker,role,heavy:false,hp,cooldown:1.15+this.roll()*.7,hit:0});
+      const d={x,z,id:++this.attacker,role,heavy:false,hp,cooldown:1.15+this.roll()*.7,hit:0};
+      this.arsenal.promote(g,d);g.drones.push(d);
     }
     this.next=elapsed+((g.boss?3.1:stage===0?2.4:stage===3?1.64:2.14)*g.rules.interval);
   }
@@ -156,7 +173,7 @@ export class Shift{
     const boosted=this.rush||rapid;
     this.shot-=dt*(boosted?1.66:1)*(g.operator==='lee_jaehoon'?1.18:1);
     if(this.shot<=0&&live.length){
-      const near=live.filter(d=>distance(d,p)<9+r.scanner*.8).sort((a,b)=>distance(a,p)-distance(b,p));
+      const near=live.filter(d=>distance(d,p)<(this.arsenal.jammed?5.4:9+r.scanner*.8)).sort((a,b)=>distance(a,p)-distance(b,p));
       if(near.length){
         if(this.raider&&distance(p,this.raider)<5)near.sort((a,b)=>Number(b===this.raider)-Number(a===this.raider));
         this.shot=.31-r.boost*.024;
@@ -198,7 +215,7 @@ export class Shift{
           if(!blade)continue;
           this.arc(g,blade,d,this.legend==='shield'?7:2+.6*r.shield,'shield');
           if(this.legend==='shield'&&d.heavy&&!g.shields&&!g.guard&&t>=this.nextGuard){
-            this.nextGuard=t+11;g.guard=1;g.cue('guard',p);
+            this.nextGuard=t+17;g.guard=1;g.cue('guard',p);
           }
         }
       }
@@ -241,6 +258,7 @@ export class Shift{
         if(distance(m,p)>=4.7){
           p.hp=Math.min(g.maxHP,p.hp+18);this.counterUntil=t+1.6;
           if(this.legend==='boots')g.charge=100;
+          if(this.legend==='split'&&this.arsenal.upgraded)g.guard=1;
           g.cue('aid',p);
         }
       }
@@ -294,13 +312,23 @@ export class Shift{
       p.hp=Math.min(g.maxHP,p.hp+32);
     }
     this.defend(g);
-    if(this.won&&g.switched&&g.rescue==='safe'){this.mark=undefined;g.drones=[];this.arcs=[];this.fields=[];this.blades=[];return}
+    if(this.won&&g.switched&&g.rescue==='safe'){
+      this.mark=undefined;this.arsenal.finish();g.drones=[];this.arcs=[];this.fields=[];this.blades=[];return;
+    }
+    if(this.canCall(g)&&distance(p,this.callPoint)<1.55&&!p.moving){
+      this.callProgress+=dt/1.5;
+      if(this.callProgress>=1){
+        this.arsenal.spent=3;this.callProgress=0;
+        this.commander(g,true);
+      }
+    }else this.callProgress=0;
     if(!this.mini&&t>=lieutenantAt)this.commander(g,false);
     if(this.miniDone&&!this.final&&t>=Math.max(finalAt,this.armAt))this.commander(g,true);
     if(g.switched&&t>=this.nextSave&&p.hp<g.maxHP){
       p.hp=Math.min(p.hp+6,g.maxHP);this.nextSave=t+8;
     }
     if(!g.halted&&t>=this.next&&!this.won)this.scatter(g);
+    this.arsenal.tick(g,dt);
     this.weaponsTick(g,dt);
     if(!this.won)this.signal(g);
     this.collect(g,dt);
@@ -308,6 +336,7 @@ export class Shift{
   }
   defeated(g:WestGate,d:Flyer){
     if(!d.heavy){
+      this.arsenal.defeat(g,d);
       if(this.raider===d){
         this.raider=undefined;this.stops++;this.surge=5;g.player.hp=Math.min(g.maxHP,g.player.hp+(g.intense?20:12));g.charge=100;g.cue('power',d);
       }

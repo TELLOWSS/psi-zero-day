@@ -24,11 +24,18 @@ function play(seed:number,weapon:Weapon,difficulty:Difficulty){
   else if(g.boss){
     const d=g.boss;
     aim={x:d.x+g.partSide*3.2,z:d.z+2*Math.sin(t*2)};
+    if(g.intense&&weapon==='split'&&!m)aim={x:d.x+(d.x<0?7:-7),z:d.z+2*Math.sin(t*2)};
     if(weapon==='boots'&&!g.dash){aim=d;dash=true}
   }
   if(m&&m.lock<=t&&distance(p,m)<5.3||g.strikes.some(b=>b.delay<.8&&distance(p,b)<b.radius+.3)){
    aim={x:p.x>0?-6:6,z:p.z>0?-6:6};dash=true;
   }
+  // Dodge across the strike instead of running straight down its line of fire.
+  if(weapon==='shield'&&g.intense&&g.boss&&g.strikes.some(b=>b.delay<.55&&distance(p,b)<b.radius+.3)){
+    const side=p.x>0?-1:1;
+    aim={x:p.x+side*6,z:p.z+(p.z>0?-2:2)};dash=true;
+  }
+  if(weapon==='shield'&&g.shields&&!m)aim=g.drones.find(d=>d.relayGuard)!;
   g.step(.1,{x:aim.x-p.x,z:aim.z-p.z,dash,skill:g.drones.length>=7||!!g.boss,pulse:g.drones.length>=5||!!g.boss||!!s.raider});
  }
  return {s,g,picks,first,peak};

@@ -1,8 +1,10 @@
-import type {ReactNode,CSSProperties} from 'react';
+import {useState,type ReactNode,type CSSProperties} from 'react';
 import {ArrowRight,RadioTower,ShieldCheck} from 'lucide-react';
 import {gear,type Gear} from '../../engine/watch-campaign';
 import type {WestGate} from '../../engine/watch-remaster';
-import {finalAt,lieutenantAt,type Journal,type Weapon} from '../../engine/watch-shift';
+import {distance} from '../../engine/watch-remaster';
+import {modules,type Module} from '../../engine/watch-arsenal';
+import {weapons,finalAt,lieutenantAt,type Journal,type Weapon} from '../../engine/watch-shift';
 import c from '../../../content/localization/watch-remaster-ko.json';
 import l from '../../../content/localization/watch-legacy-ko.json';
 import s from '../../../content/localization/watch-shift-ko.json';
@@ -11,6 +13,20 @@ import './shift.css';
 export function ShiftBrief({crew,log,start,starter,select,classic,menu}:{
   crew:ReactNode;log:Journal;start:()=>void;starter?:Weapon;select:(w?:Weapon)=>void;classic:()=>void;menu:()=>void
 }){
+  const [open,setOpen]=useState(false);
+  if(open)return <section className="ls-book">
+    <h2>{s.combos}　{log.builds?.length??0}/9</h2>
+    <div><small>{s.collection}</small>{modules.map(m=><b key={m}><Item k={m} row={1}/>{s.kit[m][0]}</b>)}
+      {weapons.map(k=><div key={k}>
+        <b><Item k={k} row={3}/>{s.ultimate[k][0]}</b>
+        {modules.map(m=>{
+          const won=log.builds?.includes(k+'-'+m);
+          return <span key={m} data-won={!!won}>{won?'★ '+s.cleared:s.newPair}</span>;
+        })}
+      </div>)}
+    </div>
+    <button onClick={()=>setOpen(false)}>{s.back}</button>
+  </section>;
   return <section className="wr-brief ls-intro">
     <small><b>{s.tag}</b> {c.sites.harbor[0]}</small>
     <h1>{s.title}</h1>
@@ -25,45 +41,32 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu}:{
       <button className="ls-classic" onClick={classic}>{s.classic}</button>
       <button className="wr-select" onClick={menu}>{c.mission}</button>
     </div>
+    <button className="ls-open" onClick={()=>setOpen(true)}>{s.collection}　{log.builds?.length??0} / 9　›</button>
     <footer>{log.best?s.wins+' '+log.wins.length+'/3　'+c.best+' '+log.best+'　'+s.bestChain+' '+log.chain:s.startHint}</footer>
   </section>;
 }
 const colors={split:'#55f8ff',shield:'#ffc057',boots:'#d6a5ff',boost:'#ff926c',scanner:'#82ffbc',capacitor:'#81bdff'};
-function Diagram({k,special}:{k:Gear;special:boolean}){
-  const ring=(r:number,n:number)=> <g className="ls-spin">
-    <circle cx="90" cy="45" r={r} strokeDasharray="3 4" opacity=".6"/>
-    {Array.from({length:n},(_,i)=><path key={i} transform={'rotate('+360*i/n+' 90 45) translate(90 '+(45-r)+')'} fill="currentColor" d="M-12 5 Q-6 -6 12 -2 L4 3Z"/>)}
-  </g>;
-  return <svg viewBox="0 0 180 90" fill="none" stroke="currentColor" strokeWidth="1.6" aria-hidden="true">
-    {k==='split'?<>
-      <g className="ls-flicker" strokeWidth="3"><path d="M14 54 43 36 39 45 70 27 84 51 84 43 104 60 130 37 127 46 163 23"/>
-      {special&&<path d="M70 27 107 16 101 27 141 15 M104 60 136 73 129 62 168 69"/>}</g>
-      {[[14,54],[70,27],[104,60],[163,23]].map(([x,y])=><circle key={x} cx={x} cy={y} r="6" fill="white"/>)}
-    </>:k==='boots'?<>
-      <path d="M6 55 84 26 61 44 139 22 34 71 56 53Z" fill="currentColor"/>
-      {[0,1,2].map(i=><circle key={i} cx={55+i*45} cy={55-i*14} r={special?24:15} strokeDasharray="16 4" strokeWidth="3"/>)}
-      <path d="M133 11 169 20 137 40 146 23Z" fill="white"/>
-    </>:k==='shield'?<>{ring(special?21:32,special?4:2)}{special&&ring(39,4)}</>:
-    k==='boost'?[0,1,2].map(i=><path key={i} strokeWidth="6" d={'M'+(19+i*14)+' '+(25+i*19)+'h92l-8 -5m8 5-8 5'}/>):
-    <>{[12,24,38].map(r=><circle key={r} cx="90" cy="45" r={r} strokeDasharray={k==='scanner'?'4 4':'none'}/>)}
-      <path d={k==='scanner'?'M90 45 59 25 90 6Z':'M101 12 70 49H89L79 78 110 40H92Z'} fill="currentColor"/></>}
-    {(k==='shield'||k==='scanner')&&<circle cx="90" cy="45" r="6" fill="white"/>}
-  </svg>;
+function Item({k,row}:{k:Gear;row:number}){
+  const column=k==='split'||k==='boost'?0:k==='shield'||k==='scanner'?1:2;
+  return <i className="ls-art" aria-hidden="true" style={{backgroundPosition:column*50+'% '+[0,33.3,65.6,100][row]+'%'}}/>;
 }
 type Props={g:WestGate};
-export function ShiftDraft({g,pick}:Props&{pick:(k:Gear)=>void}){
+export function ShiftDraft({g,pick,log}:Props&{pick:(k:Gear)=>void;log:Journal}){
   const a=g.shift!;
   return <section className="ls-draft" data-special={a.special}>
     <small><RadioTower size={16}/>{s.tag}　/　LV. {a.level}</small>
-    <h2>{a.special?s.legend:!a.main?s.select:s.upgrade}</h2>
-    <p>{a.special?s.replace:s.pick}</p>
+    <h2>{a.special?s.legend:a.moduleDraft?s.kitTitle:!a.main?s.select:s.upgrade}</h2>
+    <p>{a.special?s.replace:a.moduleDraft?s.kitHint:s.pick}</p>
     <div>{g.choices.map((k,i)=>{
       const n=a.ranks[k],u=a.special?s.ultimate[k as Weapon]:undefined;
-      const name=u?.[0]??s.gear[k][0],stat=u?.[1]??s.gear[k][2]!.replace('{n}',a.stat(k,n+1,g));
-      return <button key={k} data-gear={k} style={{'--arc':colors[k]} as CSSProperties} onClick={()=>pick(k)}>
-        <small>0{i+1}　/　{u?'★ MAX':'LV. '+n+' → '+(n+1)}</small>
-        <Diagram k={k} special={a.special}/>
-        <strong>{name}</strong><b>{stat}</b><span>{u?.[2]??s.gear[k][1]}</span>
+      const kit=a.moduleDraft?s.kit[k as Module]:undefined;
+      const row=u?3:kit?1:weapons.some(w=>w===k)?0:2;
+      const achieved=a.moduleDraft&&log.builds?.includes(a.main+'-'+k)||a.special&&log.builds?.includes(k+'-'+a.arsenal.module);
+      const name=kit?.[0]??u?.[0]??s.gear[k][0],stat=kit?.[1]??u?.[1]??s.gear[k][2]!.replace('{n}',a.stat(k,n+1,g));
+      return <button key={k} data-gear={k} data-art={row} style={{'--arc':colors[k]} as CSSProperties} onClick={()=>pick(k)}>
+        <small>0{i+1}　/　{achieved?'✓ '+s.cleared:u?'★ MAX':kit?s.slot:'LV. '+n+' → '+(n+1)}</small>
+        <Item k={k} row={row}/>
+        <strong>{name}</strong><b>{stat}</b><span>{kit?.[2]??u?.[2]??s.gear[k][1]}</span>
         {u&&a.main&&<small>{a.main===k?s.focus+' +'+n*5+'%':s.gear[a.main][0]+' '+Math.min(2,a.ranks[a.main])+' '+s.keep}</small>}
       </button>;
     })}</div>
@@ -72,14 +75,16 @@ export function ShiftDraft({g,pick}:Props&{pick:(k:Gear)=>void}){
 
 export function ShiftHud({g}:Props){
   const a=g.shift!,m=a.mark,r=a.raider;
+  const h=a.arsenal,leader=g.drones.find(d=>d.special&&d.special!=='shard');
   const alert=m?(g.time<m.lock?s.bait:s.dodge)+' '+(m.impact-g.time).toFixed(1):'';
   const fresh=g.effects.find(e=>e.kind==='rescue'||e.kind==='switch');
   const countdown=a.miniDone?s.finalIn+' '+Math.ceil(finalAt-g.time):s.miniIn+' '+Math.ceil(lieutenantAt-g.time);
-  const order=alert||(g.time<a.counterUntil?s.counter:r?s.raid:g.shields?s.guard:g.boss?
+  const offer=a.canCall(g);
+  const order=alert||(offer&&distance(g.player,a.callPoint)<1.55?s.pay:h.surgeUntil>g.time?s.blocked:g.time<a.counterUntil?s.counter:r?s.raid:leader?.special==='sniper'&&leader.aim?s.sniper:h.jammed?s.jammer:g.shields?s.guard:g.boss?
     (g.weak>0?s.break:g.time<g.alertUntil&&g.attackName?c.moves[g.attackName]:g.broken?s.tip:g.partSide===1?l.partRight:l.partLeft):
     fresh?(fresh.kind==='rescue'?s.shield:s.repairOn):g.objective==='exit'?s.evac:
     g.rescue==='escort'?s.carry:g.showWorker?s.fetch:g.showPanel?s.repair:
-    !a.main?s.collect:a.won?s.evac:countdown+s.seconds);
+    h.hotUntil-g.time>7.5?s.overdrive:offer&&g.time%12<4?s.call:h.cores.length?s.drops:leader?.special==='splitter'?s.splitter:!a.main?s.collect:a.won?s.evac:countdown+s.seconds);
   return <>
     <div className="wr-order ls-order" data-alert={m?g.time<m.lock?'bait':'leave':r?'raid':''}>
       {g.boss&&<b>{a.final?s.boss:s.mid}</b>}{order}
@@ -91,7 +96,8 @@ export function ShiftHud({g}:Props){
       <progress aria-label={s.xp} max={a.need||1} value={a.goalMet?1:a.xp}/>
       {a.main&&<strong>{a.legend?'★ '+s.ultimate[a.legend][0]:s.gear[a.main][0]+' '+a.ranks[a.main]}</strong>}
       {a.secondary&&<span>+ {s.gear[a.secondary][0]} {a.ranks[a.secondary]}</span>}
-      {a.focus>0&&<span>{s.focus} +{a.focus}%</span>}
+      {h.module&&<span>{s.kit[h.module][0]} {h.upgraded?'★':''}</span>}
+      {h.module&&<span>{s.core} {h.available}{h.upgraded?'':'/3'} {h.hotUntil>g.time?' ×2':''}</span>}
       {a.rush&&<em>{s.surge} ×1.66</em>}
     </aside>
   </>;
@@ -103,7 +109,8 @@ export function ShiftReport({g,paused,back,go,log}:Props&{paused:boolean;back:()
     <small>{s.title}　/　{c.crew[g.operator][0]}　LV.{a.level}</small>
     <h2>{paused||g.status==='active'?c.pause:c[g.status]}</h2>
     <p>{c.score} {g.score}　{c.count} {g.kills}　{s.bestChain} {a.peak}</p>
-    <p>{s.stopped} {a.stops}　{s.assists} {a.deflected}　{s.hit} {g.hits}</p>
+    <p>{a.early?s.summoned+' · ':''}{s.stopped} {a.stops}　{s.assists} {a.deflected}　{s.hit} {g.hits}</p>
+    {a.arsenal.module&&<p>{s.kit[a.arsenal.module][0]} · {s.hits} {a.arsenal.hits}　{s.core} {a.arsenal.recovered}　{s.collection} {log.builds?.length??0}/9</p>}
     {a.legend&&<p className="wr-stars">★ {s.ultimate[a.legend][0]}　{s.legendTime} {Math.floor(g.time-a.legendAt)}{s.seconds}　{s.after} {a.legendKills}</p>}
     {paused?<><p>{s.brief}<br/>{s.defend} · {s.tip}</p>
       <p>{gear.filter(k=>a.ranks[k]).map(k=>s.gear[k][0]+' '+a.ranks[k]).join(' · ')}</p></>:

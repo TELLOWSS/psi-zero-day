@@ -1,3 +1,4 @@
+import type {Special} from './watch-arsenal';
 import type {Shift} from './watch-shift';
 import {advanceZone,incident,inside,type Zone,readLegacy,rank,finaleOpen,type Legacy} from './watch-legacy';
 import {bossPattern,capacity,maxWarnings,sortie,type Pattern,type Role} from './watch-encounters';
@@ -6,11 +7,11 @@ import {challenge,defaultLoadout,finalEvolution,type Loadout,draft,evolution,mas
 export interface Point {x:number; z:number}
 export interface Command extends Point {dash:boolean; pulse:boolean;skill?:boolean}
 export interface Flyer extends Point {id:number; heavy:boolean; hp:number; cooldown:number; hit:number;
-  relayGuard?:boolean; role?:Role; aim?:Point; windup?:number; frozen?:number
+  special?:Special;relayGuard?:boolean; role?:Role; aim?:Point; windup?:number; frozen?:number
 }
 interface Strike extends Point {delay:number; radius:number; duration:number; source?:'mortar'|'boss'|'site'}
 export interface Cue extends Point {
-  kind:'beam'|'burst'|'hit'|'dash'|'pulse'|'aid'|'power'|'alarm'|'strike'|'clear'|'rescue'|'switch'|'crisis'|'guard'|'link'|'trace'|'support'|'skill'|'incident'|'break'|'arrival'|'finish'|'research';
+  kind:'rail'|'salvo'|'beam'|'burst'|'hit'|'dash'|'pulse'|'aid'|'power'|'alarm'|'strike'|'clear'|'rescue'|'switch'|'crisis'|'guard'|'link'|'trace'|'support'|'skill'|'incident'|'break'|'arrival'|'finish'|'research';
   time:number; from?:Point;
 }
 export const gate={x:0,z:-9};
@@ -229,7 +230,7 @@ export class WestGate {
     return this.boss?[this.boss]:this.objective==='exit'?[gate]:[];
   }
   get score(){
-    if(this.shift)return Math.round(this.rules.reward*(this.kills*10+this.shift.stops*500+this.shift.peak*5+this.shift.deflected*100+
+    if(this.shift)return Math.round(this.rules.reward*(this.kills*10+this.shift.arsenal.recovered*350+this.shift.stops*500+this.shift.peak*5+this.shift.deflected*100+
       (this.status==='clear'?2000+Math.ceil(this.limit-this.time)*15+this.player.hp*4:0)));
     const objectives=this.wave*500+(this.rescue==='safe'?600:0)+(this.switched?400:0);
     const bonus=this.status==='clear'?Math.ceil(totalTime-this.time)*10+this.player.hp*5:0;
@@ -266,9 +267,10 @@ export class WestGate {
       const outer=this.drones.filter(d=>!d.heavy&&d.hp>0)
         .sort((a,b)=>distance(b,this.player)-distance(a,this.player));
       for(const d of outer.slice(0,2)){
-        d.relayGuard=true;d.aim=undefined;d.role='armor';d.hp=14;
+        d.relayGuard=true;d.special=undefined;d.aim=undefined;d.role='armor';d.hp=14;
       }
     }
+    this.shift?.arsenal.counter(this);
     this.cue('crisis',this.player);
   }
   private warn(p:Point,radius:number,duration:number,source:Strike['source']='site'){
@@ -393,7 +395,7 @@ export class WestGate {
   private attack(d:Flyer){
     const phase=this.secondPhase,center=this.player;
     const base=bossPattern(this.site,this.difficulty,this.pattern,this.seed,phase);
-    const move=this.shift?.final&&this.intense&&this.pattern%(this.difficulty==='extreme'?2:4)===1?
+    const move=this.shift?.final&&this.difficulty!=='story'&&this.pattern%(this.difficulty==='extreme'?2:this.intense?4:5)===1?
       (center.moving?'trail':'fan'):base;
     this.attackName=move;
     const angle=this.index*Math.PI/6+this.pattern++*Math.PI/2;
@@ -573,6 +575,7 @@ export class WestGate {
       if(this.halted)continue;
       d.cooldown-=dt;
       if(this.shift?.raider===d)this.shift.advanceRaider(this,d,dt);
+      else if(d.special&&this.shift)this.shift.arsenal.advance(this,d,dt,r);
       else this.pursue(d,dt,r);
     }
     this.drones=this.drones.filter(d=>d.hp>0);
