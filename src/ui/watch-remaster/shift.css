@@ -151,3 +151,10 @@
 
 .wr .ls-field-support{width:fit-content;color:#d7eee9;border-inline-start:2px solid #73d0c5;padding-inline-start:5px}
 .wr .ls-field-support[data-fired=true]{font-weight:800;color:#071b20;background:#8be3d6;text-shadow:none;padding:3px 6px}
+.wr .ls-order[data-sortie-order=true]{color:#ffecbc;border-color:#ffd583;background:#21182bef;font-variant-numeric:tabular-nums}
+.wr .wr-marker[data-sortie]{color:#d9b5ff;background:#210d36ed;padding:4px 7px;border-radius:3px;box-shadow:0 3px 12px #0009;z-index:2}
+.wr .wr-marker[data-sortie=salvo]{color:#ffca75;background:#311907ef}
+.wr .wr-marker[data-sortie=guard]{color:#7affcc;background:#042620ef}
+.wr .wr-marker[data-sortie=circuit]{color:#75faff;background:#032335ef}
+.wr .wr-marker[data-sortie] progress{accent-color:currentColor}
+.wr .wr-marker[data-sortie][data-near=true]{border-width:2px}

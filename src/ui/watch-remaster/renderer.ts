@@ -81,7 +81,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const feet=shadow(2.38),cast=shadow(1.25);
   cast.scale.y=2.45;cast.rotation.z=-.35;cast.material.opacity=.72;
   const field=fieldFx(scene,site),guide=wayfinder(scene);
-  const shiftView=shiftEffects(scene),counterView=counterFx(scene,reduced);
+  const shiftView=shiftEffects(scene,reduced),counterView=counterFx(scene,reduced);
   const rig=machine(site),hardware=equipment(scene);
   const extra=district?districtView(scene,district,rig.arm):undefined;
   const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.61);
@@ -303,8 +303,14 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       const e=cues[i];if(!e||e.kind==='alarm'||e.kind==='wave')return;
       const age=g.time-e.time;
       const laser=e.kind==='beam'||e.kind==='return',strike=e.kind==='strike',shock=e.kind==='pulse'||e.kind==='skill'||e.kind==='finish'||e.kind==='research';
-      const c=e.kind==='break'||e.kind==='finish'?amber:strike||e.kind==='hit'?red:e.kind==='burst'||e.kind==='power'?amber:ice;
-      if(strike||laser||e.kind==='burst')for(let j=0;j<(laser?9:36);j++)spark(e.x,laser?1.2:.5,e.z,age,j);
+      const air=e.kind==='airstrike';
+      const c=air||e.kind==='break'||e.kind==='finish'?amber:strike||e.kind==='hit'?red:e.kind==='burst'||e.kind==='power'?amber:ice;
+      if(air||strike||laser||e.kind==='burst')for(let j=0;j<(laser?9:36);j++)spark(e.x,laser?1.2:.5,e.z,age,j);
+      if(air&&age<.28){
+        beam.visible=true;beam.position.set(e.x,5,e.z);beam.quaternion.identity();
+        const width=(reduced?3:9)*(1-age/.28);
+        beam.scale.set(width,10,width);beam.material.color.setHex(amber);beam.material.opacity=.92;
+      }
       if(laser&&age<.137){
         const end=v.set(e.x,g.boss&&Math.hypot(e.x-g.boss.x,e.z-g.boss.z)<.55?2.1:1.17,e.z);
         beam.visible=true;
