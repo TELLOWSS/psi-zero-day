@@ -1,3 +1,5 @@
+import guardCopy from '../../content/localization/guard-breakwater-ko.json';
+import './guard-remaster/entry.css';
 import {useState,type ReactNode} from 'react';
 import {useDialogFocus} from './useDialogFocus';
 import type {EndgameHomeStatus} from '../app/endgame-home';
@@ -37,6 +39,7 @@ export interface ReignitionTitleProps {
  readonly onMap?:()=>void;
  readonly onGuard?:()=>void;
  readonly onWatch?:()=>void;
+ readonly onGuardRemaster?:()=>void;
  readonly onWatchRemaster?:()=>void;
  readonly onStory:()=>void;
  readonly onGuide:()=>void;
@@ -182,6 +185,9 @@ export function ReignitionTitle(props:ReignitionTitleProps){
        <span className="rg-hero-record-label">{status.veteran?'VETERAN RECORD SYNCED':'NEW OPERATOR'}</span>
       </div>
       {theme==='cinematic'?<div className="rg-film-actions">
+       {props.onGuardRemaster&&<button type="button" className="psi-cinematic-entry bt-entry" onClick={props.onGuardRemaster}>
+        {guardCopy.entry} <svg aria-hidden="true" viewBox="0 0 31 15" fill="none"><path d="M1 7.5h28m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.5"/></svg>
+       </button>}
        {props.onWatchRemaster&&<button type="button" className="psi-cinematic-entry rg-remaster-entry" onClick={props.onWatchRemaster}>
         시그널 워치 리마스터 <svg aria-hidden="true" viewBox="0 0 31 15" fill="none"><path d="M1 7.5h28m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.5"/></svg>
        </button>}

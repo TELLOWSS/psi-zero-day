@@ -54,6 +54,7 @@ const loadEpisode02Cinema = () => import('./Episode02Cinema');
 const Episode02Cinema = lazy(() => loadEpisode02Cinema().then(module=>({default:module.Episode02Cinema})));
 const loadPlayableEpisode = () => import('./PlayableEpisode');
 const PlayableEpisode = lazy(() => loadPlayableEpisode().then(module => ({ default: module.PlayableEpisode })));
+const GuardRemaster=lazy(()=>import('./guard-remaster/GuardRemaster').then(mod=>({default:mod.GuardRemaster})));
 const loadDefenseGame = () => import('./DefenseGame');
 const DefenseGame = lazy(() => loadDefenseGame().then(module => ({ default: module.DefenseGame })));
 const loadSurvivorsGame = () => import('./PatrolSurvivorsGame');
@@ -172,6 +173,7 @@ export function GameShell({ session }: { session: EpisodeSession }) {
   const [chapterGateOpen,setChapterGateOpen]=useState(false);
   const [inDefense, setInDefense] = useState(false);
   const [inSurvivors, setInSurvivors] = useState(false);
+  const [directGuard,setDirectGuard]=useState(()=>typeof location!=='undefined'&&new URLSearchParams(location.search).get('guard')==='remaster');
   const [directWatch,setDirectWatch]=useState(()=>typeof location!=='undefined'&&new URLSearchParams(location.search).get('watch')==='remaster');
   const [survivorsLoading, setSurvivorsLoading] = useState(false);
   const enterSurvivors = useCallback(() => {
@@ -261,6 +263,12 @@ export function GameShell({ session }: { session: EpisodeSession }) {
     setInGame(true);
   };
 
+  if(directGuard)return <Suspense fallback={<GameplayChunkFallback/>}><GuardRemaster muted={audioMuted} close={()=>{
+    const url=new URL(location.href);
+    url.searchParams.delete('guard');
+    history.replaceState(history.state,'',url);
+    setDirectGuard(false);
+  }}/></Suspense>;
   if(directWatch)return <WatchRemaster muted={audioMuted} close={()=>{
     const url=new URL(location.href);
     url.searchParams.delete('watch');
@@ -345,17 +353,19 @@ export function GameShell({ session }: { session: EpisodeSession }) {
     onNewGame={newGame}
     onDefense={scenarioId => openDefense(scenarioId ?? null)}
     onSurvivors={() => setSurvivorsLoading(true)}
+    onGuardRemaster={()=>setDirectGuard(true)}
     onWatchRemaster={() => setDirectWatch(true)}
   />;
 }
 
-export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors, onWatchRemaster }: {
+export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors, onWatchRemaster, onGuardRemaster }: {
   session: EpisodeSession;
   onPlay: () => void;
   onNewGame: () => void;
   onDefense?: (scenarioId?: string | null) => void;
   onSurvivors?: () => void;
   onWatchRemaster?: () => void;
+  onGuardRemaster?: () => void;
 }) {
   const snapshot = useSyncExternalStore(session.subscribe, session.getSnapshot, session.getSnapshot);
   const saveHealth=useSyncExternalStore(subscribeEpisodeSaveHealth,readEpisodeSaveHealth,()=> 'ok' as const);
@@ -416,6 +426,7 @@ export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors, on
     onMap={()=>setPage('map')}
     onGuard={onDefense?()=>onDefense('guard-campaign'):undefined}
     onWatch={onSurvivors}
+    onGuardRemaster={onGuardRemaster}
     onWatchRemaster={onWatchRemaster}
     onStory={onPlay}
     restartVisible={snapshot.phase!=='start'||saveHealth==='preserved'}
