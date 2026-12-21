@@ -26,7 +26,7 @@ try{
    await page.waitForFunction(({asset,naturalWidth,naturalHeight})=>{
     const art=document.querySelector('[data-home-season="winter-shift"] .rg-story-keyart');
     return art?.complete&&art.naturalWidth===naturalWidth&&art.naturalHeight===naturalHeight&&
-      new URL(art.currentSrc).pathname==='/assets/branding/zero-day-winter-shift/'+asset+'.webp';
+      new URL(art.currentSrc).pathname==='/assets/branding/zero-day-winter-shift-ridgeline/'+asset+'.webp';
    },width<=670&&height>width
      ? {asset:'portrait',naturalWidth:730,naturalHeight:874}
      : {asset:'wide',naturalWidth:1536,naturalHeight:1024});

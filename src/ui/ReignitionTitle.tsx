@@ -12,7 +12,7 @@ import './psi-experience-ui.css';
 import './watch-cinematic-entry.css';
 import './zero-day-winter-shift.css';
 
-const WINTER_HERO = '/assets/branding/zero-day-winter-shift';
+const WINTER_HERO = '/assets/branding/zero-day-winter-shift-ridgeline';
 
 export const HOME_THEMES=[
  {id:'cinematic',label:'A · 시네마틱',subtitle:'리바이벌'},
