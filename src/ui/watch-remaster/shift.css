@@ -136,8 +136,18 @@
 }
 
 .wr .ls-intro[data-expedition=true] .ls-cinematic-title{opacity:.84}
-.wr .wr-marker[data-checkpoint=true]{border-color:#ffe398;color:#fff3c9;background:#29220de8}
-.wr .wr-marker[data-checkpoint=true] progress{accent-color:#ffe398}
+.wr .wr-marker[data-checkpoint=true]{display:grid;justify-items:center;gap:2px;z-index:3;white-space:normal;text-align:center;width:146px;line-height:1.32;padding:5px 3px;border:1px solid #ffc842;border-top-width:3px;color:#ffda78;background:#1d1709ed;box-shadow:0 4px 12px #0007;--wf-safe:179px}
+.wr [data-checkpoint=true] span{font-size:11px;letter-spacing:-.035em}
+.wr [data-checkpoint=true] strong{display:flex;align-items:center;gap:5px;font-size:13px;color:white}
+.wr .wr-marker[data-ready=true]{color:#71ffd3;border-color:#39ffb5;background:#032a23f2}
+.wr .wr-marker[data-checkpoint=true] progress{accent-color:currentColor}
+@media(max-width:700px),(max-height:540px){
+ .wr .wr-marker[data-checkpoint=true]{--wf-safe:153px;width:143px;padding:2px 1px}
+ .wr [data-checkpoint=true] strong{font-size:12px}
+}
+@media(max-height:440px){
+ .wr .wr-marker[data-checkpoint=true]{--wf-safe:126px}
+}
 
 .wr .ls-field-support{width:fit-content;color:#d7eee9;border-inline-start:2px solid #73d0c5;padding-inline-start:5px}
 .wr .ls-field-support[data-fired=true]{font-weight:800;color:#071b20;background:#8be3d6;text-shadow:none;padding:3px 6px}

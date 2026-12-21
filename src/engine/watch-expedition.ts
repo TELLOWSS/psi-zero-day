@@ -17,7 +17,14 @@ export const expeditionRoutes:Readonly<Record<ExpeditionSite,readonly Milestone[
   offshore:[node(-8,4,'visit',6),node(0,0,'window',34,.8),node(7,-5,'visit',63)],
 };
 
-export const expeditionGateOpen=(time:number)=>time%8<4.6;
+const cycle=8,openFor=4.6;
+export const expeditionGateOpen=(time:number)=>time%cycle<openFor;
+export function milestoneState(node:Milestone,p:Point,time:number){
+  const distance=Math.hypot(node.x-p.x,node.z-p.z);
+  const opensIn=Math.max(0,node.opens-time);
+  const wait=node.action==='window'&&!expeditionGateOpen(time)?cycle-time%cycle:0;
+  return {distance,inside:distance<=node.radius+1e-8,opensIn,wait};
+}
 type Tick={position:Point;moving:boolean;dash:boolean;pulse:boolean;time:number;dt:number};
 export class ExpeditionRoute{
   index=0;
@@ -29,8 +36,9 @@ export class ExpeditionRoute{
   get complete(){return this.index===this.steps.length}
   tick({position,moving,dash,pulse,time,dt}:Tick){
     const active=this.active;
-    if(!active||time<active.opens)return false;
-    if(Math.hypot(active.x-position.x,active.z-position.z)>active.radius){
+    if(!active)return false;
+    const {inside,opensIn,wait}=milestoneState(active,position,time);
+    if(!inside||opensIn||wait){
       this.progress=0;return false;
     }
     let confirmed=false;
@@ -40,7 +48,7 @@ export class ExpeditionRoute{
       case 'pulse':confirmed=pulse;break;
       case 'hold':
       case 'window': {
-        if(moving||(active.action==='window'&&!expeditionGateOpen(time))){this.progress=0;return false}
+        if(moving||dash){this.progress=0;return false}
         this.progress+=Math.max(0,Math.min(dt,.15));
         confirmed=this.progress+1e-6>=(active.seconds??0);
       }

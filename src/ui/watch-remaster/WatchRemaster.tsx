@@ -7,8 +7,9 @@ import {localDirection,restoreView,nextView} from './camera';
 import {Camera,Rotate3D} from 'lucide-react';
 import lens from '../../../content/localization/watch-field-ko.json';
 import {Shift,journal,saveShift,type Weapon} from '../../engine/watch-shift';
-import {shiftJournalKey} from '../../engine/watch-expedition';
-import {ShiftBrief,ShiftDraft,ShiftHud,ShiftReport,expeditionHint} from './LastShift';
+import routeCopy from '../../../content/localization/watch-expedition-ko.json';
+import {shiftJournalKey,milestoneState} from '../../engine/watch-expedition';
+import {ShiftBrief,ShiftDraft,ShiftHud,ShiftReport,expeditionAction} from './LastShift';
 import shiftText from '../../../content/localization/watch-shift-ko.json';
 import l from '../../../content/localization/watch-legacy-ko.json';
 import {Archive,Report} from './Legacy';
@@ -309,11 +310,18 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
   const linked=g.machinery&&g.switched;
   const warning=g.machinery?.front&&!linked?data.danger+' '+(g.machinery.front.until-g.time).toFixed(1):'';
   const trick=[data.device,data.effect],tip=pad?(pad.step?lens.second:lens[op.rule.trigger]):'';
-  const advice=pad?trick[0]+' · '+tip:action?trick[1]:undefined;
-  const side:{point:Point;label:string}[]=[];
+  const bonus=(g.expedition?routeCopy.bonus+' · ':'')+trick[0];
+  const advice=pad?bonus+' · '+tip:action?trick[1]:undefined;
+  const side:{point:Point;label:string;hint?:string}[]=[];
   const route=g.expedition, checkpoint=route?.active;
-  if(checkpoint)side.push({point:checkpoint,label:expeditionHint(g)});
-  if(pad)side.push({point:pad,label:trick[0]+' '+Math.ceil(pad.until-g.time)+lens.time});
+  const guide=checkpoint&&milestoneState(checkpoint,g.player,g.time);
+  if(checkpoint&&guide&&route){
+    const name=routeCopy.sites[route.site].steps[route.index];
+    const hint=guide.inside?(guide.opensIn?routeCopy.arrived+' · ':'')+expeditionAction(g):
+      routeCopy.distance.replace('{n}',guide.distance.toFixed(1));
+    side.push({point:checkpoint,label:routeCopy.required+' '+(route.index+1)+'/'+route.steps.length+' · '+name,hint});
+  }
+  if(pad)side.push({point:pad,label:bonus+' '+Math.ceil(pad.until-g.time)+lens.time});
   if(g.shift?.canCall(g))side.push({point:g.shift.callPoint,label:shiftText.summon});
   const core=g.shift?.arsenal.cores[0];
   if(core&&!g.shift?.raider)side.push({point:core,label:shiftText.core+' '+Math.ceil(core.until-g.time)+'s'});
@@ -391,11 +399,22 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
           g.skillTime>0?l.skill[g.operator][0]+' '+g.skillTime.toFixed(1):
           g.effects.some(e=>e.kind==='trace')?g.machinery?story.link:l.discovered:
           (g.finale?l.crisis+' '+g.crises+'/6　':'')+(g.zone?l.incident[g.zone.site]:'')}</div>}
-      {side.map(({point,label},i)=>{
+      {side.map(({point,label,hint},i)=>{
         const pos=view.current!.project(point);
-        return <div key={i} data-pad={point===pad} data-checkpoint={point===checkpoint} data-call={point===g.shift?.callPoint} data-core={point===core} data-raid={label===shiftText.raider} className={'wr-marker wr-side'+(label===l.record?' wl-trace':'')} style={{left:pos.x+'%',top:'max('+pos.y+'%, var(--wf-safe))'}}>
+        if(point===checkpoint&&guide&&route){
+          const dx=point.x-g.player.x,dz=point.z-g.player.z;
+          const angle=Math.atan2(dz,dx)+view.current!.yaw;
+          const top=guide.inside?'36%':'calc('+pos.y+'% - 44px)';
+          return <div key="checkpoint" className="wr-marker wr-side" data-checkpoint="true"
+            data-inside={guide.inside} data-ready={guide.inside&&!guide.wait&&!guide.opensIn} data-step={route.index}
+            style={{left:'clamp(78px,'+(guide.inside?50:pos.x)+'%,100% - 78px)',top:'clamp(var(--wf-safe),'+top+',100% - 115px)'}}>
+            <span>{label}</span>
+            <strong>{!guide.inside&&<ArrowRight size={16} style={{transform:'rotate('+angle+'rad)'}}/>}{hint}</strong>
+            {checkpoint.seconds&&<progress aria-label={label} value={route.progress} max={checkpoint.seconds}/>}
+          </div>;
+        }
+        return <div key={i} data-pad={point===pad} data-call={point===g.shift?.callPoint} data-core={point===core} data-raid={label===shiftText.raider} className={'wr-marker wr-side'+(label===l.record?' wl-trace':'')} style={{left:pos.x+'%',top:'max('+pos.y+'%, var(--wf-safe))'}}>
           {pos.off?<ChevronRight size={15} style={{transform:'rotate('+pos.angle+'rad)'}}/>:<Shield size={14}/>}{label}
-          {point===checkpoint&&checkpoint?.seconds&&<progress value={route?.progress??0} max={checkpoint.seconds}/>}
           {pad&&point===pad&&op.rule.trigger==='hold'&&<progress value={pad.hold} max={.75}/>}
           {point===g.shift?.callPoint&&<progress value={g.shift.callProgress} max={1}/>}
         </div>;

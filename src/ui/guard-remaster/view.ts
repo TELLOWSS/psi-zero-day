@@ -80,6 +80,10 @@ export function battlefield(canvas:HTMLCanvasElement,g:Breakwater,reduced:boolea
     const fill=bar(hot,1);
     return {body,marker,health,fill,foot:shadow(1.94),lamp:glow(hot,1.52)};
   });
+  const rotors=new T.InstancedMesh(new T.BoxGeometry(.377,.026,.049),
+    new T.MeshPhongMaterial({color:0xafbcc9,shininess:48}),pool.length*8);
+  rotors.frustumCulled=false;scene.add(rotors);
+  const blade=new T.Object3D();
   // Fixed pools keep cadence stable even while lightning chains and a salvo overlap.
   const flash=new T.PointLight(0xff7032,0,5);
   scene.add(flash);
@@ -102,7 +106,7 @@ export function battlefield(canvas:HTMLCanvasElement,g:Breakwater,reduced:boolea
   scene.traverse(obj=>{
     if(obj instanceof T.Mesh && obj.material instanceof T.MeshPhongMaterial && !obj.material.map){
       const m=obj.material;
-      m.map=art.armor;m.color.setScalar(1.82);
+      m.flatShading=false;m.map=art.armor;m.color.setScalar(1.82);
       m.specular.setHex(0x73919e);m.shininess=46;
       if(!reduced){m.bumpMap=art.armor;m.bumpScale=.026}
     }
@@ -168,7 +172,7 @@ export function battlefield(canvas:HTMLCanvasElement,g:Breakwater,reduced:boolea
           T.MathUtils.smoothstep(1.97-across,0,1.3)*(1-ahead/8));
       }
       lift+=(obstruction*3.8-lift)*k;
-      const distance=vertical&&g.boss?1.46:1;
+      const distance=vertical&&g.boss?1.46:lead&&!g.boss&&!vertical?.84:1;
       chase.position.set(look.x+4.62*distance,3.04+(vertical?.71:0)+lift,look.z+5.51*distance);
       chase.lookAt(look);
       chase.updateMatrixWorld();
@@ -204,7 +208,7 @@ export function battlefield(canvas:HTMLCanvasElement,g:Breakwater,reduced:boolea
       zone.visible=!!p?.gun;
       if(p?.gun){zone.position.set(p.x,.23,p.z);zone.scale.setScalar(g.radius(p.gun));zone.material.color.setHex(paint[p.gun.type])}
     }
-    optics.visible=false;
+    optics.visible=false;rotors.count=0;
     pool.forEach(({body,marker,health,fill,foot,lamp},i)=>{
       const d=g.enemies[i];
       for(const model of body)model.visible=false;
@@ -221,17 +225,33 @@ export function battlefield(canvas:HTMLCanvasElement,g:Breakwater,reduced:boolea
         optics.position.set(d.x+Math.sin(d.yaw)*size*.83,y+.1,d.z+Math.cos(d.yaw)*size*.83);
         optics.material.opacity=.8+.19*Math.cos(t*4);
       }
-      if(boss)model.children.forEach((o,j)=>{if(o.name==='leg')o.rotation.x=Math.sin(g.time*5+j*Math.PI)*.32});
+      if(boss)model.children.forEach((leg,j)=>{
+        if(leg.name!=='leg')return;
+        const stride=reduced||d.stun?0:g.time*5+j*Math.PI;
+        leg.rotation.x=Math.sin(stride)*.31;
+        leg.rotation.z=Math.sign(leg.position.x)*Math.max(0,Math.cos(stride)-.3)*(reduced||d.stun?0:.26);
+      });
+      if(d.kind==='carrier')model.getObjectByName('radar')!.rotation.y=d.stun?0:t*3;
+      if(d.kind==='scout'||d.kind==='carrier'){
+        model.updateMatrix();
+        for(const s of [-1,1])for(const k of [-1,1])for(let j=0;j<2;j++){
+          blade.position.set(s*.62,.19,k*.36);
+          blade.rotation.y=(d.stun?0:s*k*t*24)+j*Math.PI/2;
+          blade.updateMatrix();blade.matrix.premultiply(model.matrix);
+          rotors.setMatrixAt(rotors.count++,blade.matrix);
+        }
+      }
       const c=d.stun?0xffffff:d.slow?0x7affbf:d.guarded?gold:cloak?0xed86ff:hot;
       marker.position.set(d.x,.213,d.z);marker.material.color.setHex(c);
       marker.scale.setScalar(size*.68);marker.material.opacity=.9;
       lamp.position.set(d.x,y+.22,d.z);lamp.material.color.setHex(d.flash?0xffffff:c);
       lamp.scale.setScalar((d.flash?2.8:1.35)*size);
       foot.position.set(d.x,.194,d.z);foot.scale.setScalar(size*1.53);
-      health.position.set(d.x,y+size*.88,d.z);health.quaternion.copy(track?chase.quaternion:camera.quaternion);
+      health.position.set(d.x,y+size*(d.kind==='carrier'?1.48:armor?1.26:1),d.z);health.quaternion.copy(track?chase.quaternion:camera.quaternion);
       health.scale.setScalar(boss?2.6:1);health.visible=!boss;
       fill.scale.x=Math.max(0,d.hp/d.max);fill.position.x=(fill.scale.x-1)*.5;fill.material.color.setHex(c);
     });
+    rotors.instanceMatrix.needsUpdate=true;
     let n=0;
     const cues=g.events.filter(e=>g.time-e.t<.72).slice(-effects.length);
     flash.intensity=0;
@@ -292,6 +312,6 @@ export function battlefield(canvas:HTMLCanvasElement,g:Breakwater,reduced:boolea
         materials.add(o.material);
       }
     });
-    art.dispose();bits.dispose();texture.dispose();geo.forEach(m=>m.dispose());materials.forEach(m=>m.dispose());gl.dispose();
+    rotors.dispose();art.dispose();bits.dispose();texture.dispose();geo.forEach(m=>m.dispose());materials.forEach(m=>m.dispose());gl.dispose();
   }};
 }

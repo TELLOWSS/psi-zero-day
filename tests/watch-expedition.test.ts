@@ -3,7 +3,7 @@ import {expect,it} from 'vitest';
 import {WestGate,gate,distance} from '../src/engine/watch-remaster';
 import {Shift,type Weapon} from '../src/engine/watch-shift';
 import {type Difficulty} from '../src/engine/watch-campaign';
-import {ExpeditionRoute,shiftJournalKey,type ExpeditionSite} from '../src/engine/watch-expedition';
+import {milestoneState,expeditionRoutes,ExpeditionRoute,shiftJournalKey,type ExpeditionSite} from '../src/engine/watch-expedition';
 function play(seed:number,weapon:Weapon,difficulty:Difficulty,site:Mission){
  const s=new Shift(seed),g=new WestGate(terrain(site),seed,{}, {operator:'player',difficulty},undefined,false,s,site);
  let first=0,picks=0,peak=0;
@@ -113,4 +113,51 @@ it.each(outer)('rescues, connects both switches and defeats the commander in %s'
   expect(s.won).toBe(true);
   expect(g.status).toBe('clear');
   expect(g.time).toBeLessThan(g.limit);
+});
+
+it('matches every objective boundary, opening and action to its guide, including the far edge',()=>{
+ for(const site of Object.keys(expeditionRoutes) as ExpeditionSite[]){
+   const route=new ExpeditionRoute(site);
+   for(const node of route.steps){
+     const position={x:node.x+node.radius,z:node.z};
+     const time=Math.ceil(node.opens/8)*8+1;
+     const input={position,moving:false,dash:node.action==='dash',pulse:node.action==='pulse',dt:.1,time};
+     expect(milestoneState(node,position,time).inside).toBe(true);
+     const outside={...position,x:position.x+.001};
+     expect(milestoneState(node,outside,time).inside).toBe(false);
+     expect(route.tick({...input,time:node.opens-.01})).toBe(false);
+     expect(route.tick({...input,position:outside})).toBe(false);
+     expect(route.active).toBe(node);
+     for(let i=0;i<Math.round((node.seconds??.1)*10);i++)route.tick({...input,time:time+i*.1});
+     expect(route.active).not.toBe(node);
+   }
+   expect(route.complete).toBe(true);
+ }
+});
+
+it('requires a continuous stop after drift, a cancelled dash, leaving the circle or a closed signal',()=>{
+ for(const site of ['tunnel','tower'] as const){
+   const route=new ExpeditionRoute(site);
+   const position=route.active!;
+   const command={position,moving:false,dash:false,pulse:false,time:17,dt:.1};
+   for(const change of [{moving:true},{dash:true},{position:{...position,z:position.z+2}},...(site==='tower'?[{time:21}]:[])]){
+     for(let n=0;n<6;n++)route.tick(command);
+     expect(route.progress).toBeCloseTo(.6);
+     route.tick({...command,...change});
+     expect(route.progress).toBe(0);expect(route.index).toBe(0);
+   }
+ }
+});
+
+it.each([.016,.05,.15])('tunnel entrance and deep relay accept early arrival at %s s per frame',dt=>{
+ const g=new WestGate('tunnel',1,{},undefined,undefined,false,new Shift(1));
+ const route=g.expedition!;
+ for(const [i,node] of route.steps.entries()){
+   Object.assign(g.player,{x:node.x+node.radius-.02,z:node.z});
+   g.time=node.opens-.6;
+   for(let n=0;n<Math.ceil(2.2/dt);n++)g.step(dt,idle);
+   expect(route.index).toBe(i+1);
+   expect(g.showWorker).toBe(i===1);
+ }
+ expect(g.switched).toBe(true);
 });

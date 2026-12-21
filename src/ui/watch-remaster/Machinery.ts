@@ -9,11 +9,18 @@ const half=Math.PI/2;
 export function machine(site:Site){
   const group=new T.Group(),arm=new T.Group(),body=new Parts(),tool=new Parts(),light=new Parts();
   const c=paint[site];
-  body.box(0,0,0,.92,.51,.81,graphite);
-  body.box(0,.26,0,.74,.14,.6,c);
+  body.plate(0,0,0,.92,.51,.81,graphite);
+  body.plate(0,.26,0,.74,.14,.6,c);
   body.box(0,.07,.43,.53,.21,.09,steel);
   light.box(0,.08,.49,.44,.09,.04,red);
   for(const s of [-1,1]){
+    body.plate(s*.341,.176,.297,.259,.31,.427,c,.23,0,-s*.25);
+    body.plate(s*.221,.313,-.098,.231,.151,.62,steel,.11);
+    body.tube(s*.3,.297,-.294,.095,.109,.317,graphite,.18);
+    body.tube(s*.3,.457,-.271,.111,.111,.058,steel,.18);
+    light.tube(s*.3,.493,-.265,.076,.076,.022,red,.18);
+    body.hose([[s*.27,-.043,.39],[s*.476,-.282,.326],[s*.594,-.272,.084],[s*.499,-.104,-.133]],.035,graphite);
+    for(let j=0;j<4;j++)body.box(s*.207,.388-j*.009,-.221+j*.091,.174,.037,.038,graphite);
     body.tube(s*.51,-.14,0,.24,.19,.36,steel);
     body.tube(s*.51,-.31,0,.2,.23,.12,graphite);
     light.tube(s*.51,-.39,0,.18,.14,.035,c);

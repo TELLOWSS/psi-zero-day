@@ -44,6 +44,7 @@ const roles:Role[][]=[
 ];
 const requirements=[3,7,12,17,23,30,36,42,49,53,60,70];
 const raids=[52,108,178,210,242],siege=[48,83,116,175,207,242];
+export const callRadius=1.55,escortRadius=2.1;
 export class Shift{
   readonly limit=shiftLimit;
   readonly callPoint={x:0,z:8.6};
@@ -327,7 +328,7 @@ export class Shift{
     g.wave=t<40?0:t<90?1:t<180?2:3;
     this.surge=Math.max(0,this.surge-dt);
     if(t-this.lastKill>3.2)this.chain=0;
-    if(g.rescue==='escort'&&distance(p,gate)<2.1){
+    if(g.rescue==='escort'&&distance(p,gate)<=escortRadius){
       g.rescue='safe';g.cue('rescue',gate);g.guard=1;this.surge=5;
       p.hp=Math.min(g.maxHP,p.hp+32);
     }
@@ -335,7 +336,7 @@ export class Shift{
     if(this.won&&g.switched&&g.rescue==='safe'){
       this.mark=undefined;this.arsenal.finish();g.drones=[];this.arcs=[];this.fields=[];this.blades=[];return;
     }
-    if(this.canCall(g)&&distance(p,this.callPoint)<1.55&&!p.moving){
+    if(this.canCall(g)&&distance(p,this.callPoint)<=callRadius&&!p.moving&&g.dash<=g.dodgePeriod-.16){
       this.callProgress+=dt/1.5;
       if(this.callProgress>=1){
         this.arsenal.spent+=3;this.callProgress=0;

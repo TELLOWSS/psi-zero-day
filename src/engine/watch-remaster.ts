@@ -26,6 +26,7 @@ export const stations=[
 ] as const;
 export const dock={x:12,z:10};
 export const distance=(a:Point,b:Point)=>Math.hypot(b.x-a.x,b.z-a.z);
+export const contactRadius=1.65;
 export const holdTime=1.2, radius=1.7, dashPeriod=2.6, bossHp=90;
 export const totalTime=120;
 const bound=(v:number,limit:number)=>Math.max(-limit,Math.min(limit,v));
@@ -382,7 +383,7 @@ export class WestGate {
   }
   private siteEvent(dt:number){
     const p=this.player;
-    if(this.showWorker&&this.rescue==='waiting'&&distance(this.worker,p)<1.65){
+    if(this.showWorker&&this.rescue==='waiting'&&distance(this.worker,p)<=contactRadius){
       this.rescue='escort';this.cue('link',p);
     }
     if(this.rescue==='escort'){
@@ -393,7 +394,7 @@ export class WestGate {
       }
     }
     this.machinery?.tick(this);
-    if(this.showPanel&&distance(this.panel,p)<1.65){
+    if(this.showPanel&&distance(this.panel,p)<=contactRadius){
       if(this.machinery&&!this.machinery.linked){this.machinery.link(this);return}
       if(this.machinery)this.machinery.front=undefined;
       this.switched=true;this.hazard=0;if(!this.finale)this.zone=undefined;this.cue('switch',p);
@@ -692,7 +693,7 @@ export class WestGate {
     this.strikes=this.strikes.filter(s=>s.delay>0);
     if(!p.hp)this.status='down';
     else if(this.time>=this.limit)this.status='timeout';
-    else if(this.objective==='exit'&&distance(p,gate)<radius){
+    else if(this.objective==='exit'&&distance(p,gate)<=radius){
       // Resolve the escort after combat and only on a successful extraction.
       if(this.rescue==='escort')this.rescue='safe';
       this.status='clear';this.cue('clear',p);

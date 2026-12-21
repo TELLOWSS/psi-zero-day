@@ -7,7 +7,10 @@ import {chassis,lights} from './HarborMachines';
 import {shiftEffects} from './shift-effects';
 import {machine,equipment} from './Machinery';
 import * as T from 'three';
-import {radius,type Point,type WestGate} from '../../engine/watch-remaster';
+import {brushedAlloy,finishModels} from './Alloy';
+import {wayfinder} from './Wayfinder';
+import {callRadius} from '../../engine/watch-shift';
+import {radius,contactRadius,type Point,type WestGate} from '../../engine/watch-remaster';
 import {sites,type Site,type Operator} from '../../engine/watch-campaign';
 import {maxEscorts,maxWarnings} from '../../engine/watch-encounters';
 import {beacons,drone,officer,ice,amber,red,Parts,rotors} from './models';
@@ -52,7 +55,8 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const idx=sites.indexOf(site);
   fill.color.setHex([0xffbe8d,0xea9053,0xff7fcd,0x6dfc90,0xff692f,0x61baff][idx]!);
   const dock=quay(scene,images[0]!,images[1]!,compact,site,district);
-  const suit=officer(scene,operator),worker=officer(scene),halo=radial();
+  const crew=new T.Group();scene.add(crew);
+  const suit=officer(crew,operator),worker=officer(crew),halo=radial();
   const consoleUnit=new T.Group(),cabinet=new Parts();
   cabinet.box(0,.56,0,.72,1.12,.64,0xe09112);
   cabinet.box(0,1.18,0,.79,.3,.67,0x223248);
@@ -76,11 +80,11 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   }
   const feet=shadow(2.38),cast=shadow(1.25);
   cast.scale.y=2.45;cast.rotation.z=-.35;cast.material.opacity=.72;
-  const field=fieldFx(scene,site);
+  const field=fieldFx(scene,site),guide=wayfinder(scene);
   const shiftView=shiftEffects(scene),counterView=counterFx(scene,reduced);
   const rig=machine(site),hardware=equipment(scene);
   const extra=district?districtView(scene,district,rig.arm):undefined;
-  const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.51);
+  const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.61);
   const friendGlow=glow(ice,1),small=drone();
   const shells={scout:small,lancer:drone(false,false,0,'lancer'),mortar:drone(false,false,0,'mortar'),armor:drone(false,false,0,'armor')};
   const fleet={jammer:chassis('jammer'),splitter:chassis('splitter'),sniper:chassis('sniper'),shard:chassis('shard'),
@@ -88,6 +92,8 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   for(const model of Object.values(fleet)){model.visible=false;scene.add(model)}
   // Keep shared geometry attached to the scene for disposal, never allocate it during a wave.
   for(const shell of Object.values(shells)){shell.visible=false;scene.add(shell)}
+  const alloy=brushedAlloy();
+  finishModels([crew,rig.group,buddy,...Object.values(shells),...Object.values(fleet)],alloy);
   const enemies=Array.from({length:maxEscorts+1},(_,i)=>{
     const heavy=i===maxEscorts,model=heavy?rig.group:small.clone();
     scene.add(model);
@@ -117,8 +123,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     return {group,inner,wash};
   }
   const zones=[zone(ice),zone(amber)];
-  const aidCircle=flat(new T.RingGeometry(1.43,1.5,48),0x92ffa8,.92);
-  const panelCircle=flat(new T.RingGeometry(1.43,1.5,48),0x92ffa8,.92);
+  const aidCircle=flat(new T.RingGeometry(contactRadius-.08,contactRadius,48),0x92ffa8,.92);
+  const panelCircle=flat(new T.RingGeometry(contactRadius-.08,contactRadius,48),0x92ffa8,.92);
+  const callCircle=flat(new T.RingGeometry(callRadius-.08,callRadius,48),0x81fbff,.9);
   const gas=flat(new T.CircleGeometry(3.25,48),0x74ff1f,.38,false);
   const warnings=Array.from({length:maxWarnings},()=>[
     flat(new T.CircleGeometry(1,48),0xff2011,.35,false),
@@ -201,6 +208,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     gas.material.opacity=g.hazard>3?.15:.49;
     rim.position.set(p.x-.89,1.83,p.z-.44);rim.intensity=5+flash*40;
     extra?.(g,reduced?0:t);
+    guide(g,reduced?0:t);
+    callCircle.visible=!!g.shift?.canCall(g);
+    if(g.shift)callCircle.position.set(g.shift.callPoint.x,.075,g.shift.callPoint.z);
     field(g,reduced?0:t);
     dock.update(reduced?0:t,p.x,p.z,flash);
     feet.position.set(p.x,.016,p.z);cast.position.set(p.x-.19,.013,p.z+.45);
@@ -222,7 +232,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       }
       o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=true;
       const y=grounded?.44:kind==='shard'?.38:(d.heavy?2.14:1.16)+.135*Math.sin(t*4+d.id);
-      o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?(g.shift?(g.shift.final?2.42:1.45):2.05):kind==='shard'?.54:d.special?1.4:d===g.shift?.raider?1.36:d.relayGuard?1.24:role==='armor'?1.08:role==='lancer'?.81:.91);
+      o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?(g.shift?(g.shift.final?2.42:1.45):2.05):kind==='shard'?.54:d.special?1.4:d===g.shift?.raider?1.36:d.relayGuard?1.24:role==='armor'?1.08:role==='lancer'?.95:1.06);
       if(d.aim){
         const dx=d.aim.x-d.x,dz=d.aim.z-d.z;
         o.path.visible=true;
@@ -244,7 +254,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         Math.atan2(look.x-d.x,look.z-d.z),grounded?0:.11*Math.sin(t*4+d.id),'YXZ');
       o.disk.position.set(d.x,.019,d.z);o.mark.position.set(d.x,.042,d.z);
       o.mark.scale.setScalar(d.heavy?1.55:.62);
-      o.lamp.position.set(d.x,y,d.z+.18);o.lamp.material.color.setHex(d.hit>0?0xffffff:d.heavy&&g.weak>0?ice:paint);
+      o.lamp.position.set(d.x+Math.sin(o.model.rotation.y)*.41,y,d.z+Math.cos(o.model.rotation.y)*.41);o.lamp.material.color.setHex(d.hit>0?0xffffff:d.heavy&&g.weak>0?ice:paint);
       o.mark.material.color.setHex(d.heavy?(g.weak>0?ice:g.secondPhase?amber:red):paint);
       if(d.heavy){
         // Distance to the camera-to-officer ray at rotor height.
@@ -340,7 +350,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       }
     });
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
-    dock.deck.dispose();images.forEach(tex=>tex.dispose());halo.dispose();
+    dock.deck.dispose();images.forEach(tex=>tex.dispose());halo.dispose();alloy.dispose();
     scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
     gl.dispose();
   }};
