@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // Batch painted parts by articulation, not by paint colour.
 export class Parts {
@@ -9,6 +10,16 @@ export class Parts {
     for(let i=0;i<rgb.length;i+=3)c.toArray(rgb,i);
     g.setAttribute('color',new T.BufferAttribute(rgb,3));
     this.parts.push(g);
+  }
+  // RoundedBoxGeometry is non-indexed. Keep all batches compatible with indexed primitives.
+  plate(x:number,y:number,z:number,w:number,h:number,d:number,c:number,tilt=0,roll=0,turn=0){
+    const shell=new RoundedBoxGeometry(w,h,d,1,Math.min(w,h,d)*.26);
+    shell.setIndex(Array.from({length:shell.getAttribute('position').count},(_,i)=>i));
+    this.add(shell,x,y,z,c,tilt,roll,turn);
+  }
+  hose(points:number[][],size:number,c:number){
+    const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3().fromArray(p)));
+    this.add(new T.TubeGeometry(curve,12,size,6),0,0,0,c);
   }
   box(x:number,y:number,z:number,w:number,h:number,d:number,c:number,tilt=0,roll=0,turn=0){
     this.add(new T.BoxGeometry(w,h,d),x,y,z,c,tilt,roll,turn);

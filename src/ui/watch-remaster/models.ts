@@ -21,7 +21,7 @@ export function officer(parent:T.Object3D,operator?:Operator){
   // Waterproof suit, segmented rescue vest, harness and portable radio.
   suit.oval(0,.07,0,.235,.173,.149,ink);
   suit.tube(0,.34,0,.235,.182,.43,slate);
-  suit.box(0,.405,0,.473,.39,.315,vest);
+  suit.plate(0,.405,0,.473,.39,.315,vest);
   suit.box(0,.22,0,.45,.115,.335,ink);
   suit.box(0,.23,.175,.116,.078,.021,silver);
   suit.box(0,.39,.17,.025,.34,.025,carbon);
@@ -86,6 +86,19 @@ export function officer(parent:T.Object3D,operator?:Operator){
   shell.line([-.202,.741,.011],[-.199,.685,.219],.014,ink);
   shell.line([-.199,.685,.219],[-.069,.698,.255],.014,ink);
   shell.oval(-.073,.698,.255,.032,.02,.021,ink);
+  for(const s of [-1,1]){
+    shell.plate(s*.185,.844,-.083,.062,.106,.145,slate);
+    shell.plate(s*.132,.945,.095,.067,.048,.168,accent,.43,0,-s*.52);
+    shell.tube(s*.19,.776,-.021,.073,.074,.062,ink,0,Math.PI/2);
+    shell.tube(s*.226,.776,-.021,.057,.059,.018,silver,0,Math.PI/2);
+    lamp.tube(s*.239,.776,-.021,.032,.032,.01,accent,0,Math.PI/2);
+    shell.hose([[s*.107,.675,.197],[s*.181,.63,.133],[s*.192,.661,-.037],[s*.17,.758,-.098]],.018,ink);
+    shell.plate(s*.093,.878,-.192,.111,.054,.052,ink);
+    lamp.box(s*.093,.88,-.221,.076,.014,.008,operator?ice:amber);
+  }
+  shell.plate(0,.946,-.187,.145,.095,.054,slate,.33);
+  shell.box(0,.96,-.222,.104,.038,.014,ink,.33);
+  lamp.box(0,.96,-.231,.068,.019,.01,operator?ice:amber,.33);
   shell.build(head);lamp.build(head,true);
   // Articulated respirator visor catches the dock lights.
   const visor=new T.Mesh(new T.SphereGeometry(1,24,14),new T.MeshPhongMaterial({
@@ -105,6 +118,16 @@ export function officer(parent:T.Object3D,operator?:Operator){
   }else if(operator==='safety_monitor'){
     suit.tube(-.165,.72,-.22,.019,.019,.37,ink);
     led.oval(-.165,.93,-.22,.04,.052,.04,amber);
+  }
+  for(const s of [-1,1]){
+    suit.plate(s*.251,.39,-.141,.105,.28,.152,vest,0,s*.09);
+    suit.hose([[s*.13,.57,.17],[s*.19,.656,.024],[s*.19,.632,-.182],[s*.15,.523,-.306]],.021,carbon);
+    suit.plate(s*.092,.496,.183,.113,.099,.068,vest);
+    suit.plate(s*.198,.146,-.134,.133,.105,.129,slate);
+  }
+  if(!operator){
+    suit.plate(0,.422,-.343,.23,.21,.056,orange);
+    led.box(0,.422,-.378,.157,.043,.01,ivory);led.box(0,.422,-.379,.043,.156,.012,ivory);
   }
   suit.build(body);led.build(body,true);
   const limbs=[-1,1].map(s=>{
@@ -138,6 +161,13 @@ export function officer(parent:T.Object3D,operator?:Operator){
     hand.box(s*.069,-.118,.009,.058,.143,.116,ink);
     hand.box(s*.105,-.115,.007,.017,.084,.078,ice);
     for(let j=0;j<3;j++)hand.box(0,-.245-j*.033,.062,.121,.024,.046,slate);
+    thigh.plate(s*.092,-.226,.039,.114,.188,.17,slate,0,s*.08);
+    shin.plate(s*.074,-.121,-.009,.085,.211,.155,carbon,-.09);
+    shin.line([s*.112,-.04,-.023],[s*.105,-.298,-.045],.035,silver);
+    arm.plate(s*.098,-.035,-.017,.137,.166,.221,vest,.14,s*.19);
+    arm.box(s*.117,-.038,-.13,.078,.047,.021,ivory);
+    hand.plate(s*.026,-.106,-.062,.171,.203,.098,slate);
+    hand.box(s*.037,-.12,-.116,.118,.043,.022,vest);
     const upper=thigh.build(hips),lower=shin.build(upper),shoulder=arm.build(body),elbow=hand.build(shoulder);
     upper.position.set(.125*s,.025,0); lower.position.y=-.38;
     shoulder.position.set(.296*s,.534,0);elbow.position.y=-.28;
@@ -178,8 +208,20 @@ export const beacons:Record<Role,number>={scout:red,lancer:0xff9927,mortar:0xe85
 export function drone(heavy=false,friendly=false,variant=0,role:Role='scout'){
   const frame=new T.Group(),b=new Parts(),light=new Parts();
   const color=friendly?ice:beacons[role];
-  b.box(0,0,0,.66,.28,.59,ink);
-  b.box(0,.135,0,.59,.142,.46,friendly?ivory:orange);
+  b.plate(0,0,0,.71,.305,.63,ink);
+  const coat=friendly?ivory:orange;
+  b.plate(0,.135,0,.59,.142,.46,coat);
+  b.tube(0,.027,.333,.159,.128,.111,slate,Math.PI/2);
+  b.tube(0,.027,.395,.109,.119,.041,ink,Math.PI/2);
+  light.tube(0,.027,.421,.079,.079,.024,color,Math.PI/2);
+  light.oval(0,.024,.442,.036,.041,.019,ivory);
+  for(const s of [-1,1]){
+    b.plate(s*.241,.078,.277,.154,.22,.226,coat,-.33,0,-s*.24);
+    b.plate(s*.167,.164,-.126,.149,.144,.396,slate,.24);
+    for(let i=0;i<3;i++)b.box(s*.168,.248-i*.023,-.224+i*.084,.112,.021,.045,ink,.24);
+    b.tube(s*.131,-.044,-.295,.074,.097,.147,slate,Math.PI/2);
+    light.tube(s*.131,-.044,-.382,.057,.057,.036,color,Math.PI/2);
+  }
   b.box(0,-.116,.26,.42,.23,.15,carbon);
   light.box(0,0,.343,.42,.074,.026,color);
   light.box(0,.211,0,.18,.014,.3,color);
@@ -191,6 +233,9 @@ export function drone(heavy=false,friendly=false,variant=0,role:Role='scout'){
       b.tube(s*.554,.105,k*.345,.169,.127,.174,carbon);
       light.tube(s*.554,.045,k*.345,.151,.145,.04,color);
       const x=s*.554,z=k*.345;
+      b.tube(x,.163,z,.241,.171,.117,slate);
+      light.tube(x,.193,z,.252,.245,.028,color);
+      b.plate(x+s*.205,.215,z,.098,.088,.192,coat);
       b.tube(x,.217,z,.263,.263,.046,carbon);
       b.tube(x,.243,z,.231,.231,.017,ink);
       b.tube(x,.266,z,.053,.066,.048,orange);

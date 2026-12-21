@@ -8,7 +8,8 @@ import lens from '../../../content/localization/watch-field-ko.json';
 import {useState,type ReactNode} from 'react';
 import {ArrowRight,RadioTower,ShieldCheck} from 'lucide-react';
 import {gear,type Gear} from '../../engine/watch-campaign';
-import {expeditionGateOpen} from '../../engine/watch-expedition';
+import {callRadius} from '../../engine/watch-shift';
+import {milestoneState} from '../../engine/watch-expedition';
 import expedition from '../../../content/localization/watch-expedition-ko.json';
 import support from '../../../content/localization/watch-expedition-support-ko.json';
 import type {WestGate} from '../../engine/watch-remaster';
@@ -97,13 +98,23 @@ export function ShiftDraft({g,pick,log}:Props&{pick:(k:Gear)=>void;log:Journal})
   </section>;
 }
 
-export function expeditionHint(g:WestGate){
+export function expeditionAction(g:WestGate){
   const route=g.expedition,active=route?.active;
   if(!route||!active)return '';
-  const label=expedition.sites[route.site].steps[route.index];
-  const until=Math.max(0,Math.ceil(active.opens-g.time));
-  const action=until?until+'초 후':active.action==='window'?(expeditionGateOpen(g.time)?expedition.gateOpen:expedition.gateClosed):expedition.actions[active.action];
-  return label+' · '+action;
+  const {opensIn,inside,wait}=milestoneState(active,g.player,g.time);
+  const timed=(text:string,t:number)=>text.replace('{time}',(Math.ceil(t*10)/10).toFixed(1));
+  return opensIn?expedition.locked.replace('{time}',String(Math.ceil(opensIn))):
+    !inside?expedition.walk:
+    wait?timed(expedition.wait,wait):
+    active.seconds?timed(route.progress?expedition.holding:expedition.release,active.seconds-route.progress):
+    active.action==='pulse'&&g.charge<100?expedition.charge:
+    active.action==='dash'&&g.dash>0?timed(expedition.cooling,g.dash):
+    expedition.actions[active.action];
+}
+
+export function expeditionHint(g:WestGate){
+  const route=g.expedition;
+  return route?.active?expedition.sites[route.site].steps[route.index]+' · '+expeditionAction(g):'';
 }
 export function ShiftHud({g,repair}:Props&{repair?:()=>void}){
   const a=g.shift!,m=a.mark,r=a.raider;
@@ -120,7 +131,7 @@ export function ShiftHud({g,repair}:Props&{repair?:()=>void}){
   const warning=front&&!g.switched?data.danger+' '+(front.until-g.time).toFixed(1):'';
   const sprint=a.sprintCountdown(g.time);
   const raid=!Number.isFinite(sprint)?s.raid:sprint>0?route.sprint+' '+sprint.toFixed(1):route.rush;
-  const order=alert||warning||(offer&&distance(g.player,a.callPoint)<1.55?s.pay:h.surgeUntil>g.time?s.blocked:g.time<a.counterUntil?s.counter:r?raid:leader?.special==='sniper'&&leader.aim?s.sniper:h.jammed?s.jammer:g.shields?s.guard:g.boss?
+  const order=alert||warning||(offer&&distance(g.player,a.callPoint)<=callRadius?s.pay:h.surgeUntil>g.time?s.blocked:g.time<a.counterUntil?s.counter:r?raid:leader?.special==='sniper'&&leader.aim?s.sniper:h.jammed?s.jammer:g.shields?s.guard:g.boss?
     (g.weak>0?s.break:g.time<g.alertUntil&&g.attackName?c.moves[g.attackName]:g.broken?s.tip:g.partSide===1?l.partRight:l.partLeft):
     fresh?(fresh.kind==='rescue'?s.shield:g.machinery?route.electric:g.expedition?expedition.stabilized:s.repairOn):g.objective==='exit'?s.evac:
     g.rescue==='escort'?s.carry:g.showWorker?s.fetch:g.showPanel?g.machinery?panelName(g)+(g.machinery.linked?' · 2/2':' · 1/2'):s.repair:g.expedition?.active?expeditionHint(g):

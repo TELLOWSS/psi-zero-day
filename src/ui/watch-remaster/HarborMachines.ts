@@ -14,9 +14,14 @@ export function chassis(type:Special|'armor'|'lancer'|'mortar'|'carrier'){
   const heavy=type==='carrier'||type==='armor';
   if(heavy){
     const hull=type==='carrier'?0xcf3118:brass;
-    b.box(0,0,0,1.16,.48,1.5,dark);b.box(0,.3,-.08,.87,.23,1.07,hull);
+    b.plate(0,0,0,1.16,.48,1.5,dark);b.plate(0,.3,-.08,.87,.23,1.07,hull);
     b.box(0,.51,.08,.67,.23,.5,steel);l.box(0,.52,.34,.51,.07,.05,c);
     for(const s of [-1,1]){
+      b.plate(s*.375,.41,-.141,.29,.18,.829,hull,.16,0,-s*.23);
+      for(let j=-2;j<=2;j++){
+        b.tube(s*.797,.016,j*.266,.122,.134,.075,steel,0,Math.PI/2);
+        b.tube(s*.842,.016,j*.266,.062,.061,.031,dark,0,Math.PI/2);
+      }
       b.box(s*.64,.02,0,.31,.61,1.46,dark);
       for(let i=0;i<9;i++)b.box(s*.64,.31,i*.16-.64,.34,.07,.09,steel);
       b.box(s*.42,.15,.79,.83,.86,.16,hull,-.23,0,-s*.3);
@@ -32,7 +37,9 @@ export function chassis(type:Special|'armor'|'lancer'|'mortar'|'carrier'){
     b.oval(0,0,0,.28,.22,.63,dark);b.box(0,.15,-.05,.21,.16,.64,paint);
     l.box(0,.245,.05,.07,.025,.5,c);
     for(const s of [-1,1]){
-      b.box(.54*s,0,-.18,.91,.13,.39,paint,0,.12*s,.56*s);
+      b.plate(.54*s,0,-.18,.91,.13,.39,paint,0,.12*s,.56*s);
+      l.box(.596*s,.101,-.28,.621,.036,.064,c,0,.12*s,.56*s);
+      b.plate(s*.427,.08,-.39,.143,.298,.69,steel,.12,0,.12*s);
       b.box(s*.93,.09,-.48,.12,.46,.34,steel,-.44,0);
       b.tube(s*.29,0,-.28,.13,.19,.7,dark,Math.PI/2);
       l.tube(s*.29,0,-.65,.14,.14,.1,c,Math.PI/2);
@@ -44,6 +51,7 @@ export function chassis(type:Special|'armor'|'lancer'|'mortar'|'carrier'){
     b.tube(0,0,0,.57,.32,.48,dark);l.tube(0,.17,0,.58,.57,.07,c);
     for(let j=0;j<6;j++){
       const a=j*Math.PI/3,x=.52*Math.cos(a),z=.52*Math.sin(a);
+      b.tube(x,.078,z,.184,.199,.272,type==='jammer'?0x8daf35:0x8c54bd);
       b.tube(x,.2,z,.115,.17,.45,steel);l.tube(x,.44,z,.086,.09,.06,c);
     }
     if(type==='jammer'){
@@ -58,7 +66,7 @@ export function chassis(type:Special|'armor'|'lancer'|'mortar'|'carrier'){
     b.oval(0,0,0,.49,.49,.49,dark);
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4;
-      b.box(Math.sin(a)*.5,.05,Math.cos(a)*.5,.31,.59,.24,brass,0,0,a);
+      b.plate(Math.sin(a)*.5,.05,Math.cos(a)*.5,.31,.59,.24,brass,0,0,a);
       l.box(Math.sin(a)*.63,.08,Math.cos(a)*.63,.22,.09,.04,c,0,0,a);
     }
     l.oval(0,.42,0,.28,.19,.28,c);b.tube(0,.58,0,.1,.13,.08,dark);
@@ -73,6 +81,9 @@ export function harness(parent:T.Group,id:Operator){
   for(const s of [-1,1]){
     const wide=id==='kang_taesik'||id==='yoon_sungho';
     b.oval(s*.294,.562,0,wide?.19:.129,.119,.166,wide?paint:steel);
+    b.plate(s*.32,.572,.005,.287,.181,.31,paint,.18,0,-s*.15);
+    b.plate(s*.344,.547,-.132,.172,.138,.093,dark);
+    l.box(s*.34,.559,-.183,.104,.023,.019,ice);
     b.box(s*.306,.58,.133,.155,.052,.077,white);
     b.box(s*.154,.355,.224,.092,.13,.054,dark);
     l.box(s*.154,.381,.254,.063,.021,.015,paint);
@@ -95,11 +106,26 @@ export function harness(parent:T.Group,id:Operator){
     }else if(id==='yoon_sungho'){
       for(let j=0;j<3;j++)b.line([s*(.11+j*.05),.19,-.38],[s*(.25+j*.06),.91,-.41],.038,j===1?brass:steel);
     }else{
-      b.box(s*.205,.46,-.27,.13,.6,.21,paint,-.12,0,s*.12);
+      b.plate(s*.218,.468,-.275,.141,.543,.199,paint,-.12,0,s*.12);
+      b.tube(s*.201,.728,-.304,.078,.103,.116,dark);
+      b.tube(s*.201,.782,-.304,.068,.078,.042,steel);
+      b.hose([[s*.232,.693,-.298],[s*.317,.502,-.342],[s*.265,.265,-.395],[s*.106,.289,-.383]],.025,dark);
+      for(let k=0;k<3;k++)b.box(s*.234,.33+.058*k,-.387,.095,.028,.053,dark,-.29);
       l.box(s*.21,.6,-.389,.072,.13,.023,ice);
     }
   }
 
+  // Concentric cell with a live charge indicator visible over the shoulder.
+  b.tube(0,.416,-.366,.185,.164,.111,dark,Math.PI/2);
+  b.tube(0,.416,-.424,.149,.164,.039,steel,Math.PI/2);
+  l.tube(0,.416,-.453,.126,.126,.022,ice,Math.PI/2);
+  b.tube(0,.416,-.473,.097,.097,.028,dark,Math.PI/2);
+  for(let i=0;i<8;i++){
+    const a=i*Math.PI/4;
+    b.box(Math.sin(a)*.16,.416+Math.cos(a)*.16,-.453,.049,.056,.028,i%2?steel:brass,0,-a);
+  }
+  const charge=new T.Mesh(new T.CircleGeometry(.074,24),new T.MeshBasicMaterial({color:ice}));
+  charge.rotation.y=Math.PI;charge.position.set(0,.416,-.491);parent.add(charge);
   b.build(parent);l.build(parent,true);
   const mounts=['boost','scanner','capacitor'].map(k=>{
     const node=new T.Group();parent.add(node);
@@ -124,6 +150,7 @@ export function harness(parent:T.Group,id:Operator){
     b.build(node);l.build(node,true);return {node,k};
   });
   return (g:WestGate,t:number,yaw:number)=>{
+    charge.material.color.setHex(g.charge>=100?ice:brass);charge.scale.setScalar(.28+g.charge*.0072);
     const kit=g.shift?.arsenal;
     for(const {node,k} of mounts){
       node.visible=kit?.module===k;

@@ -1,5 +1,6 @@
 import {arsenalEffects} from './arsenal-effects';
 import * as T from 'three';
+import {escortRadius} from '../../engine/watch-shift';
 import {gate,type WestGate} from '../../engine/watch-remaster';
 
 // One reusable pool per harbor view. A full salvo still uses a single bolt draw.
@@ -44,6 +45,8 @@ export function shiftEffects(scene:T.Scene){
     const a=g.shift,t=g.time;
     group.visible=!!a;
     if(!a)return;
+    hull.visible=g.objective!=='exit';
+    hull.scale.setScalar(g.rescue==='escort'?escortRadius/1.81:1);
     updateArsenal(g);
     xp.count=a.drops.length;
     for(const [i,d] of a.drops.entries()){

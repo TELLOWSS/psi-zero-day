@@ -13,8 +13,10 @@ export function emplacement(type:Battery){
   }
   p.build(root);
   for(const s of [-1,1]){
+    p.hose([[s*.624,1.27,-.34],[s*.747,1.084,-.445],[s*.676,.912,-.447],[s*.43,.762,-.247]],.056,ink);
+    p.hose([[s*.582,1.13,.24],[s*.728,1.019,.272],[s*.57,.717,.287]],.031,c);
     p.box(s*.42,1.09,-.16,.43,.59,1.01,iron);
-    p.box(s*.48,1.2,0,.26,.61,.89,c);
+    p.plate(s*.48,1.2,0,.26,.61,.89,c);
     p.box(s*.49,1.51,-.13,.22,.085,.42,steel);
     p.box(s*.48,1.42,.48,.29,.13,.22,c,.86);
     p.tube(s*.68,1.15,.18,.205,.205,.13,ink,0,Math.PI/2);
@@ -36,9 +38,13 @@ export function emplacement(type:Battery){
     const long=type==='rail',tilt=long?Math.PI/2:1.02;
     for(const s of [-1,1]){
       const x=s*(long?.19:.23);
+      if(!long){
+        p.tube(x,1.735,.9,.264,.266,.142,c,tilt);
+        p.tube(x,1.929,1.196,.186,.202,.115,ink,tilt);
+      }
       p.tube(x,long?1.29:1.61,.66,long?.115:.21,long?.14:.235,long?1.53:1.15,ink,tilt);
       p.tube(x,long?1.29:1.82,long?1.42:1.03,long?.15:.24,long?.15:.24,.27,steel,tilt);
-      lit.tube(x,long?1.29:1.9,long?1.57:1.16,long?.088:.156,long?.088:.156,.035,c,tilt);
+      lit.tube(x,long?1.29:1.97,long?1.57:1.26,long?.088:.156,long?.088:.156,.035,c,tilt);
       p.box(x,1.41,.36,.25,.18,.82,c);
       if(long){
         for(let i=0;i<3;i++)p.tube(x,1.29,.77+i*.105,.16,.16,.053,steel,tilt);
@@ -58,7 +64,12 @@ export function emplacement(type:Battery){
       p.line([s*.71,1.83,0],[s*.43,2.24,0],.106,c);
       lit.oval(s*.43,2.23,0,.08,.12,.08,0xecffff);
     }
-    lit.oval(0,2.05,0,.205,.21,.205,c);
+    lit.oval(0,2.05,0,.216,.223,.216,c);
+    for(let j=0;j<6;j++){
+      const a=j*Math.PI/3;
+      p.box(Math.sin(a)*.203,2.051,Math.cos(a)*.203,.047,.237,.052,steel,0,0,a);
+    }
+    lit.oval(0,2.241,0,.112,.091,.112,white);
   }else{
     p.oval(0,1.4,0,.48,.36,.48,iron);
     for(let i=0;i<6;i++){
@@ -82,12 +93,44 @@ export function unit(kind:Enemy){
   const root=new T.Group(),p=new Parts(),lit=new Parts(),boss=kind==='titan';
   const coat=boss?white:kind==='carrier'?0xf8cb4a:kind==='veil'?0x916fe0:kind==='armor'?0xcc4d35:0xed6233;
   const lens=kind==='veil'?0xef98ff:hot;
-  p.box(0,0,0,.72,.51,1,ink);
-  p.box(0,.23,0,.75,.23,.77,coat);
-  p.box(0,.37,-.07,.41,.08,.48,iron);
+  if(kind==='swarm'||kind==='veil'){
+    // Narrow, forward-pointing stingers versus a wide, swept stealth wing.
+    const wing=kind==='veil',span=wing?1.17:.72;
+    p.oval(0,0,0,.276,.201,.674,ink);
+    p.plate(0,.124,.04,.354,.217,.892,coat,-.11);
+    p.plate(0,.227,.141,.224,.126,.486,iron,.16);
+    lit.box(0,.293,.151,.064,.027,.341,lens,.16);
+    for(const s of [-1,1]){
+      const angle=s*(wing?.55:-.69);
+      p.plate(s*span*.547,0,wing?-.162:.052,span,.165,wing?.527:.23,coat,0,s*.19,angle);
+      p.plate(s*span*.804,.102,wing?-.36:.244,.143,.197,.653,iron,-.18);
+      lit.box(s*span*.801,.209,wing?-.35:.252,.066,.029,.496,lens,-.18);
+      p.tube(s*.25,-.013,-.345,.128,.156,.526,steel,Math.PI/2);
+      lit.tube(s*.25,-.013,-.625,.082,.103,.065,lens,Math.PI/2);
+      if(wing){
+        p.plate(s*.571,.121,-.437,.173,.392,.58,coat,-.39,-s*.33);
+        lit.box(s*.571,.31,-.529,.12,.047,.325,lens,-.39,-s*.33);
+      }else{
+        p.tube(s*.195,.025,.561,.017,.075,.548,ink,Math.PI/2);
+        lit.tube(s*.195,.025,.791,.027,.052,.176,gold,Math.PI/2);
+      }
+    }
+    lit.oval(0,.021,.629,.125,.084,.073,lens);
+    p.build(root);lit.build(root,true);
+    return root;
+  }
+  p.plate(0,0,0,.72,.51,1,ink);
+  p.plate(0,.23,0,.75,.23,.77,coat);
+  p.plate(0,.37,-.07,.41,.08,.48,iron);
+  if(!boss){
+    p.tube(0,.053,.526,.159,.184,.139,steel,Math.PI/2);
+    p.tube(0,.053,.618,.126,.136,.063,ink,Math.PI/2);
+    lit.tube(0,.053,.664,.089,.11,.046,lens,Math.PI/2);
+    lit.oval(0,.053,.694,.042,.043,.022,white);
+  }
   lit.box(0,.035,.518,.56,.107,.065,lens);
   for(const s of [-1,1]){
-    p.box(s*.305,.18,.424,.148,.215,.27,coat,.28,-s*.21);
+    p.plate(s*.305,.18,.424,.148,.215,.27,coat,.28,-s*.21);
     p.tube(s*.26,-.015,-.385,.104,.104,.383,steel,Math.PI/2);
     lit.tube(s*.26,-.015,-.59,.084,.084,.048,lens,Math.PI/2);
     if(kind==='armor'||boss){
@@ -95,6 +138,7 @@ export function unit(kind:Enemy){
       p.box(s*.41,.25,.02,.24,.2,.8,coat,0,-s*.23);
       for(let j=-2;j<=2;j++)p.box(s*.549,-.036,j*.19,.043,.23,.113,ink);
     }else{
+      p.hose([[s*.124,.292,.217],[s*.423,.261,.134],[s*.583,.079,.225]],.031,iron);
       for(const dir of [-1,1]){
         p.line([0,0,0],[s*.68,0,dir*.36],.095,steel);
         p.tube(s*.62,.05,dir*.36,.258,.195,.142,ink);
@@ -102,15 +146,40 @@ export function unit(kind:Enemy){
         p.tube(s*.62,.155,dir*.36,.13,.13,.05,iron);
         p.tube(s*.62,.192,dir*.36,.059,.075,.068,steel);
         p.line([s*.19,.245,dir*.26],[s*.54,.074,dir*.36],.094,coat);
-        p.box(s*.62,.193,dir*.36,.347,.022,.04,steel,0,0,dir*.78);
+        p.plate(s*.813,.083,dir*.36,.175,.151,.336,coat);
+        p.tube(s*.62,.019,dir*.36,.263,.224,.096,iron);
+        lit.tube(s*.62,-.052,dir*.36,.19,.156,.061,lens);
       }
     }
     for(let i=-1;i<=1;i++)p.box(s*.12,.39,i*.111,.08,.033,.06,steel);
     lit.box(s*.24,-.04,-.509,.13,.083,.03,hot);
   }
   if(kind==='carrier'){
-    p.tube(0,.58,0,.055,.09,.46,steel);
-    lit.tube(0,.8,0,.36,.22,.12,gold);
+    p.tube(0,.55,0,.108,.238,.44,steel);
+    p.tube(0,.658,0,.252,.136,.165,ink);
+    const panel=new Parts();
+    panel.plate(0,.773,0,.921,.138,.27,gold);
+    for(const s of [-1,1]){
+      panel.plate(s*.431,.837,0,.156,.324,.38,white);
+      p.plate(s*.43,.308,-.107,.289,.276,1.033,coat);
+      for(let j=0;j<3;j++)lit.box(s*.431,.454,j*.21-.355,.221,.04,.113,gold);
+    }
+    panel.build(root).name='radar';
+  }
+  if(kind==='armor'){
+    p.tube(0,.414,0,.445,.48,.174,ink);
+    p.plate(0,.572,-.098,.713,.318,.659,coat);
+    for(const s of [-1,1]){
+      p.tube(s*.166,.574,.412,.084,.106,1.037,steel,Math.PI/2);
+      p.tube(s*.166,.574,.866,.106,.111,.183,ink,Math.PI/2);
+      lit.tube(s*.166,.574,.967,.072,.072,.062,hot,Math.PI/2);
+      p.plate(s*.578,.14,0,.254,.346,1.292,iron);
+      for(let j=-3;j<=3;j++){
+        p.box(s*.579,.341,j*.184,.276,.083,.123,ink);
+        p.tube(s*.701,.018,j*.176,.083,.087,.058,steel,0,Math.PI/2);
+      }
+    }
+    lit.box(0,.738,-.112,.392,.027,.107,hot);
   }
   if(boss){
     p.box(0,.32,.365,.33,.17,.562,iron,.18);
@@ -133,7 +202,7 @@ export function unit(kind:Enemy){
         p.tube(s*.33,.68+i*.073,-.3,.081,.081,.026,steel);
         p.box(s*.446,.478,.062-i*.103,.03,.128,.056,iron);
       }
-      p.box(s*.36,.09,.55,.25,.39,.33,steel,.29,-s*.31);
+      p.plate(s*.36,.09,.55,.25,.39,.33,steel,.29,-s*.31);
       p.box(s*.301,.245,.59,.291,.161,.42,white,.28,-s*.25);
       p.box(s*.21,-.185,.547,.41,.162,.263,iron,-.26);
       lit.box(s*.2,.036,.64,.392,.065,.063,0xff7319);
@@ -143,7 +212,9 @@ export function unit(kind:Enemy){
         lit.box(s*.569,.36,.28-j*.174,.128,.033,.046,hot,.22,-s*.29);
       }
       p.line([s*.424,.5,-.29],[s*.424,.91,-.47],.066,steel);
-      p.box(s*.32,.48,-.1,.23,.25,.56,coat);
+      p.hose([[s*.286,.36,.43],[s*.524,.533,.283],[s*.572,.581,-.126],[s*.44,.412,-.307]],.041,ink);
+      p.hose([[s*.193,.461,-.223],[s*.198,.661,-.386],[s*.377,.492,-.512]],.024,gold);
+      p.plate(s*.32,.48,-.1,.23,.25,.56,coat);
       p.tube(s*.33,.7,-.3,.067,.092,.38,ink);
       lit.oval(s*.33,.89,-.3,.06,.055,.06,hot);
       for(const j of [-1,0,1]){
@@ -152,6 +223,8 @@ export function unit(kind:Enemy){
         q.line([0,.03,0],[s*.42,.33,j*.23],.145,coat);
         q.line([s*.42,.29,j*.23],[s*.72,-.53,j*.43],.12,steel);
         q.line([s*.42,.29,j*.23],[s*.58,-.13,j*.34],.154,ink);
+        q.plate(s*.526,.112,j*.27,.211,.414,.214,coat,-j*.21,s*.394);
+        q.hose([[s*.071,.097,j*.08],[s*.245,.319,j*.21],[s*.434,.318,j*.29],[s*.603,-.122,j*.35]],.031,ink);
         q.line([s*.416,.335,j*.23],[s*.601,-.051,j*.34],.124,white);
         q.line([s*.314,.27,j*.173],[s*.647,-.486,j*.434],.047,gold);
         q.line([s*.61,-.26,j*.36],[s*.763,-.548,j*.46],.104,ink);
@@ -192,7 +265,21 @@ export function ferry(){
     p.tube(.85,.948,s*.286,.117,.117,.126,ink);
     lit.oval(-1.13,.55,s*.412,.076,.06,.06,s>0?hot:aqua);
   }
-  p.tube(-.819,.598,0,.206,.26,.209,steel);
+  // Pair of rescue officers bracing on the forward deck.
+  for(const side of [-1,1]){
+    const x=side>0?-.84:-.59,z=side*.235;
+    p.plate(x,.864,z,.202,.298,.229,0xff6319,.08,side*.13);
+    p.box(x,.859,z,.218,.047,.249,white);
+    p.tube(x,1.078,z,.09,.101,.17,ink);
+    p.oval(x,1.165,z,.132,.099,.129,side>0?gold:white);
+    p.oval(x-.024,1.142,z,.161,.026,.141,side>0?gold:white);
+    lit.box(x-.094,1.09,z,.024,.043,.142,aqua);
+    for(const k of [-1,1]){
+      p.line([x,.746,z+k*.061],[x+k*.065,.518,z+k*.069],.091,ink);
+      p.line([x,.939,z+k*.117],[x-.131,.823,z+k*.142],.077,0xff7d1e);
+      p.line([x-.131,.823,z+k*.142],[x-.212,.955,z+k*.087],.062,ink);
+    }
+  }
   p.box(-.168,1.04,0,.252,.153,.293,ink);
   p.line([.61,1.54,0],[.031,1,0],.027,white);
   p.build(root);lit.build(root,true);return root;
