@@ -50,10 +50,12 @@ dialog.bt{--blue:#80f5ff;--gold:#ffbc42;--line:#a1dbff42;--pad:max(3.6vw,env(saf
 .bt-battle main{position:relative;overflow:hidden;margin:0;padding:0;min-height:0;width:100%;max-width:none}
 .bt-battle canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .bt-battle [data-pad],.bt-path{position:absolute;transform:translate(-50%,-50%);border-radius:50%;padding:0;width:clamp(38px,5vh,62px);height:clamp(38px,5vh,62px);min-height:0;border:1px solid #d0fbffb3;color:#ecffff;box-shadow:0 0 15px #65e8ff50,inset 0 0 12px #67deff3d;background:#06202ac2}
+.bt-battle [data-pad][data-built=false]{background:radial-gradient(circle,#04171de6 30%,#042b3980 62%,transparent 67%);border:0;box-shadow:none}
+.bt-battle [data-pad][data-built=false]:hover{background:#126d73bb;box-shadow:0 0 15px #65e8ff88}
 .bt [data-pad] small{position:absolute;left:-9px;top:-6px;color:#def6ff;text-shadow:0 1px 3px black;font:800 11px monospace}
 .bt [data-pad] svg{width:60%;height:60%}
 .bt [data-pad][data-built=true]{border:0;background:none;box-shadow:none}
-.bt [data-pad][data-built=true] span{position:absolute;top:92%;display:inline-flex;align-items:center;justify-content:center;font:900 12px monospace;padding:2px 7px;border-radius:3px;background:#06121ced;border:1px solid var(--line)}
+.bt [data-pad][data-built=true] span{white-space:nowrap;position:absolute;top:92%;display:inline-flex;align-items:center;justify-content:center;font:900 12px monospace;padding:2px 7px;border-radius:3px;background:#06121ced;border:1px solid var(--line)}
 .bt [data-pad][data-built=true] svg{width:13px;height:13px}
 .bt [data-pad][data-focus=true] span{color:var(--blue);border-color:var(--blue)}
 .bt [data-pad][data-alert=true] span{color:white;background:#cc2b0c;border-color:#ff9f65;box-shadow:0 0 12px #ff5636;font-size:16px}

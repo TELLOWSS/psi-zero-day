@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {Deck,type Art} from './Surfaces';
 import {Parts} from '../watch-remaster/parts';
 import {home,type Breakwater,type Vec} from '../../engine/guard-breakwater';
 
@@ -6,27 +7,30 @@ export const ink=0x101c2d,iron=0x34475b,steel=0x7d93a5,white=0xdde7e6,gold=0xffa
 export const paint={rail:gold,arc:0x35e2fa,frost:0x79ffa3,mortar:0xfa7655};
 export const skies=[0x14748d,0x2b607b,0x599dad,0x804336,0x386685,0x4a436a];
 
-export function harbor(scene:T.Scene,g:Breakwater){
+export function harbor(scene:T.Scene,g:Breakwater,art:Art){
+  const deck=new Deck(),span=new T.Vector2(),center=new T.Vector2();
   const style=g.stage;
   const water=new T.Mesh(new T.PlaneGeometry(120,120),new T.ShaderMaterial({
-    uniforms:{chasing:{value:0},t:{value:0},sea:{value:new T.Color(skies[style]!)}},
+    transparent:true,
+    uniforms:{basin:{value:art.basin},span:{value:span},center:{value:center},chasing:{value:0},t:{value:0},sea:{value:new T.Color(skies[style]!)}},
     vertexShader:`varying vec2 p;void main(){p=position.xy;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
     fragmentShader:`varying vec2 p;uniform float t;uniform float chasing;uniform vec3 sea;
+    uniform sampler2D basin;uniform vec2 span,center;
     float hash(vec2 q){return fract(sin(dot(q,vec2(41.7,87.3)))*17604.41);}
     float noise(vec2 q){vec2 f=fract(q),i=floor(q);f=f*f*(3.-2.*f);
     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);}
     void main(){
       vec2 uv=p*vec2(1.45,6.);
       float w=noise(uv+vec2(t*.55,t))+noise(uv*2.85-t*.85)*.48+noise(uv*.47+t*.34)*.55;
-      float s=noise(p*.4+w*.15);
-      float rim=exp(-abs(p.y)*.84)*(.7+.6*sin(p.x*.65))+.2;
-      vec3 col=sea*(.07+s*.17+w*w*.19)+vec3(.003,.015,.035);
-      col+=vec3(.07,.42,.46)*smoothstep(1.16,1.85,w)*rim;
+      vec2 coords=mix((p+center)/span+.5,clamp(p/56.+.5,vec2(.12,.21),vec2(.88,.81)),chasing);
+      vec3 scene=texture2D(basin,coords).rgb;
+      float wet=smoothstep(.06,.16,min(min(coords.x,1.-coords.x),min(coords.y,1.-coords.y)));
+      vec3 col=scene*(.83+sea*1.23+wet*(w-.9)*.26);
+      col+=wet*vec3(.08,.28,.39)*smoothstep(1.54,2.,w);
       float line=abs(p.x-10.7+w*.8);
-      col+=vec3(.9,.44,.06)*exp(-line*1.65)*smoothstep(.95,1.7,w);
-      col+=vec3(.33,.55,.6)*smoothstep(1.66,1.88,w);
-      float haze=chasing*smoothstep(14.,42.,length(p-vec2(cameraPosition.x,-cameraPosition.z)));
-      gl_FragColor=vec4(mix(col,sea,haze),1.);
+      col+=wet*vec3(.89,.34,.056)*exp(-line*1.65)*smoothstep(.89,1.72,w);
+      float haze=chasing*smoothstep(11.,36.,length(p-vec2(cameraPosition.x,-cameraPosition.z)));
+      gl_FragColor=vec4(mix(col,vec3(.04,.072,.113),haze*.53),1.-haze);
       #include <colorspace_fragment>
     }`
   }));
@@ -53,21 +57,29 @@ export function harbor(scene:T.Scene,g:Breakwater){
       function pos(d:number,side:number){return {x:a.x+(d*dx-side*dz)/n,z:a.z+(d*dz+side*dx)/n}}
       const mid=pos(n/2,0);
       solid.box(mid.x,-.25,mid.z,n+.37,.6,1.74,ink,0,0,yaw);
+      const count=Math.ceil(n/2.6);
+      for(let j=0;j<count;j++){
+        const p=pos(n*(j+.5)/count,0);
+        deck.tile('pier',p.x,.114+.001*i+lane*.0004,p.z,n/count+.006,1.56,yaw);
+      }
       for(let j=0;j<Math.round(n/.72);j++){
         const span=n/Math.round(n/.72),p=pos(span*(j+.5),0);
         solid.box(p.x,.065,p.z,span-.015,.07,1.52,j%3?0x46566a:0x374a5f,0,0,yaw);
-        for(const side of [-1,1]){
-          const l=pos(span*(j+.5),side*.59);
-          solid.box(l.x,.109,l.z,span*.8,.02,.035,steel,0,0,yaw);
-        }
+
       }
       for(const side of [-1,1]){
-        const edge=pos(n/2,side*.812);
+        for(let j=.39;j<n;j+=1.28){
+          const p=pos(j,side*.872);
+          solid.box(p.x,-.231,p.z,.162,.51,.054,iron,0,0,yaw);
+          solid.box(p.x,-.012,p.z,.176,.074,.059,gold,0,0,yaw);
+          led.box(p.x,-.133,p.z,.099,.068,.069,color,0,0,yaw);
+        }
+        const edge=pos(n/2,side*.814);
         solid.box(edge.x,.05,edge.z,n,.21,.107,steel,0,0,yaw);
-        led.box(edge.x,.164,edge.z,n,.027,.049,color,0,0,yaw);
+        led.box(edge.x,.164,edge.z,n,.027,.035,color,0,0,yaw);
         for(let j=.47;j<n;j+=1.6){
           const l=pos(j,side*.215);
-          arrows.box(l.x,.132,l.z,.5,.019,.071,color,0,0,yaw+side*.64);
+          arrows.box(l.x,.143,l.z,.47,.019,.055,color,0,0,yaw+side*.64);
         }
       }
       solid.tube(a.x,-.46,a.z,.83,.63,1,iron);
@@ -75,32 +87,42 @@ export function harbor(scene:T.Scene,g:Breakwater){
     runners.push(arrows.build(dots,true));
     const start=path[0]!;
     base(start,2.4,2.65);
+    deck.tile('pier',start.x,.133,start.z,2.39,1.58);
+    solid.box(start.x-.84,1.64,start.z,.46,.35,2.73,steel);
+    for(let i=-3;i<=3;i++)led.box(start.x-.59,1.64,start.z+i*.34,.066,.11,.19,hot);
     for(const s of [-1,1]){
       solid.box(start.x,.82,start.z+s,1.48,1.56,.55,ink);
       solid.box(start.x,1.52,start.z+s,.91,.17,.6,0xcc4b22);
-      led.box(start.x+.75,1,start.z+s,.06,1,.16,hot);
+      for(const side of [-1,1]){
+        solid.tube(start.x+side*.55,.85,start.z+s,.23,.27,1.49,steel);
+        solid.tube(start.x+side*.55,1.6,start.z+s,.19,.23,.18,iron);
+        for(const y of [.48,1.35])solid.tube(start.x+side*.55,y,start.z+s,.26,.26,.13,gold);
+      }
+      for(let i=-2;i<=2;i++)solid.box(start.x+i*.18,.92,start.z+s*1.3,.1,1.05,.07,iron);
+      led.box(start.x+.8,1,start.z+s,.06,1,.16,hot);
       led.box(start.x,1.65,start.z+s,.66,.068,.14,hot);
     }
   }
   for(const p of g.pads){
     base(p,2.43,2.45);
     const {x,z}=p;
-    solid.tube(x,.14,z,1.125,1.19,.2,ink);
-    solid.tube(x,.25,z,1,1.07,.077,steel);
-    solid.tube(x,.31,z,.92,.94,.102,0x19293b);
-    for(let i=0;i<16;i++){
-      const a=i*Math.PI/8;
-      solid.box(x+1.056*Math.sin(a),.267,z+1.056*Math.cos(a),.19,.045,.11,i%2?ink:gold,0,0,a);
+    solid.box(x,.22,z,2.38,.19,2.37,iron);
+    deck.tile('socket',x,.321,z,2.4,2.4);
+    for(const a of [-1,1])for(const b of [-1,1]){
+      solid.tube(x+a*1.08,.34,z+b*1.08,.084,.093,.083,steel);
+      led.box(x+a*1.21,.238,z+b*.8,.037,.065,.27,aqua);
     }
     solid.box(x,-.21,z+(z>0?-1:1)*1.32,1.27,.42,.72,ink);
   }
   base(home,3.52,3.16);
+  deck.tile('socket',11,.14,0,3.15,3.15);
+  deck.build(scene,art.metal);
   function tower(x:number,z:number,size:number){
     solid.tube(x,.28,z,size,size*1.14,.33,ink);
     solid.tube(x,.8,z,size*.87,size,.82,white);
     solid.tube(x,1.21,z,size,size,.2,ink);
     led.tube(x,1.34,z,size*.85,size*.85,.12,aqua);
-    solid.tube(x,1.56,z,size*.66,size*.93,.34,accent);
+    solid.tube(x,1.56,z,size*.88,size*.93,.34,accent);
   }
   tower(11,0,1.25);
   for(const s of [-1,1]){
@@ -108,14 +130,16 @@ export function harbor(scene:T.Scene,g:Breakwater){
     led.oval(11.55,1.93,s*1.16,.11,.12,.11,aqua);
   }
   const rotor=new T.Group();scene.add(rotor);
-  const beacon=new Parts();
-  for(let i=0;i<3;i++){
-    const a=i*2.094;
-    beacon.box(Math.sin(a)*.5,.08,Math.cos(a)*.5,.39,.22,.58,aqua,0,0,a);
+  deck.tile('core',0,0,0,2.23,2.23);
+  deck.build(rotor,art.metal);
+  rotor.position.set(11,1.741,0);
+  for(let j=0;j<12;j++){
+    const a=j*Math.PI/6,x=11+Math.sin(a)*1.15,z=Math.cos(a)*1.15;
+    solid.box(x,.82,z,.27,1.07,.2,iron,0,0,a);
+    led.box(x,.93,z,.086,.59,.241,aqua,0,0,a);
   }
-  beacon.tube(0,.25,0,.16,.23,.65,0xffffff);beacon.build(rotor,true);
-  rotor.position.set(11,1.78,0);
-
+  solid.build(scene);led.build(scene,true);
+  const surround=new T.Group();scene.add(surround);
   // Peripheral work platforms frame the two combat lanes.
   const fans:T.Group[]=[];
   function crane(x:number,z:number,s:number){
@@ -150,7 +174,7 @@ export function harbor(scene:T.Scene,g:Breakwater){
         blades.box(Math.cos(a)*1.14,Math.sin(a)*1.14,0,2.3,.16,.084,white,0,a);
       }
       blades.oval(0,0,.12,.23,.23,.2,accent);blades.build(fan);
-      fan.position.set(x,4.2,z+.24);scene.add(fan);fans.push(fan);
+      fan.position.set(x,4.2,z+.24);surround.add(fan);fans.push(fan);
     }else if((j+style)%2===0){
       for(const s of [-1,1]){
         solid.tube(x+s*.85,1,z,.72,.72,2.15,steel);
@@ -183,26 +207,19 @@ export function harbor(scene:T.Scene,g:Breakwater){
     }
     solid.box(x,.51,z+.61,4.07,.86,.82,iron);
   }
-  // Offshore silhouettes and pin lights behind the operating area.
-  for(let j=0;j<42;j++){
-    const h=1+Math.sin(j*33)*1.4+(j%4),x=(j%21-10)*2.8,z=j<21?-26: -34;
-    solid.box(x,h*.5-1,z,2.56,Math.max(1,h+1),2,ink);
-    for(let k=0;k<4;k++)if(k%3!==j%3&&h>1.5)
-      led.box(x+k*.5-.8,h*.58,z+1.06,.28,.13,.1,k%2?gold:aqua);
-    if(j%6===0){
-      solid.tube(x,2.4,z,.18,.38,6.3,iron);
-      led.oval(x,5.6,z,.12,.11,.12,hot);
-    }
-  }
-  solid.build(scene);led.build(scene,true);
-  return (t:number,track:boolean)=>{
+  solid.build(surround);led.build(surround,true);
+  return (t:number,track:boolean,camera:T.OrthographicCamera,vertical:boolean)=>{
+    surround.visible=track;
+    const w=camera.right*2,h=camera.top*2;
+    span.set(vertical?h/.892:w,vertical?w:h/.791);
+    center.set(vertical?.644:0,vertical?0:-.982);
     water.material.uniforms.chasing!.value=Number(track);
     water.material.uniforms.t!.value=t;
-    rotor.rotation.y=t*1.7;
+    rotor.rotation.y=t*.44;
     fans.forEach(o=>o.rotation.z=t*.62);
     for(const m of runners){
       const material=m.material as T.MeshBasicMaterial;
-      material.color.setScalar(.59+.39*Math.sin(t*3.8));
+      material.color.setScalar(.83+.34*Math.sin(t*3.8));
     }
   };
 }

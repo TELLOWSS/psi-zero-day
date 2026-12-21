@@ -129,9 +129,11 @@ function Battle({game:g,audio,save,error,launch,back,volume,resumeSound}:Props){
       frame=requestAnimationFrame(loop);
     };
     el.addEventListener('webglcontextlost',lost);window.addEventListener('blur',hide);document.addEventListener('visibilitychange',hide);
-    void import('./view').then(mod=>{
+    void import('./view').then(async mod=>{
       if(disposed)return;
-      view.current=mod.battlefield(el,g,reduced);
+      const art=await mod.loadArt();
+      if(disposed){art.dispose();return}
+      view.current=mod.battlefield(el,g,reduced,art);
       view.current.draw(0,-1);setLoaded(true);
       frame=requestAnimationFrame(loop);
     }).catch(e=>{if(!disposed){console.error(e);lost()}});
