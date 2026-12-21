@@ -1,3 +1,6 @@
+import {lazy,Suspense} from 'react';
+import guardCopy from '../../content/localization/guard-breakwater-ko.json';
+import {readAudioMuted} from '../app/audio-preference';
 import {encounterIntelTitle,openEncounterIntel} from '../app/signal-encounter-intel';
 import {useState} from 'react';
 import {useDialogFocus} from './useDialogFocus';
@@ -14,7 +17,9 @@ import './reignition-modes.css';
 import {GuardTacticalDebrief} from './GuardTacticalDebrief';
 import {GuardStagePreview} from './GuardStagePreview';
 
+const Remaster=lazy(()=>import('./guard-remaster/GuardRemaster').then(m=>({default:m.GuardRemaster})));
 export function GuardCampaignHome({document,onSelect,onResume,onExit,onPractice}:{document:DefenseSaveDocument;onSelect:(id:string,replace:boolean,mastery:boolean)=>void;onResume?:()=>void;onExit:()=>void;onPractice?:()=>void}){
+ const [tide,launchTide]=useState(false);
  const [pending,setPending]=useState<string|null>(null);
  const [masterySelected,setMasterySelected]=useState(false);
  const replacementDialog=useDialogFocus(Boolean(pending),()=>setPending(null));
@@ -25,12 +30,14 @@ export function GuardCampaignHome({document,onSelect,onResume,onExit,onPractice}
  const mastered=guardContents.filter(c=>(document.records.find(r=>r.scenarioId===c.scenario.id)?.bestMasteryStars??0)===3).length;
  const priority=guardContents.find(c=>(document.records.find(r=>r.scenarioId===c.scenario.id)?.bestMasteryStars??0)<3)??guardContents[0];
  return <main className="guard-home" data-defense-screen="guard-home" data-reignition-season="2026" data-selected-mode={masterySelected?"mastery":"regular"}>
+  {tide&&<Suspense fallback={<p>{guardCopy.loading}</p>}><Remaster muted={readAudioMuted()} close={()=>launchTide(false)}/></Suspense>}
   <header className="guard-home-hero" style={{backgroundImage:`linear-gradient(90deg,#04131bf6 0%,#06212cca 53%,#05293550 100%),url(/assets/reignition/guard-sector-command.svg),url(/${DEFENSE_PREMIUM_HERO})`}}>
    <nav><span className="guard-season-nav-logo"><i aria-hidden="true">◇</i> SIGNAL GUARD <em>TACTICAL DEFENSE</em></span><button type="button" onClick={openEncounterIntel}>{encounterIntelTitle}</button><button onClick={onExit}>{t('guard.hub')}</button></nav>
    <div className="guard-season-ident"><span>PSI : ZERO DAY</span><b>RE:IGNITION // 2026.11</b><small>COMMAND CENTER · OPERATION GUARD</small></div>
    <div className="guard-season-hero-copy"><small>{t('guard.subtitle')}</small><h1>{t('guard.title')}</h1><p>{t('guard.promise')}</p><div className="guard-season-intel"><span><small>ACTIVE SECTORS</small><strong>{cleared} <em>/ {guardContents.length}</em></strong></span><span><small>MASTER OPERATIONS</small><strong>{masteryUnlocked?`${mastered} / 6`:'LOCKED'}</strong></span><span><small>COMMAND STATUS</small><strong>{active?'ON MISSION':next?'READY':'ALL CLEAR'}</strong></span></div></div>
    {active&&onResume?<button className="guard-primary" onClick={onResume}>{t('guard.resume')}</button>:null}
    {!active&&next?<button className="guard-primary" onClick={()=>onSelect(next.scenario.id,false,false)}>{t('guard.next')} · {t(`guard.gd0${guardContents.indexOf(next)+1}.title`)}</button>:null}
+   <button className="bt-classic-entry" onClick={()=>launchTide(true)}>{guardCopy.entry}　↗</button>
    <span className="guard-progress">{t('guard.chapter')} · {cleared} / {guardContents.length} {t('guard.clear')}</span>
   </header>
   <MissionStatusRail mode="guard" label="현재 가드 작전 준비 현황" items={[
