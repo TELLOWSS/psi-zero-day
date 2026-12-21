@@ -1,12 +1,14 @@
+import {sortieEffects} from './sortie-effects';
 import {arsenalEffects} from './arsenal-effects';
 import * as T from 'three';
 import {escortRadius} from '../../engine/watch-shift';
 import {gate,type WestGate} from '../../engine/watch-remaster';
 
 // One reusable pool per harbor view. A full salvo still uses a single bolt draw.
-export function shiftEffects(scene:T.Scene){
+export function shiftEffects(scene:T.Scene,reduced=false){
   const group=new T.Group(),pose=new T.Object3D();
   scene.add(group);
+  const updateSorties=sortieEffects(group);
   const updateArsenal=arsenalEffects(group);
   function batch(geometry:T.BufferGeometry,color:number,size:number){
     const mesh=new T.InstancedMesh(geometry,new T.MeshBasicMaterial({color,side:T.DoubleSide}),size);
@@ -48,6 +50,7 @@ export function shiftEffects(scene:T.Scene){
     hull.visible=g.objective!=='exit';
     hull.scale.setScalar(g.rescue==='escort'?escortRadius/1.81:1);
     updateArsenal(g);
+    updateSorties(a.sorties.active,t,reduced);
     xp.count=a.drops.length;
     for(const [i,d] of a.drops.entries()){
       pose.position.set(d.x,.45+.12*Math.sin(t*5+i),d.z);

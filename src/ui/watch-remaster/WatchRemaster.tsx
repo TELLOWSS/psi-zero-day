@@ -1,3 +1,5 @@
+import sortie from '../../../content/localization/watch-sortie-ko.json';
+import {pickupRadius,supplyHold} from '../../engine/watch-sortie';
 import {CounterHud,CounterReport,recordCircuits} from './Counter';
 import counterText from '../../../content/localization/watch-counter-ko.json';
 import {missionId,missions,nextMission,type Tour,terrain,readTour,recordTour,isOuter,type Mission as MissionId} from '../../engine/watch-route';
@@ -9,7 +11,7 @@ import lens from '../../../content/localization/watch-field-ko.json';
 import {Shift,journal,saveShift,type Weapon} from '../../engine/watch-shift';
 import routeCopy from '../../../content/localization/watch-expedition-ko.json';
 import {shiftJournalKey,milestoneState} from '../../engine/watch-expedition';
-import {ShiftBrief,ShiftDraft,ShiftHud,ShiftReport,expeditionAction} from './LastShift';
+import {ShiftBrief,ShiftDraft,ShiftHud,ShiftReport,expeditionAction,sortieMessage} from './LastShift';
 import shiftText from '../../../content/localization/watch-shift-ko.json';
 import l from '../../../content/localization/watch-legacy-ko.json';
 import {Archive,Report} from './Legacy';
@@ -311,7 +313,11 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
   const warning=g.machinery?.front&&!linked?data.danger+' '+(g.machinery.front.until-g.time).toFixed(1):'';
   const trick=[data.device,data.effect],tip=pad?(pad.step?lens.second:lens[op.rule.trigger]):'';
   const bonus=(g.expedition?routeCopy.bonus+' · ':'')+trick[0];
-  const advice=pad?bonus+' · '+tip:action?trick[1]:undefined;
+  const orders=g.shift?.sorties,job=orders?.active;
+  const busy=g.showWorker||g.showPanel||warning||g.shift?.mark||g.effects.some(e=>e.kind==='rescue'||e.kind==='switch');
+  const ammo=orders?.salvos;
+  const fieldHint=pad?bonus+' · '+tip:action?trick[1]:undefined;
+  const advice=(busy?sortieMessage(g):undefined)??(job?sortie.hint[job.kind]:fieldHint);
   const side:{point:Point;label:string;hint?:string}[]=[];
   const route=g.expedition, checkpoint=route?.active;
   const guide=checkpoint&&milestoneState(checkpoint,g.player,g.time);
@@ -399,6 +405,25 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
           g.skillTime>0?l.skill[g.operator][0]+' '+g.skillTime.toFixed(1):
           g.effects.some(e=>e.kind==='trace')?g.machinery?story.link:l.discovered:
           (g.finale?l.crisis+' '+g.crises+'/6　':'')+(g.zone?l.incident[g.zone.site]:'')}</div>}
+      {job&&job.points.map((point,i)=>{
+        if(job.kind==='circuit'&&i!==job.step)return null;
+        const pos=view.current!.project(point);
+        const dx=point.x-g.player.x,dz=point.z-g.player.z,near=Math.hypot(dx,dz)<=pickupRadius;
+        const kind=job.kind==='supply'?i?'guard':'salvo':job.kind;
+        const angle=Math.atan2(dz,dx)+view.current!.yaw;
+        const label=near&&job.kind==='supply'?sortie.stop:sortie.marker[kind];
+        // When both crates are off the same edge, keep their labels on separate rows.
+        const other=job.kind==='supply'?view.current!.project(job.points[1-i]!):undefined;
+        const stack=other&&Math.abs(pos.x-other.x)<29&&Math.abs(pos.y-other.y)<10;
+        const offset=stack?(i?5:85):45;
+        return <div key={kind} className="wr-marker wr-side" data-sortie={kind} data-near={near}
+          style={{left:'clamp(57px,'+pos.x+'%,100% - 57px)',top:'clamp(var(--wf-safe),calc('+pos.y+'% - '+offset+'px),100% - 110px)'}}>
+          {!near&&<ArrowRight size={14} style={{transform:'rotate('+angle+'rad)'}}/>}
+          {job.kind==='circuit'?(i+1)+'/3 ':''}{label}
+          {near&&job.kind==='supply'&&<progress max={supplyHold} value={job.hold}/>}
+          {near&&job.kind==='courier'&&g.dash>0&&<small>{g.dash.toFixed(1)}</small>}
+        </div>;
+      })}
       {side.map(({point,label,hint},i)=>{
         const pos=view.current!.project(point);
         if(point===checkpoint&&guide&&route){
@@ -441,7 +466,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
           <ChevronRight/>{copy.dash}<small>{g.dash>0?g.dash.toFixed(1):'SPACE'}</small>
         </button>
         <button data-return={!!g.counter.remaining(g.time)} disabled={g.charge<100} onClick={()=>input.current.pulse=true}>
-          <Zap/>{g.counter.remaining(g.time)?counterText.counter:copy.pulse}<small>{g.charge<100?Math.floor(g.charge)+'%':'E'}</small>
+          <Zap/>{g.counter.remaining(g.time)?counterText.counter:ammo?sortie.strike+' ×'+ammo:copy.pulse}<small>{g.charge<100?Math.floor(g.charge)+'%':'E'}</small>
         </button>
       </div>
     </>}

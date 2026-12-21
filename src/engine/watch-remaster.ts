@@ -15,7 +15,7 @@ export interface Flyer extends Point {id:number; heavy:boolean; hp:number; coold
 }
 interface Strike extends Point {delay:number; radius:number; duration:number; source?:'mortar'|'boss'|'site'}
 export interface Cue extends Point {
-  kind:'wave'|'perfect'|'return'|'rail'|'salvo'|'beam'|'burst'|'hit'|'dash'|'pulse'|'aid'|'power'|'alarm'|'strike'|'clear'|'rescue'|'switch'|'crisis'|'guard'|'link'|'trace'|'support'|'skill'|'incident'|'break'|'arrival'|'finish'|'research';
+  kind:'reinforce'|'dispatch'|'node'|'secured'|'airstrike'|'wave'|'perfect'|'return'|'rail'|'salvo'|'beam'|'burst'|'hit'|'dash'|'pulse'|'aid'|'power'|'alarm'|'strike'|'clear'|'rescue'|'switch'|'crisis'|'guard'|'link'|'trace'|'support'|'skill'|'incident'|'break'|'arrival'|'finish'|'research';
   time:number; from?:Point;
 }
 export const gate={x:0,z:-9};
@@ -261,7 +261,7 @@ export class WestGate {
     return this.boss?[this.boss]:this.objective==='exit'?[gate]:[];
   }
   get score(){
-    if(this.shift)return Math.round(this.rules.reward*(this.counter.points+this.operation.bonus+this.kills*10+this.shift.arsenal.recovered*350+this.shift.stops*500+this.shift.peak*5+this.shift.deflected*100+
+    if(this.shift)return Math.round(this.rules.reward*(this.counter.points+this.operation.bonus+this.kills*10+this.shift.sorties.points+this.shift.arsenal.recovered*350+this.shift.stops*500+this.shift.peak*5+this.shift.deflected*100+
       (this.status==='clear'?2000+Math.ceil(this.limit-this.time)*15+this.player.hp*4:0)));
     const objectives=this.linkBonus+this.wave*500+(this.rescue==='safe'?600:0)+(this.switched?400:0);
     const bonus=this.status==='clear'?Math.ceil(totalTime-this.time)*10+this.player.hp*5:0;
@@ -332,7 +332,9 @@ export class WestGate {
   }
   harm(amount:number){
     if(this.immune>0)return;
-    if(this.guard){this.guard=0;this.immune=1;this.cue('guard',this.player);return}
+    if(this.guard||this.shift?.final&&this.shift.sorties.block()){
+      this.guard=0;this.immune=1;this.cue('guard',this.player);return;
+    }
     this.hits++;this.player.hp=Math.max(0,this.player.hp-Math.round(amount*this.rules.damage));
     this.immune=.85;
     this.counter.hit(this);this.cue('hit',this.player);
@@ -624,6 +626,7 @@ export class WestGate {
     const pulse=edges&&input.pulse&&this.charge>=100;
     if(pulse){
       this.cue('pulse',p);this.charge=0;
+      this.shift?.sorties.fire(this);
       this.counter.reflect(this);this.counter.fire(this,'pulse');
       this.machinery?.counter(this);
       const blocked=this.targets[this.jammedChannel];

@@ -20,6 +20,7 @@ export class FieldAction{
   private turn=0;
   private struck=new Set<number>();
   constructor(readonly site:Site,private seed:number){}
+  get nextAt(){return this.next}
   get rule(){return fieldRules[this.site]}
   get bonus(){return this.total*150+this.hits*20}
   private open(g:WestGate){

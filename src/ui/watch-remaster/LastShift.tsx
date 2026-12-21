@@ -1,3 +1,5 @@
+import {reserveGoal} from '../../engine/watch-sortie';
+import sortie from '../../../content/localization/watch-sortie-ko.json';
 import {ChipLabel,CircuitBook,CounterReport} from './Counter';
 import counterText from '../../../content/localization/watch-counter-ko.json';
 import {UpgradeCard} from './UpgradeCard';
@@ -116,6 +118,13 @@ export function expeditionHint(g:WestGate){
   const route=g.expedition;
   return route?.active?expedition.sites[route.site].steps[route.index]+' · '+expeditionAction(g):'';
 }
+export function sortieMessage(g:WestGate){
+  const jobs=g.shift?.sorties;
+  if(!jobs)return;
+  const {active,prize,noticeUntil}=jobs;
+  if(active)return sortie.optional+' · '+sortie.task[active.kind]+(active.kind==='circuit'?' '+active.step+'/3':'')+' · '+Math.ceil(active.until-g.time)+sortie.seconds;
+  if(prize&&g.time<noticeUntil)return sortie.reward[prize];
+}
 export function ShiftHud({g,repair}:Props&{repair?:()=>void}){
   const a=g.shift!,m=a.mark,r=a.raider;
   const h=a.arsenal,leader=g.drones.find(d=>d.special&&d.special!=='shard');
@@ -131,13 +140,14 @@ export function ShiftHud({g,repair}:Props&{repair?:()=>void}){
   const warning=front&&!g.switched?data.danger+' '+(front.until-g.time).toFixed(1):'';
   const sprint=a.sprintCountdown(g.time);
   const raid=!Number.isFinite(sprint)?s.raid:sprint>0?route.sprint+' '+sprint.toFixed(1):route.rush;
-  const order=alert||warning||(offer&&distance(g.player,a.callPoint)<=callRadius?s.pay:h.surgeUntil>g.time?s.blocked:g.time<a.counterUntil?s.counter:r?raid:leader?.special==='sniper'&&leader.aim?s.sniper:h.jammed?s.jammer:g.shields?s.guard:g.boss?
+  const sideOrder=!r&&!g.boss&&!g.showWorker&&!g.showPanel&&g.rescue!=='escort'&&!fresh&&sortieMessage(g);
+  const order=alert||warning||sideOrder||(offer&&distance(g.player,a.callPoint)<=callRadius?s.pay:h.surgeUntil>g.time?s.blocked:g.time<a.counterUntil?s.counter:r?raid:leader?.special==='sniper'&&leader.aim?s.sniper:h.jammed?s.jammer:g.shields?s.guard:g.boss?
     (g.weak>0?s.break:g.time<g.alertUntil&&g.attackName?c.moves[g.attackName]:g.broken?s.tip:g.partSide===1?l.partRight:l.partLeft):
     fresh?(fresh.kind==='rescue'?s.shield:g.machinery?route.electric:g.expedition?expedition.stabilized:s.repairOn):g.objective==='exit'?s.evac:
     g.rescue==='escort'?s.carry:g.showWorker?s.fetch:g.showPanel?g.machinery?panelName(g)+(g.machinery.linked?' · 2/2':' · 1/2'):s.repair:g.expedition?.active?expeditionHint(g):
     h.hotUntil-g.time>7.5?s.overdrive:offer&&g.time%12<4?s.call:h.cores.length?s.drops:leader?.special==='splitter'?s.splitter:!a.main?s.collect:a.won?s.evac:g.machinery&&g.time<78?route.pending+' '+Math.ceil(78-g.time)+s.seconds:countdown+s.seconds);
   return <>
-    <div className="wr-order ls-order" data-alert={m?g.time<m.lock?'bait':'leave':warning?'leave':r?'raid':''}>
+    <div className="wr-order ls-order" data-sortie-order={!!sideOrder&&order===sideOrder} data-alert={m?g.time<m.lock?'bait':'leave':warning?'leave':r?'raid':''}>
       {g.boss&&<b>{a.final?data.boss:s.mid}</b>}{order}
       {(r||g.boss)&&<progress max={r?a.raiderMax:a.bossMax} value={(r||g.boss)!.hp}/>}
     </div>
@@ -157,6 +167,7 @@ export function ShiftHud({g,repair}:Props&{repair?:()=>void}){
         {s.kit[h.module][0]}{h.upgraded?' ★':''} {rail?s[rail]:h.module==='scanner'?h.mines.length+'/4':h.untilShot(g.time).toFixed(1)+s.seconds}
       </span>}
       {h.module&&<span>{s.core} {h.available}{h.upgraded?'':'/3'} {h.hotUntil>g.time?' ×2':''}</span>}
+      {(a.sorties.reserve||!a.final&&a.sorties.started>0)&&<span>{sortie.reserve} {a.sorties.reserve?'✓ '+sortie.ready:a.sorties.completed+'/'+reserveGoal}</span>}
       {a.rush&&<em>{s.surge} ×1.66</em>}
     </aside>
   </>;
@@ -176,6 +187,7 @@ export function ShiftReport({g,paused,back,go,log,next,complete}:Props&{paused:b
       <p className="rt-story"><b>{complete?route.complete:next?expedition.keepGoing:route.chapterEnd}</b> · {complete?route.end:isOuter(id)||id==='offshore'?data.after:expedition.sites[id].relay}</p></>}
     {!paused&&<button type="button" className="ls-disclosure" aria-expanded={details} aria-controls="ls-result-details" onClick={()=>setDetails(!details)}>{s.details}</button>}
     <div id="ls-result-details" hidden={!details||paused}>
+    {a.sorties.started>0&&<p>{sortie.report} {a.sorties.completed} / {a.sorties.started}　+{a.sorties.points}</p>}
     {a.repaired&&<p>{route.repaired} · {route.repairCost}</p>}
     <p>{a.early?s.summoned+' · ':''}{s.stopped} {a.stops}　{s.assists} {a.deflected}　{s.hit} {g.hits}</p>
     {a.arsenal.module&&<p>{s.kit[a.arsenal.module][0]} · {s.hits} {a.arsenal.hits}　{s.core} {a.arsenal.recovered}{a.early?' · '+s.summoned:''}　{s.collection} {log.builds?.length??0}/9</p>}
@@ -187,6 +199,7 @@ export function ShiftReport({g,paused,back,go,log,next,complete}:Props&{paused:b
     </div>
     {paused&&<><p>{g.machinery?route.entry:g.expedition?expedition.sites[g.site].lead:s.brief}<br/>{s.defend} · {s.tip}</p>
       <p>{route.trade}</p>
+      <p>{sortie.guide}</p>
       <p>{gear.filter(k=>a.ranks[k]).map(k=>s.gear[k][0]+' '+a.ranks[k]).join(' · ')}</p></>}
     <div className="wr-row">{!paused&&clear&&next&&<button className="wr-go" onClick={next}>{expedition.next}{target?' · '+info(target).name:''}<ArrowRight/></button>}
       <button className={!paused&&clear&&next?undefined:"wr-go"} onClick={go}>{paused?c.resume:c.retry}<ArrowRight/></button>

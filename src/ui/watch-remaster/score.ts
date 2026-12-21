@@ -52,6 +52,7 @@ export class Soundtrack {
   private muted=false;
   private low=false;
   private lastFoot=0;
+  private sortie=false;
   private lastBurst=0;
   private lastAlert=0;
   private heartbeat=0;
@@ -162,6 +163,10 @@ export class Soundtrack {
         }
       }
       if(!beat)continue;
+      if(this.sortie&&!boss&&[2,5,10,13,15].includes(b)){
+        const f=hz(base+(b%2?31:36));
+        this.voice(bus,t,f*1.013,f,unit*1.7,.046,'triangle',b%2?.53:-.53);
+      }
       if(b%4===0||drive&&[3,6,11,14].includes(b)){
         const sub=hz(base-(base>34?12:0)+(b===14?12:0));
         this.voice(bus,t+.011,sub*1.04,sub,unit*6,.20,'sine');
@@ -237,6 +242,11 @@ export class Soundtrack {
     }
     this.radio.event(e.kind,game);
     switch(e.kind){
+      case 'reinforce':sound(240,82,.34,.14,'triangle');break;
+      case 'dispatch':sound(440,660,.16,.16);sound(880,880,.32,.16,'triangle',.13);break;
+      case 'node':sound(660,990,.19,.17);break;
+      case 'secured':[660,880,1320].forEach((f,i)=>sound(f,f,.4,.14,'triangle',i*.08));break;
+      case 'airstrike':sound(2700,60,.45,.27,'noise');sound(143,27,.56,.31);break;
       case 'arrival':case 'incident':case 'support':case 'trace':case 'link':case 'research':
         sound(500,1250,.24,.095,'triangle');break;
       case 'skill':case 'finish':case 'break':
@@ -273,6 +283,7 @@ export class Soundtrack {
   tick(game:WestGate,since:number){
     if(this.muted)return;
     const t=this.ctx.currentTime,p=game.player;
+    this.sortie=!!game.shift?.sorties.active;
     this.phaseTwo=game.secondPhase;this.radio.observe(game);
     const low=p.hp<=30;
     if(this.low!==low){
