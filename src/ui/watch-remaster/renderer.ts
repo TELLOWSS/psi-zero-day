@@ -1,3 +1,4 @@
+import {counterFx} from './CounterFx';
 import {districtView} from './DistrictView';
 import {outer,isOuter,type Mission} from '../../engine/watch-route';
 import {fieldFx} from './FieldFx';
@@ -76,7 +77,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const feet=shadow(2.38),cast=shadow(1.25);
   cast.scale.y=2.45;cast.rotation.z=-.35;cast.material.opacity=.72;
   const field=fieldFx(scene,site);
-  const shiftView=shiftEffects(scene);
+  const shiftView=shiftEffects(scene),counterView=counterFx(scene,reduced);
   const rig=machine(site),hardware=equipment(scene);
   const extra=district?districtView(scene,district,rig.arm):undefined;
   const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.51);
@@ -289,9 +290,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     const cues=g.effects.slice(-16);
     effects.forEach(({ring,beam,flare},i)=>{
       ring.visible=beam.visible=flare.visible=false;
-      const e=cues[i];if(!e||e.kind==='alarm')return;
+      const e=cues[i];if(!e||e.kind==='alarm'||e.kind==='wave')return;
       const age=g.time-e.time;
-      const laser=e.kind==='beam',strike=e.kind==='strike',shock=e.kind==='pulse'||e.kind==='skill'||e.kind==='finish'||e.kind==='research';
+      const laser=e.kind==='beam'||e.kind==='return',strike=e.kind==='strike',shock=e.kind==='pulse'||e.kind==='skill'||e.kind==='finish'||e.kind==='research';
       const c=e.kind==='break'||e.kind==='finish'?amber:strike||e.kind==='hit'?red:e.kind==='burst'||e.kind==='power'?amber:ice;
       if(strike||laser||e.kind==='burst')for(let j=0;j<(laser?9:36);j++)spark(e.x,laser?1.2:.5,e.z,age,j);
       if(laser&&age<.137){
@@ -299,7 +300,8 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         beam.visible=true;
         beam.material.color.setHex(g.research===2?0xffec67:g.final==='salvo'?0xffba58:g.final==='repulse'?0x81ff96:g.final==='storm'?0xa994ff:0xcfffff);
         beam.position.copy(end).lerp(buddy.position,.5);
-        beam.scale.y=end.distanceTo(buddy.position);
+        const thickness=e.kind==='return'?4:1;
+        beam.scale.set(thickness,end.distanceTo(buddy.position),thickness);
         beam.quaternion.setFromUnitVectors(up,end.sub(buddy.position).normalize());
         beam.material.opacity=1-age/.14;
       }
@@ -326,7 +328,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       sprite.scale.setScalar(1.7+a*4);sprite.material.opacity=.3*Math.sin(a*Math.PI);
       sprite.material.color.setHex(site==='plant'?0x72ff70:site==='demolition'?0xf89552:0x98dcf9);
     });
-    shiftView(g);
+    shiftView(g);counterView(g);
     gl.render(scene,camera);
   }
   return {render,project,get yaw(){return rigView.yaw},dispose(){

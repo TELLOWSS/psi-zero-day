@@ -1,3 +1,5 @@
+import {ChipLabel,CircuitBook,CounterReport} from './Counter';
+import counterText from '../../../content/localization/watch-counter-ko.json';
 import {UpgradeCard} from './UpgradeCard';
 import {badges,isOuter,nextMission,type Mission} from '../../engine/watch-route';
 import route from '../../../content/localization/watch-route-ko.json';
@@ -23,6 +25,8 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu,site='har
 }){
   const [open,setOpen]=useState(false);
   const [options,setOptions]=useState(false);
+  const [circuits,setCircuits]=useState(false);
+  if(circuits)return <CircuitBook back={()=>setCircuits(false)}/>;
   if(open)return <section className="ls-book">
     <h2>{s.combos}　{log.builds?.length??0}/9</h2>
     <div><small>{s.collection}</small>{modules.map(m=><b key={m}><Item k={m} row={1}/>{s.kit[m][0]}</b>)}
@@ -59,6 +63,7 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu,site='har
         <button aria-pressed={!starter} onClick={()=>select()}>{s.bare}</button>
         {log.wins.map(k=><button key={k} aria-pressed={starter===k} onClick={()=>select(k)}>{s.gear[k][0]}</button>)}
       </nav>}
+      <button type="button" className="ls-open" onClick={()=>setCircuits(true)}>{counterText.book}　›</button>
       <button type="button" className="ls-open" onClick={()=>setOpen(true)}>{s.collection}　{log.builds?.length??0} / 9　›</button>
     </div>
     <footer>{log.best?s.wins+' '+log.wins.length+'/3　'+c.best+' '+log.best+'　'+s.bestChain+' '+log.chain:s.startHint}</footer>
@@ -86,7 +91,7 @@ export function ShiftDraft({g,pick,log}:Props&{pick:(k:Gear)=>void;log:Journal})
       const focus=u&&a.main?(a.main===k?s.focus+' +'+n*5+'%':s.gear[a.main][0]+' '+Math.min(2,a.ranks[a.main])+' '+s.keep):'';
       const transition=k===a.main&&!a.legend?' → '+s.ultimate[a.main][0]:'';
       const hint=u?u[2]+' · '+focus:kit?kit[2]:s.gear[k][1]+transition;
-      return <UpgradeCard key={k} item={k} index={i} slot={row} tone={colors[k]} art={<Item k={k} row={row}/>}
+      return <UpgradeCard chip={<ChipLabel g={g} index={i}/>} key={k} item={k} index={i} slot={row} tone={colors[k]} art={<Item k={k} row={row}/>}
         tier={tier!} name={name!} effect={stat!} hint={hint!} choose={pick}/>;
     })}</div>
   </section>;
@@ -152,6 +157,7 @@ export function ShiftReport({g,paused,back,go,log,next,complete}:Props&{paused:b
   return <section className="wr-end ls-report">
     <small>{route.defense} · {numberOf(id)}　{data.name}　/　{c.crew[g.operator][0]}　LV.{a.level}</small>
     <h2>{paused||g.status==='active'?c.pause:c[g.status]}</h2>
+    <CounterReport g={g} paused={paused}/>
     <p>{c.score} {g.score}　{c.count} {g.kills}　{s.bestChain} {a.peak}</p>
     {!paused&&<p>{clear?s.safeReturn:cause}</p>}
     {!paused&&clear&&<><div className="rt-achievements"><Medals value={badges(g)}/>

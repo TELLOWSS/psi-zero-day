@@ -241,6 +241,13 @@ export class Soundtrack {
         sound(500,1250,.24,.095,'triangle');break;
       case 'skill':case 'finish':case 'break':
         sound(144,28,1,.38);sound(990,120,.48,.28,'triangle');break;
+      case 'wave':
+        sound(95,310,.68,.21,'triangle');sound(74,46,.92,.3);break;
+      case 'perfect':
+        sound(2350,560,.17,.17,'noise');sound(880,1320,.22,.13);
+        sound(1760,1760,.32,.09,'sine',.065);break;
+      case 'return':
+        sound(95,31,.55,.36);sound(3100,190,.31,.23,'sawtooth');break;
       case 'rail':sound(2200,75,.22,.16,'sawtooth');sound(121,32,.42,.21);break;
       case 'salvo':for(let i=0;i<3;i++)sound(750,3400,.2,.1,'noise',.055*i);break;
       case 'beam':sound(1330,176,.16,.085,'triangle');sound(6900,1600,.061,.09,'noise');break;

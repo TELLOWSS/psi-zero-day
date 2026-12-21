@@ -190,7 +190,7 @@ export class Shift{
     const live=g.drones.filter(d=>d.hp>0&&(!d.heavy||!g.shields));
     const rapid=g.skillTime>0&&g.operator==='lee_jaehoon';
     const boosted=this.rush||rapid;
-    this.shot-=dt*(boosted?1.66:1)*(g.operator==='lee_jaehoon'?1.18:1);
+    this.shot-=dt*g.counter.speed(t)*(boosted?1.66:1)*(g.operator==='lee_jaehoon'?1.18:1);
     if(this.shot<=0&&live.length){
       const near=live.filter(d=>distance(d,p)<(this.arsenal.jammed?5.4:9+r.scanner*.8)).sort((a,b)=>distance(a,p)-distance(b,p));
       if(near.length){

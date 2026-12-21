@@ -27,7 +27,7 @@ function play(site:Site,seed:number,loadout?:Loadout){
       if(escape)dest=escape;
     }
     const move=dest&&distance(g.player,dest)>.5;
-    g.step(1/60,{x:move?dest!.x-g.player.x:0,z:move?dest!.z-g.player.z:0,dash:false,pulse:!!g.boss&&g.charge===100&&distance(g.player,g.boss)<7.5});
+    g.step(1/60,{x:move?dest!.x-g.player.x:0,z:move?dest!.z-g.player.z:0,dash:!!g.boss&&g.counter.danger(g)<=.24,pulse:!!g.boss&&g.charge===100&&distance(g.player,g.boss)<7.5});
     if(g.hazardActive)seen.add('event');
     if(g.boss)seen.add('boss');
     if(g.secondPhase)seen.add('phase');
