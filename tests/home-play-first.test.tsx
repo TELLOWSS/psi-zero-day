@@ -31,8 +31,8 @@ it('shows the new winter art exclusively on the cinematic main screen',()=>{
  const session=new EpisodeSession(),props={session,onPlay:vi.fn(),onNewGame:vi.fn(),onWatchRemaster:vi.fn()};
  const html=renderToStaticMarkup(<GameHub {...props}/>);
  expect(html).toContain('data-home-season="winter-shift"');
- expect(html).toContain('/zero-day-winter-shift/portrait.webp');
- expect(html).toContain('/zero-day-winter-shift/wide.webp');
+ expect(html).toContain('/zero-day-winter-shift-ridgeline/portrait.webp');
+ expect(html).toContain('/zero-day-winter-shift-ridgeline/wide.webp');
  expect(html).toContain('올해의 마지막 교대도, 무사히.');
  expect(html).toContain('시그널 워치 리마스터');
  for(const theme of ['operations','terminal','elite']){
