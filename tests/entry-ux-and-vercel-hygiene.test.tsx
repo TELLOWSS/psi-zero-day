@@ -103,10 +103,12 @@ describe('Streamlined one-click game entry UX and Vercel deploy hygiene', () => 
     expect(host.textContent).toContain('바로 입장');
   });
 
-  it('excludes docs/qa/artifacts from Vercel uploads while preserving story-cinema art-source', () => {
+  it('excludes docs/qa/artifacts from Vercel uploads while preserving required build/typecheck files', () => {
     expect(existsSync('.vercelignore')).toBe(true);
     const ignore = readFileSync('.vercelignore', 'utf8');
-    expect(ignore).toContain('docs/');
+    expect(ignore).toContain('docs/*');
+    expect(ignore).toContain('!docs/art-source/watch-remaining-20261019/provenance.json');
+    expect(ignore).toContain('!docs/branding/PLAYER-STAGE12-HANDOFF-APPROVAL.json');
     expect(ignore).toContain('qa/');
     expect(ignore).toContain('!art-source/story-cinema-v1/');
     expect(existsSync('scripts/optimize-dist-assets.mjs')).toBe(true);

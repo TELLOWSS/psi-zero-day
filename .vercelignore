@@ -1,6 +1,25 @@
 # Exclude non-runtime documentation, QA screenshots, local archives, and mobile wrappers
-# from Vercel uploads. Keep art-source/story-cinema-v1/ because prebuild runs assets:story-cinema.
-docs/
+# from Vercel uploads. Keep art-source/story-cinema-v1/ (used by prebuild assets:story-cinema)
+# and the 10 tiny JSON files (~73.5 KB) statically imported by tests/ during tsc --noEmit.
+docs/*
+!docs/art-source/
+docs/art-source/*
+!docs/art-source/watch-foreground-20261019/
+docs/art-source/watch-foreground-20261019/*
+!docs/art-source/watch-foreground-20261019/candidate.json
+!docs/art-source/watch-foreground-20261019/approval.json
+!docs/art-source/watch-remaining-20261019/
+docs/art-source/watch-remaining-20261019/*
+!docs/art-source/watch-remaining-20261019/provenance.json
+!docs/art-source/watch-remaining-20261019/authorization.json
+!docs/branding/
+docs/branding/*
+!docs/branding/PLAYER-STAGE12-HANDOFF-APPROVAL.json
+!docs/branding/PLAYER-CONTROL-INTEREST-APPROVAL.json
+!docs/branding/PLAYER-INTEREST-PAIR-APPROVAL.json
+!docs/branding/PLAYER-FOCUSED-PORTRAIT-APPROVAL.json
+!docs/branding/PLAYER-STAGE12-DIALOGUE-APPROVAL.json
+!docs/branding/PLAYER-NARRATIVE-DIRECTIONS-APPROVAL.json
 qa/
 qa-art/
 artifacts/
