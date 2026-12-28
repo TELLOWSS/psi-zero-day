@@ -1,0 +1,114 @@
+/** @vitest-environment jsdom */
+import { existsSync, readFileSync } from 'node:fs';
+import { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { EpisodeSession } from '../src/app/episode-session';
+import { GameHub } from '../src/ui/GameHub';
+import { ShiftBrief } from '../src/ui/watch-remaster/LastShift';
+import { journal } from '../src/engine/watch-shift';
+import { CinematicLoadingScreen } from '../src/ui/CinematicLoadingScreen';
+import { SignalWatchLoadingScreen } from '../src/ui/SignalWatchLoadingScreen';
+
+let host: HTMLDivElement;
+let root: ReturnType<typeof createRoot>;
+
+beforeEach(() => {
+  (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+  host = document.createElement('div');
+  document.body.append(host);
+  root = createRoot(host);
+  vi.useFakeTimers();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  act(() => root.unmount());
+  host.remove();
+  history.replaceState(null, '', '/');
+  localStorage.clear();
+});
+
+describe('Streamlined one-click game entry UX and Vercel deploy hygiene', () => {
+  it('shows beginner-friendly labels & genre tags on cinematic home for new operators', () => {
+    const session = new EpisodeSession();
+    const html = renderToStaticMarkup(
+      <GameHub
+        session={session}
+        onPlay={vi.fn()}
+        onNewGame={vi.fn()}
+        onGuardRemaster={vi.fn()}
+        onWatchRemaster={vi.fn()}
+      />,
+    );
+    expect(html).toContain('data-new-operator="true"');
+    expect(html).toContain('해상 방어 디펜스');
+    expect(html).toContain('생존 액션 · 2분 추천');
+    expect(html).toContain('원본');
+    expect(html).not.toContain('NEW OPERATOR');
+  });
+
+  it('shows a short beginner hint on Signal Watch ShiftBrief when player has no clears yet', () => {
+    const noop = () => {};
+    const freshHtml = renderToStaticMarkup(
+      <ShiftBrief crew={null} log={journal()} start={noop} select={noop} classic={noop} menu={noop} />,
+    );
+    expect(freshHtml).toContain('data-beginner="true"');
+    expect(freshHtml).toContain('2분 중계전');
+
+    const veteranHtml = renderToStaticMarkup(
+      <ShiftBrief crew={null} log={journal({ best: 4500 })} start={noop} select={noop} classic={noop} menu={noop} />,
+    );
+    expect(veteranHtml).not.toContain('data-beginner="true"');
+  });
+
+  it('fails open on CinematicLoadingScreen instead of locking out on slow/failed assets', async () => {
+    const onComplete = vi.fn();
+    await act(async () => {
+      root.render(
+        <CinematicLoadingScreen
+          preloadUris={['/broken-portrait.png']}
+          onComplete={onComplete}
+          onExit={vi.fn()}
+        />,
+      );
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(4600);
+    });
+    expect(host.textContent).toContain('바로 입장');
+    await act(async () => {
+      vi.advanceTimersByTime(1500);
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(400);
+    });
+    expect(onComplete).toHaveBeenCalled();
+  });
+
+  it('shows quick-enter fallback on SignalWatchLoadingScreen once game chunk resolves', async () => {
+    const onComplete = vi.fn();
+    await act(async () => {
+      root.render(
+        <SignalWatchLoadingScreen
+          loadGame={() => Promise.resolve({})}
+          onComplete={onComplete}
+          onExit={vi.fn()}
+        />,
+      );
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(host.textContent).toContain('바로 입장');
+  });
+
+  it('excludes docs/qa/artifacts from Vercel uploads while preserving story-cinema art-source', () => {
+    expect(existsSync('.vercelignore')).toBe(true);
+    const ignore = readFileSync('.vercelignore', 'utf8');
+    expect(ignore).toContain('docs/');
+    expect(ignore).toContain('qa/');
+    expect(ignore).toContain('!art-source/story-cinema-v1/');
+    expect(existsSync('scripts/optimize-dist-assets.mjs')).toBe(true);
+  });
+});

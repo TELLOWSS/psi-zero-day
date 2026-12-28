@@ -32,6 +32,7 @@ export function SignalWatchLoadingScreen({ loadGame, onComplete, onExit }: {
 }) {
   const [progress, setProgress] = useState(0);
   const [failed, setFailed] = useState(false);
+  const [chunkReady, setChunkReady] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
@@ -39,9 +40,11 @@ export function SignalWatchLoadingScreen({ loadGame, onComplete, onExit }: {
     let completed = 0;
     let transition: number | undefined;
     let watchdog: number | undefined;
+    let quickEnter: number | undefined;
     const assetsToPrepare = [HERO, entryGround()];
     setProgress(0);
     setFailed(false);
+    setChunkReady(false);
 
     const markPrepared = () => {
       if (!cancelled) {
@@ -50,34 +53,40 @@ export function SignalWatchLoadingScreen({ loadGame, onComplete, onExit }: {
       }
     };
 
-    const assets = assetsToPrepare.map((uri, index) => preloadImage(uri, attempt)
+    // Never block players on decorative art if the actual game chunk loads cleanly.
+    const assets = assetsToPrepare.map(uri => preloadImage(uri, attempt)
       .then(markPrepared)
-      .catch(error => {
-        // The cinematic artwork is mandatory; a missing selected map should not lock the app.
-        if (index === 0) throw error;
-        markPrepared();
-      }));
-    const game = Promise.resolve().then(loadGame).then(markPrepared);
+      .catch(() => { markPrepared(); }));
+    const game = Promise.resolve().then(loadGame).then(() => {
+      if (!cancelled) setChunkReady(true);
+      markPrepared();
+    });
+    quickEnter = window.setTimeout(() => {
+      if (!cancelled) { setProgress(100); }
+    }, 3800);
     const timeout = new Promise<never>((_, reject) => {
-      watchdog = window.setTimeout(() => reject(new Error('SIGNAL WATCH loading timed out')), 20000);
+      watchdog = window.setTimeout(() => reject(new Error('SIGNAL WATCH loading timed out')), 8000);
     });
 
     Promise.race([Promise.all([...assets, game]), timeout])
       .then(() => {
         if (cancelled) return;
         window.clearTimeout(watchdog);
+        window.clearTimeout(quickEnter);
         setProgress(100);
-        transition = window.setTimeout(onComplete, 180);
+        transition = window.setTimeout(onComplete, 140);
       })
       .catch(() => {
         if (cancelled) return;
         window.clearTimeout(watchdog);
+        window.clearTimeout(quickEnter);
         setFailed(true);
       });
 
     return () => {
       cancelled = true;
       window.clearTimeout(watchdog);
+      window.clearTimeout(quickEnter);
       window.clearTimeout(transition);
     };
   }, [loadGame, onComplete, attempt]);
@@ -110,6 +119,7 @@ export function SignalWatchLoadingScreen({ loadGame, onComplete, onExit }: {
           <i style={{ width: `${progress}%` }} />
         </div>
         <p>{status}</p>
+        {chunkReady && !failed ? <button className="signal-watch-loading-retry" type="button" onClick={onComplete}>바로 입장 →</button> : null}
         {failed ? <button className="signal-watch-loading-retry" type="button" onClick={() => setAttempt(value => value + 1)}>다시 준비</button> : null}
         <small>PEOPLE <span>│</span> SITES <span>│</span> A SAFER TOMORROW</small>
       </section>

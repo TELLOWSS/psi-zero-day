@@ -18,6 +18,7 @@ export function CinematicLoadingScreen({
   const [progress, setProgress] = useState(6);
   const [assetsReady, setAssetsReady] = useState(false);
   const [exiting, setExiting] = useState(false);
+  const [canSkip, setCanSkip] = useState(false);
   const [failedAssets,setFailedAssets]=useState<readonly string[]>([]);
   const [attempt,setAttempt]=useState(0);
   const uniqueUris = useMemo(() => [...new Set(preloadUris.filter(Boolean))], [preloadUris]);
@@ -25,11 +26,13 @@ export function CinematicLoadingScreen({
   useEffect(() => {
     let cancelled = false;
     const pending=new Set(uniqueUris),failures:string[]=[];
-    setFailedAssets([]);setAssetsReady(false);setProgress(6);
-    const fallback = window.setTimeout(() => {if(!cancelled){cancelled=true;setFailedAssets([...pending]);setAssetsReady(false);}}, 12000);
+    setFailedAssets([]);setAssetsReady(false);setProgress(6);setCanSkip(false);
+    const skipHint = window.setTimeout(() => {if(!cancelled)setCanSkip(true);}, 1800);
+    // Fail-open after 4.5s so slow networks or missing auxiliary portraits never block entry.
+    const fallback = window.setTimeout(() => {if(!cancelled){setFailedAssets([...pending]);setAssetsReady(true);}}, 4500);
     if (!uniqueUris.length) {
       setAssetsReady(true);
-      return () => window.clearTimeout(fallback);
+      return () => { window.clearTimeout(fallback); window.clearTimeout(skipHint); };
     }
 
     Promise.allSettled(uniqueUris.map(uri => new Promise<void>(resolve => {
@@ -39,12 +42,13 @@ export function CinematicLoadingScreen({
       image.onerror = () => {pending.delete(uri);failures.push(uri);resolve();};
       image.src = uri;
     }))).then(() => {
-      if (!cancelled) {window.clearTimeout(fallback);setFailedAssets(failures);setAssetsReady(failures.length===0);}
+      if (!cancelled) {window.clearTimeout(fallback);setFailedAssets(failures);setAssetsReady(true);}
     });
 
     return () => {
       cancelled = true;
       window.clearTimeout(fallback);
+      window.clearTimeout(skipHint);
     };
   }, [uniqueUris,attempt]);
 
@@ -62,11 +66,11 @@ export function CinematicLoadingScreen({
   }, [assetsReady]);
 
   useEffect(() => {
-    if (progress < 100 || !assetsReady || failedAssets.length) return;
+    if (progress < 100 || !assetsReady) return;
     setExiting(true);
-    const done = window.setTimeout(onComplete, 620);
+    const done = window.setTimeout(onComplete, 240);
     return () => window.clearTimeout(done);
-  }, [progress, onComplete,assetsReady,failedAssets.length]);
+  }, [progress, onComplete,assetsReady]);
 
   const status = progress < 32
     ? '현장 자산을 확인하고 있습니다.'
@@ -105,7 +109,12 @@ export function CinematicLoadingScreen({
         <strong>{progress}%</strong>
       </div>
       <p>{status}</p>
-      {failedAssets.length>0?<div className="story-loading-recovery" role="alert"><p>{storyCopy.messages['story.loading.missing']}</p><button type="button" onClick={()=>setAttempt(value=>value+1)}>{storyCopy.messages['story.loading.retry']}</button>{onExit&&<button type="button" onClick={onExit}>{storyCopy.messages['story.loading.back']}</button>}</div>:null}
+      {failedAssets.length>0||canSkip?<div className="story-loading-recovery" role={failedAssets.length>0?'alert':'status'}>
+        {failedAssets.length>0&&<p>{storyCopy.messages['story.loading.missing']}</p>}
+        <button type="button" onClick={onComplete}>바로 입장 →</button>
+        {failedAssets.length>0&&<button type="button" onClick={()=>setAttempt(value=>value+1)}>{storyCopy.messages['story.loading.retry']}</button>}
+        {onExit&&<button type="button" onClick={onExit}>{storyCopy.messages['story.loading.back']}</button>}
+      </div>:null}
     </section>
 
     {crew.length ? <section className="cinematic-loading-team" aria-label="현장 투입 인원">

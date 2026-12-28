@@ -49,6 +49,7 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu,site='har
     <span className="ls-cinematic-title" aria-hidden="true">SIGNAL<br/>WATCH <em>REMASTER</em></span>
     <h1>{harbor?s.title:data.name}</h1>
     {isOuter(site)?<p><b>{data.danger}</b><br/>{data.story}<br/><small>{route.entry}</small></p>:harbor?<p><b>{s.mission}</b><br/>{s.brief}</p>:<p><b>{expedition.plan}</b><br/>{expedition.sites[site].lead}<br/><small>{support.lead} · {support.sites[site][1]}</small></p>}
+    {!log.best&&<span className="ls-beginner-tip" data-beginner="true">처음이신가요? 2분 중계전으로 가볍게 시작해 보세요.</span>}
     <div className="rt-modes">
       <button type="button" className="wr-go ls-cinematic-entry" onClick={start}>
         <b>{s.launch} · {route.defense}<ArrowRight size={16}/></b><span>{route.longGoal} · 5:45</span></button>

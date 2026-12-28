@@ -23,7 +23,7 @@ function Guide({close}:{close:()=>void}){
 }
 export function GuardRemaster({muted,close}:{muted:boolean;close:()=>void}){
   const [log,setLog]=useState<Logbook>(load);
-  const [sector,setSector]=useState<Sector>('pier'),[level,setLevel]=useState<Level>('tactical');
+  const [sector,setSector]=useState<Sector>('pier'),[level,setLevel]=useState<Level>(()=>Object.keys(load()).length===0?'patrol':'tactical');
   const mission=useRef(0);
   const [game,setGame]=useState<Breakwater>();
   const [guide,showGuide]=useState(false);
@@ -72,6 +72,7 @@ export function GuardRemaster({muted,close}:{muted:boolean;close:()=>void}){
           <div className="bt-levels" aria-label={c.difficulty}>{levels.map(k=>
             <button key={k} aria-pressed={k===level} onClick={()=>setLevel(k)}>{c[k]}</button>)}</div>
           <span>{c[(level+'Tip') as 'patrolTip'|'tacticalTip'|'siegeTip']}</span>
+          {Object.keys(log).length===0&&<em className="bt-quick-tip" data-beginner="true">처음이라면 기본 추천 · 01 {c.sectors.pier[0]} → {c.deploy}</em>}
         </div>
         <section className="bt-dispatch">
           <div><small>{code(id)}　/　{c.sectors[sector][1]}</small>

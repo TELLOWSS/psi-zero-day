@@ -54,7 +54,8 @@ const loadEpisode02Cinema = () => import('./Episode02Cinema');
 const Episode02Cinema = lazy(() => loadEpisode02Cinema().then(module=>({default:module.Episode02Cinema})));
 const loadPlayableEpisode = () => import('./PlayableEpisode');
 const PlayableEpisode = lazy(() => loadPlayableEpisode().then(module => ({ default: module.PlayableEpisode })));
-const GuardRemaster=lazy(()=>import('./guard-remaster/GuardRemaster').then(mod=>({default:mod.GuardRemaster})));
+const loadGuardRemaster = () => import('./guard-remaster/GuardRemaster');
+const GuardRemaster=lazy(()=>loadGuardRemaster().then(mod=>({default:mod.GuardRemaster})));
 const loadDefenseGame = () => import('./DefenseGame');
 const DefenseGame = lazy(() => loadDefenseGame().then(module => ({ default: module.DefenseGame })));
 const loadSurvivorsGame = () => import('./PatrolSurvivorsGame');
@@ -428,6 +429,8 @@ export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors, on
     onWatch={onSurvivors}
     onGuardRemaster={onGuardRemaster}
     onWatchRemaster={onWatchRemaster}
+    onPrefetchGuardRemaster={()=>{void loadGuardRemaster();}}
+    onPrefetchStory={()=>{void loadPlayableEpisode();}}
     onStory={onPlay}
     restartVisible={snapshot.phase!=='start'||saveHealth==='preserved'}
     onRestart={()=>setModePreview('story')}

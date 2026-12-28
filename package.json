@@ -13,6 +13,7 @@
     "test": "vitest run --maxConcurrency=4",
     "prebuild": "npm run assets:story-cinema && npm run assets:mode-previews && npm run assets:scene-runtime && npm run assets:choice-visual-check && npm run assets:node-visual-check && npm run assets:scene-background-status && npm run assets:visual-production-queue-check && npm run assets:scene-background-brief-check && npm run assets:scene-background-imagegen-check && npm run assets:final-art-ingest-status && npm run audio:contract-check && npm run test:survivors-wave-supply && npm run test:survivors-wave-director && npm run test:survivors-signature-events && npm run test:survivors-signature-mastery && npm run test:hub-mode-lock && npm run test:survivors-flow && npm run test:field-guide-recovery && npm run test:strategy-stage2 && npm run test:episode01-visual && npm run test:episode01-audio && npm run assets:embedded && npm run assets:vector && npm run assets:manifest",
     "build": "npm run typecheck && vite build",
+    "postbuild": "node scripts/optimize-dist-assets.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit && tsc --project tsconfig.engine.json",
     "copy:ko-check": "node scripts/check-korean-copy.mjs",

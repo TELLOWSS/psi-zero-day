@@ -1,0 +1,13 @@
+# Exclude non-runtime documentation, QA screenshots, local archives, and mobile wrappers
+# from Vercel uploads. Keep art-source/story-cinema-v1/ because prebuild runs assets:story-cinema.
+docs/
+qa/
+qa-art/
+artifacts/
+android/
+experiments/
+tools/
+art-source/*
+!art-source/story-cinema-v1/
+*.log
+*.patch
