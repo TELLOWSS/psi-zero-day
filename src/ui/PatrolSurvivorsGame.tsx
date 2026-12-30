@@ -2718,7 +2718,8 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             ctx.font = 'bold 10px Pretendard, sans-serif';
             ctx.fillStyle = '#fbbf24';
             ctx.textAlign = 'center';
-            ctx.fillText(combatText.light_zone, h.x, h.y - (gate?87:56));
+            const busyZone=gate&&hazards.some(o=>Math.abs(o.x-h.x)<90&&Math.abs(o.y-h.y)<135);
+            if(!busyZone)ctx.fillText(combatText.light_zone, h.x, h.y - (gate?87:56));
             ctx.restore();
           }
 
@@ -3016,7 +3017,9 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             ctx.font = 'bold 12px Pretendard, sans-serif'; ctx.textAlign = 'center';
             ctx.lineWidth = 4; ctx.strokeStyle = '#111827'; ctx.fillStyle = '#fef3c7';
             const warning = h.isStageBoss?bossText.warning[h.type]:h.type === 'FALLING_DEBRIS' ? combatText.fall_warning : combatText.cart_warning;
-            const label=warningLabelLayout({x:h.x,y:h.y+h.radius+40},ctx.measureText(warning).width,
+            const below=h.y+h.radius+40;
+            const overPlayer=gate&&Math.abs(h.x-player.x)<100&&below>player.y-97&&below<player.y+31;
+            const label=warningLabelLayout({x:h.x,y:overPlayer?player.y+56:below},ctx.measureText(warning).width,
               {x:camX+(viewW-visibleW)/2,y:camY+(viewH-visibleH)/2,width:visibleW,height:visibleH,zoom:baseZoom});
             ctx.font=`bold ${12*label.fontScale}px Pretendard, sans-serif`;
             ctx.strokeText(warning,label.x-h.x,label.y-h.y);ctx.fillText(warning,label.x-h.x,label.y-h.y);
@@ -3027,6 +3030,11 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
           }
           if (h.motion?.phase === 'spent') ctx.globalAlpha = h.isStageBoss ? .82 : .35;
 
+          const isWeakPoint = Boolean(
+            h.weakPointExposed ||
+            (h.bossGameplay && (h.bossGameplay.combatPhase === 'burst' || h.bossGameplay.combatPhase === 'weak_point')) ||
+            (h.isStageBoss && bossCoreStatus(h,engineRef.current?.state.difficulty) === 'exposed')
+          );
           const modeled=gate&&(h.type==='UNHELMETED'||h.type==='RUNAWAY_CART'||h.type==='GAS_LEAK');
           const nearPlayer=Math.abs(h.x-player.x)<45&&Math.abs(h.y-player.y)<65;
           const modelBar=h.isStageBoss?-155:h.type==='GAS_LEAK'?(nearPlayer?-142:-83):h.type==='UNHELMETED'?-84:-95;
@@ -3035,7 +3043,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
               ctx.save();ctx.strokeStyle='#b1e66d';ctx.fillStyle='#82bc4421';ctx.lineWidth=2;
               ctx.beginPath();ctx.arc(0,0,h.radius,0,2*Math.PI);ctx.stroke();ctx.fill();ctx.restore();
             }
-            if(h.type==='UNHELMETED'||h.type==='GAS_LEAK'||h.isStageBoss||h.motion?.phase==='charge'){
+            if(!isWeakPoint&&(h.type==='UNHELMETED'||h.type==='GAS_LEAK'||h.isStageBoss||h.motion?.phase==='charge')){
               const title=h.type==='GAS_LEAK'?(h.variant?challengeText.variants[h.variant]:westGateText.gas):h.type==='UNHELMETED'?westGateText.worker:h.isStageBoss?westGateText.boss:westGateText.truck;
               ctx.font='800 12px Pretendard, sans-serif';ctx.textAlign='center';ctx.lineWidth=3;
               ctx.strokeStyle='#101923';ctx.fillStyle=h.isStageBoss?'#ff986e':'#ffc362';
@@ -3337,11 +3345,6 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
           ctx.fillRect(-barW / 2, barY, barW * hpPercent, barH);
 
           // Glowing Weak Point Reticle & Burst Indicator
-          const isWeakPoint = Boolean(
-            h.weakPointExposed ||
-            (h.bossGameplay && (h.bossGameplay.combatPhase === 'burst' || h.bossGameplay.combatPhase === 'weak_point')) ||
-            (h.isStageBoss && bossCoreStatus(h,engineRef.current?.state.difficulty) === 'exposed')
-          );
           if (isWeakPoint) {
             ctx.save();
             const pulse = 1 + Math.sin(engine.state.gameTime * 10) * 0.15;
