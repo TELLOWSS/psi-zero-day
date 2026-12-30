@@ -1,15 +1,19 @@
 import * as T from 'three';
 import type {SurvivorsGameState as State} from '../../domain/patrol-survivors';
 import {droneEmissionOrigin} from '../../domain/survivors-drone-origin';
-import {drone,rotors,officer} from '../watch-remaster/models';
+import {operator} from './operator';
+import {impacts} from './impact';
+import {turnTo} from './motion';
+import type {ProjectileFeedback} from '../../domain/survivors-projectile-feedback';
+import {drone,rotors} from '../watch-remaster/models';
 import {animateCrew,crew,vehicle} from './fleet';
-import {depth,pitch,projection} from './projection';
+import {depth,projection} from './projection';
 import {equipment,perimeter,pool,radial,structure} from './yard';
 import {weathering,makeBeam,gasSource} from './finish';
 import {concrete,storm} from './weather';
 
 type Frame={x:number;y:number;w:number;h:number;pixelsX:number;pixelsY:number;
-  moving:boolean;facing:number;dt:number;lighting:boolean;reduced:boolean;particles:number;low:boolean};
+  moving:boolean;intro:number;events:readonly ProjectileFeedback[];flash:boolean;dt:number;lighting:boolean;reduced:boolean;particles:number;low:boolean};
 type Point={x:number;y:number};
 function shade(root:T.Object3D){
   root.traverse(child=>{
@@ -83,9 +87,10 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
     const model=drone(false,true,i);
     model.scale.setScalar(23);scene.add(model);shade(model);return model;
   });
-  const hero=new T.Group(),id=state.characterId;
-  const pose=officer(hero,id==='yoon'?'yoon_sungho':id==='park'?'kang_taesik':id==='jung'?'player':id);
-  hero.scale.setScalar(48);shade(hero);scene.add(hero);
+  const hero=operator(scene,state.characterId);
+  shade(hero.root);
+  const contact=impacts(scene);
+  let previousHp=state.player.hp;
   const heroShadow=pool(scene,lightMap,0,90,86,.92);
   const halo=pool(scene,lightMap,0x1adfff,142,145,.42);
   const circle=new T.Mesh(new T.RingGeometry(23,24.5,56),new T.MeshBasicMaterial({color:0x60faff,transparent:true,opacity:.95}));
@@ -94,7 +99,7 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
   const people:ReturnType<typeof newPerson>[]=[],fleet:ReturnType<typeof newVehicle>[]=[];
   function newPerson(){
     const rig=crew();shade(rig.root);scene.add(rig.root);
-    return {rig,shadow:pool(scene,lightMap,0,63,65,.94),step:0};
+    return {rig,person:undefined as Point|undefined,shadow:pool(scene,lightMap,0,63,65,.94),step:0};
   }
   function newVehicle(boss:boolean){
     const rig=vehicle(boss);shade(rig.root);scene.add(rig.root);finish.apply(rig.root);
@@ -104,7 +109,7 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
       light.scale.set(32,147,32);return light;
     });
     return {boss,rig,beams,shadow:pool(scene,lightMap,0,127,164,.95),
-      flash:pool(scene,lightMap,0xff4818,190,260,.42),spin:0,used:false};
+      flash:pool(scene,lightMap,0xff4818,190,260,.42),spin:0,used:false,id:'',kick:0};
   }
   const positions=new WeakMap<Point,Point>();
   function travel(o:Point){
@@ -113,7 +118,7 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
     const dx=prev?o.x-prev.x:0,dz=prev?depth(o.y-prev.y):0;
     return {distance:Math.hypot(dx,dz),angle:Math.atan2(dx,dz)};
   }
-  let rendered=false,lastWalk=0,bearing=.5,lastCamera='';
+  let rendered=false,lastWalk=0,lastCamera='';
   const cameraKey=(f:Frame)=>[f.x,f.y,f.w,f.h,f.lighting,f.low].join(',');
   function draw(f:Frame){
     if(gl!.isContextLost())return false;
@@ -124,7 +129,8 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
     if(rendered&&!live&&canvas.width===w&&canvas.height===h&&lastCamera===cameraKey(f))return true;
     lastCamera=cameraKey(f);
     if(canvas.width!==w||canvas.height!==h)renderer.setSize(w,h,false);
-    const optics=projection(f.pixelsX,f.pixelsY),distance=optics.distance*f.h;
+    const optics=projection(f.pixelsX,f.pixelsY,f.intro),distance=optics.distance*f.h;
+    const pitch=optics.pitch;
     const cx=f.x+f.w/2,cz=depth(f.y+f.h/2);
     camera.position.set(cx,distance*pitch,cz+distance*Math.sqrt(1-pitch*pitch));
     camera.lookAt(cx,0,cz);
@@ -144,23 +150,12 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
       model.rotation.set(.08,Math.atan2(aim.x-p.x,aim.y-p.y),Math.sin(t*4)*.06);
     });
     rotor(drones,t);
-    const yaw=Math.atan2(Math.cos(f.facing),depth(Math.sin(f.facing)));
     const fast=!!p.isDashing;
-    hero.position.set(p.x,0,depth(p.y));
-    const roll=fast&&!f.reduced?Math.PI*2*(1-(p.dashDuration??0)/.22):0;
-    const pivot=hero.children[0]!;
-    const reach=.68;
-    if(f.moving||fast){
-      const turn=yaw-bearing;
-      bearing+=Math.atan2(Math.sin(turn),Math.cos(turn))*(fast?1:1-Math.exp(-dt*22));
-    }
-    hero.rotation.set(roll,bearing,0,'YXZ');
-    pivot.rotation.order='YXZ';
-    pose({player:{x:0,z:0,moving:f.moving,yaw:0,hp:p.hp},rescue:'waiting',showWorker:false,
-      dash:fast?1:0,dodgePeriod:1,skillTime:state.directorShoutTimer,charge:state.ultimateCharge},t,dt,false);
-    // Rotate around the waist, with a brief tuck during the dodge.
-    pivot.position.set(0,reach*(Math.cos(roll)-1),-reach*Math.sin(roll));
-    hero.position.y=48*.21*(1-Math.cos(roll));
+    const launch=f.events.find(e=>e.phase==='launch'&&e.kind!=='drone_laser'&&e.kind!=='hunter_beam'&&Number.isFinite(e.angle));
+    const shot=launch?Math.atan2(Math.cos(launch.angle),depth(Math.sin(launch.angle))):undefined;
+    const bearing=hero.update(p.x,depth(p.y),t,dt,p.dashDuration??0,shot,p.hp<previousHp,f.reduced,state.directorShoutTimer>0);
+    previousHp=p.hp;
+    contact(f.events,dt,f.reduced?0:f.particles,!f.reduced&&f.flash&&f.lighting);
     heroShadow.position.set(p.x,1,depth(p.y));
     circle.position.set(p.x,2,depth(p.y));
     halo.position.copy(heroShadow.position);halo.material.opacity=fast?.92:.32;
@@ -197,9 +192,10 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
       const {rig,shadow}=a,delta=travel(o);
       rig.root.visible=shadow.visible=true;
       rig.root.position.set(o.x,0,depth(o.y));shadow.position.set(o.x,1,depth(o.y));
-      if(delta.distance>.01)rig.root.rotation.y=delta.angle;
-      else if(!safe)rig.root.rotation.y=Math.atan2(p.x-o.x,depth(p.y-o.y));
-      a.step+=delta.distance*.087;
+      const angle=delta.distance>.01?delta.angle:Math.atan2(p.x-o.x,depth(p.y-o.y));
+      if(a.person!==o){a.person=o;rig.root.rotation.y=angle;a.step=0}
+      else if(delta.distance>.01)rig.root.rotation.y=turnTo(rig.root.rotation.y,angle,13,dt);
+      a.step+=delta.distance*.093;
       animateCrew(rig,a.step,safe,delta.distance>.01);
     }
     for(const a of fleet)a.used=false;
@@ -230,8 +226,13 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
       rig.root.visible=shadow.visible=true;
       rig.root.scale.setScalar(size);
       rig.root.position.set(o.x,0,depth(o.y));
-      rig.root.rotation.y=active?Math.atan2(motion.directionX,depth(motion.directionY)):
+      const heading=active?Math.atan2(motion.directionX,depth(motion.directionY)):
         delta.distance>.01?delta.angle:Math.atan2(p.x-o.x,depth(p.y-o.y));
+      if(a.id!==o.id){a.id=o.id;rig.root.rotation.y=heading;a.kick=0}
+      else rig.root.rotation.y=turnTo(rig.root.rotation.y,heading,active?28:10,dt);
+      const impact=f.events.find(e=>e.phase==='impact'&&e.targetId===o.id);
+      a.kick=impact&&!f.reduced?(impact.critical?.085:.038):a.kick*Math.exp(-dt*16);
+      rig.cab.position.y=-a.kick*19;rig.cab.rotation.z=a.kick;
       shadow.rotation.z=rig.root.rotation.y;shadow.scale.setScalar(size);
       shadow.position.set(o.x,1,depth(o.y));
       flash.position.copy(shadow.position);flash.visible=active&&f.lighting;
@@ -240,12 +241,13 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
       for(const wheel of rig.wheels)wheel.rotation.x=a.spin;
       rig.cab.rotation.x=f.reduced?0:motion?.phase==='charge'?-.06:motion?.phase==='warning'?.05*Math.sin(t*22):.01*Math.sin(t*8);
       rig.beacon.material.color.setScalar(active?1.6+.6*Math.sin(t*14):.65);
-      if((o.hitFlashTimer??0)>0&&!f.reduced)flash.visible=f.lighting;
+      if((o.hitFlashTimer??0)>0&&!f.reduced&&f.flash)flash.visible=f.lighting;
     }
     for(let i=leaks;i<gas.length;i++)gas[i]!.root.visible=false;
     for(const o of state.resolvedWorkers??[])pedestrian(o,true);
     for(let i=count;i<people.length;i++)people[i]!.rig.root.visible=people[i]!.shadow.visible=false;
     for(const a of fleet)if(!a.used)a.rig.root.visible=a.shadow.visible=a.flash.visible=false;
+    map.film?.update(renderer,camera,f.lighting&&!f.low,t);
     renderer.render(scene,camera);
     rendered=true;
     return true;

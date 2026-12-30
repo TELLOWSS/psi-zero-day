@@ -33,6 +33,21 @@ export function structure(o:TerrainObject){
   root.position.set(o.x+w/2,0,depth(o.y)+d/2);
   if(o.kind==='pillar'){
     p.box(0,6,0,w,12,d,steel);
+    // Rebar cage with cross ties, anchor shoes and four corner guard rails.
+    for(const s of sides){
+      for(let i=-1;i<=1;i++){
+        p.tube(16*i,102,s*(d/2-15),1.45,1.45,24+(i+1)*4,0x6d4931);
+        p.tube(s*(w/2-15),102,16*i,1.45,1.45,23+(1-i)*4,0x60402c);
+      }
+      for(const y of [94,107]){
+        p.box(0,y,s*(d/2-16),w-28,1.1,1.1,0x513928);
+        p.box(s*(w/2-16),y,0,1.1,1.1,d-28,0x513928);
+      }
+      for(const t of sides){
+        p.box(s*(w/2-11),13,t*(d/2-12),19,4,18,0x243140);
+        p.tube(s*(w/2-13),17,t*(d/2-13),2,2,5,silver);
+      }
+    }
     p.box(0,48,0,w-11,80,d-12,0x758290);
     p.box(0,89,0,w-9,3,d-10,0xabb0b2);
     for(const s of sides){
@@ -90,6 +105,22 @@ export function equipment(tower:boolean,map:T.Texture){
       p.box(0,22,s*17.7,5,5,1,dark,0,.785);
     }
   }
+  if(tower){
+    p.hose([[-9,52,1],[-18,39,-3],[-9,15,-6],[5,7,-6]],1.1,dark);
+    for(const s of sides){
+      p.box(s*14,61,-6,19,13,6,steel);
+      for(let i=-3;i<=3;i++)p.box(s*14+i*2.5,61,-10,1,13,4,dark);
+      p.box(s*17,1,12,9,2,6,dark);
+      p.box(s*14,70,0,25,1.5,15,steel);
+    }
+  }else{
+    for(const s of sides){
+      p.tube(0,21+s*14,0,17.3,17.3,2.2,0xf9842b);
+      p.box(s*17,22,0,2,7,10,0xffe7a0);
+      p.box(0,35,17*s,14,3,1,0xffe2ba);
+      p.tube(s*8,44,s*6,2,2,2,steel);
+    }
+  }
   p.build(root);return root;
 }
 
@@ -126,6 +157,23 @@ export function perimeter(scene:T.Scene,map:T.Texture){
       if(x0>600&&x0<800)continue;
       frame.box(x0,3,s<0?3:depth(900)-3,40,6,9,dark);
       frame.box(x0,6,s<0?3:depth(900)-3,16,2,10,brass,0,0,.36);
+    }
+  }
+  // Recessed drainage runs and low rail lamps follow the playable perimeter.
+  for(const s of sides){
+    const x=s<0?22:1378;
+    frame.box(x,.35,depth(450),21,1,depth(900),dark);
+    for(let i=0;i<128;i++)frame.box(x,1,i*9,17,1.1,3,steel);
+    for(let i=0;i<10;i++){
+      const z=61+i*113;
+      frame.box(x,4,z,29,9,23,dark);
+      lights.box(x,9,z,18,2,5,s<0?amber:ice);
+      for(const j of sides)frame.box(x+s*16,16,z+7*j,4,23,4,brass);
+    }
+    // Suspended power bus and catenary lead, kept outside collision lanes.
+    for(let i=0;i<9;i++){
+      const z=i*132;
+      frame.hose([[x+34*s,83,z],[x+41*s,61,z+65],[x+34*s,83,z+132]],2.1,0x121a21);
     }
   }
   frame.build(scene);lights.build(scene,true);

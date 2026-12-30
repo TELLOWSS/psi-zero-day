@@ -1346,7 +1346,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
     const handleKeyDown = (e: KeyboardEvent) => {
       audioRef.current.getContext();
       if(storeOpenRef.current)return;
-      if (e.defaultPrevented || (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [role="dialog"]'))) return;
+      if (e.defaultPrevented || (e.target instanceof HTMLElement && e.target.closest('input, textarea, select'))) return;
       if (e.target instanceof HTMLElement && e.target.closest('button, summary') && (e.code === 'Space' || e.code === 'Enter')) return;
       const engine = engineRef.current;
       if (engine?.state.phase === 'levelup' && !e.repeat) {
@@ -1355,6 +1355,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         if (option) { e.preventDefault(); inputActionsRef.current.select(option.id); return; }
         if (e.code === 'KeyR') { e.preventDefault(); inputActionsRef.current.reroll(); return; }
       }
+      if (e.target instanceof HTMLElement && e.target.closest('[role="dialog"]')) return;
       if(accountabilityCaseRef.current)return;
       if(engine?.state.phase==='playing'&&!e.repeat) {
         if(e.code==='KeyQ'){e.preventDefault();engine.requestSupport();return;}
@@ -1897,7 +1898,6 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
           const diff = engine.state.hazardsNeutralized - prevNeutralized;
           prevNeutralized = engine.state.hazardsNeutralized;
           setKills(prevNeutralized);
-          setScore(engine.state.score);
 
           // Process kill events (Golden helmet snap, approved stamp, boss defeat)
           const killEvents = engine.state.lastKilledEvents || [];
@@ -1906,7 +1906,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
               spawnHelmetSnap(ev.x, ev.y);
               spawnApprovedStamp(ev.x, ev.y);
               spawnParticles(ev.x, ev.y - 20, '#10b981', 8, 65, 3.5);
-              spawnFloating(ev.x, ev.y - 35, combatText.worker_resolved, '#10b981');
+              if(!gate)spawnFloating(ev.x, ev.y - 35, combatText.worker_resolved, '#10b981');
             } else if (ev.type === 'CRANE_BOSS') {
               screenShakeRef.current = 6;
               spawnParticles(ev.x, ev.y, '#f59e0b', 18, 140, 4);
@@ -1949,7 +1949,8 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         // Render physics at RAF cadence; mirrors update at 12Hz or immediately on phase change.
         if (wallTime - lastHudTime >= 1000 / (budget.level==='low'?6:10) || engine.state.phase !== 'playing') {
         lastHudTime = wallTime;
-        // Sync React HUD
+        // Extraction and equipment rewards can change the score without a kill.
+        setScore(engine.state.score);
         setAutomaticQuality(previous=>previous===budget.level?previous:budget.level);
         setHp(Math.round(engine.state.player.hp));
         const damage = engine.state.lastDamage;
@@ -2113,13 +2114,15 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
           if(!gate)useBasicView();
         }catch(error){console.warn('West Gate WebGL',error);useBasicView()}
       }
-      const opening=gate&&!reducedMotionRef.current?Math.max(0,1-engine.state.gameTime/1.4):0;
-      const framing=gate&&display.view!=='wide'?(displayW>displayH?1.47:1.03)+opening*opening*.43:1;
+      const flyIn=gate&&!reducedMotionRef.current&&display.view!=='wide'?Math.min(1,Math.max(0,(2.2-engine.state.gameTime)/1.85)):0;
+      const opening=flyIn*flyIn*(3-2*flyIn);
+      const compactLandscape=displayH<=480&&displayW>displayH;
+      const framing=gate&&display.view!=='wide'?(displayW>displayH?1.53:1.03)+opening*(compactLandscape?1.22:displayW>displayH?1.78:1.08):1;
       const baseZoom = framing*displayViewZoom(survivorsViewportZoom(displayW,displayH,WORLD_WIDTH,WORLD_HEIGHT),displayW,displayH,WORLD_WIDTH,WORLD_HEIGHT,display.view)*(display.view==='wide'?1:1.055);
       const pressure=signaturePressureRef.current;
       signaturePressureRef.current=Math.max(0,pressure-dt*1.55);
       const renderZoom=baseZoom*(1+(reducedMotionRef.current||!display.shake?0:pressure*.018));
-      const optics=gate?.projection(displayW,displayH);
+      const optics=gate?.projection(displayW,displayH,opening);
       const scaleX=optics?.width??1,scaleY=optics?.height??1;
       const visibleW=displayW/renderZoom,visibleH=displayH/renderZoom;
       const viewW=visibleW*scaleX,viewH=visibleH*scaleY;
@@ -2129,6 +2132,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       if(optics){
         camera.x-=(viewW-visibleW)/2;
         camera.y-=(viewH-visibleH)/2+Math.min(40,visibleH*.08);
+        if(compactLandscape)camera.y-=visibleH*.24*opening;
         canvas.style.transform=optics.transform;
       }
       const kick=direction.camera(reducedMotionRef.current||!display.shake);
@@ -2139,7 +2143,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       if(gate){
         try{
           if(!gate.draw({x:camX+(viewW-visibleW)/2,y:camY+(viewH-visibleH)/2,w:visibleW,h:visibleH,pixelsX:Math.floor(displayW*dpr),pixelsY:Math.floor(displayH*dpr),
-            moving:playerPose.moving,facing:facingAngle,dt,lighting:display.lighting,
+            moving:playerPose.moving,intro:opening,events:projectileEvents,flash:display.flash,dt,lighting:display.lighting,
             reduced:reducedMotionRef.current,particles:budget.particleFraction,low:budget.level==='low'}))useBasicView();
         }catch(error){console.warn('West Gate frame',error);useBasicView()}
       }
@@ -2458,10 +2462,21 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
           ctx.save();ctx.strokeStyle='#f3c778';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(marker.x+42,marker.y+28,14,6,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#f3c778';ctx.font='13px Pretendard, sans-serif';ctx.textAlign='center';ctx.fillText(accountabilityText.worker,marker.x+42,marker.y-55);ctx.restore();}
       }
       // Resolved workers leave the risk area along the safety corridor.
+      const routeLabels: {x:number;y:number}[] = [];
       for (const worker of engine.state.resolvedWorkers ?? []) {
         if(gate){
           ctx.save();ctx.font='bold 11px Pretendard, sans-serif';ctx.fillStyle='#86efac';ctx.textAlign='center';
-          ctx.fillText(worker.route?.waiting?workerRouteText.waiting:worker.route?.phase==='corridor'?workerRouteText.corridor:workerRouteText.approach,worker.x,worker.y-88);
+          const label=worker.route?.waiting?workerRouteText.waiting:worker.route?.phase==='corridor'?workerRouteText.corridor:workerRouteText.approach;
+          const x=worker.x,y=worker.y-88;
+          const crowded=routeLabels.some(o=>Math.abs(o.x-x)<98&&Math.abs(o.y-y)<17)
+            || hazards.some(o=>Math.abs(o.x-x)<90&&Math.abs(o.y-worker.y)<30)
+            || (Math.abs(engine.state.player.x-x)<40&&Math.abs(engine.state.player.y-(y+54))<55);
+          if(!crowded||worker.route?.waiting){
+            const top=crowded?y-21:y;
+            ctx.strokeStyle='rgba(3,19,23,.82)';ctx.lineWidth=3;
+            ctx.strokeText(label,x,top);ctx.fillText(label,x,top);
+            routeLabels.push({x,y:top});
+          }
           ctx.restore();continue;
         }
         const sprite = spritesRef.current.mobWorker;
@@ -2719,7 +2734,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             ctx.fillStyle = '#fbbf24';
             ctx.textAlign = 'center';
             const busyZone=gate&&hazards.some(o=>Math.abs(o.x-h.x)<90&&Math.abs(o.y-h.y)<135);
-            if(!busyZone)ctx.fillText(combatText.light_zone, h.x, h.y - (gate?87:56));
+            if(!busyZone&&opening<.2)ctx.fillText(combatText.light_zone, h.x, h.y - (gate?87:56));
             ctx.restore();
           }
 

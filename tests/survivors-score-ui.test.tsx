@@ -59,7 +59,8 @@ it('layers evolution over resumed patrol music and holds boss score through secu
   clock=4010;tick();expect(music.mock.calls.at(-1)?.[0].id).toBe('patrol.heavy_risk');
   engine.state.bossEncounter.phase='secured';engine.state.hazards=[];
   clock=4020;tick();expect(music.mock.calls.at(-1)?.[0].id).toBe('patrol.heavy_risk');
-  vi.spyOn(engine,'update').mockImplementationOnce(()=>{engine.state.phase='victory';});clock=4200;tick();
+  vi.spyOn(engine,'update').mockImplementationOnce(()=>{engine.state.score+=8000;engine.state.phase='victory';});clock=4200;tick();
+  expect(host.querySelector('.survivors-result-dialog')?.textContent).toContain(engine.state.score.toLocaleString());
   expect(music.mock.calls.at(-1)?.[0].id).toBe('patrol.success');
  } finally {act(()=>root.unmount());unlock.mockClear();window.dispatchEvent(new Event('pointerdown'));expect(unlock).not.toHaveBeenCalled();host.remove();vi.restoreAllMocks();vi.unstubAllGlobals();localStorage.clear();}
 });

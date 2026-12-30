@@ -1,4 +1,5 @@
 import * as T from 'three';
+import {rainFilm} from './rain-film';
 import {depth} from './projection';
 
 // Static particle buffers; closed-form motion stays locked to the mission clock.
@@ -63,5 +64,6 @@ export function concrete(scene:T.Scene,image:HTMLImageElement,night:boolean){
   deck.position.set(700,0,depth(450));scene.add(deck);
   const surround=new T.Mesh(new T.PlaneGeometry(3000,3000),new T.MeshPhongMaterial({color:0x172432}));
   surround.rotation.x=-Math.PI/2;surround.position.set(700,-3,depth(450));scene.add(surround);
-  return map;
+  const film=night?rainFilm(scene,deck,surround):undefined;
+  return {film,dispose(){map.dispose();film?.dispose()}};
 }

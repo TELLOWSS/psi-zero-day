@@ -27,7 +27,9 @@ it('selects numbered upgrades, ignores held-key repeats and installs the global 
     const levelup=()=>{engine!.state.phase='playing';vi.mocked(engine!.update).mockImplementationOnce(()=>{engine!.state.phase='levelup';engine!.state.perkOptions=[{...PERK_CATALOG.steel_boots,level:1},{...PERK_CATALOG.magnet_beacon,level:1}];});tick();};
     levelup();
     expect(host.querySelector('button.survivors-perk-card')?.getAttribute('aria-keyshortcuts')).toBe('1');
-    act(()=>window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit2',cancelable:true})));
+    const focused = host.querySelector<HTMLButtonElement>('button.survivors-perk-card')!;
+    expect(document.activeElement).toBe(focused);
+    act(()=>focused.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit2',cancelable:true,bubbles:true})));
     expect(engine!.state.activePerks.magnet_beacon).toBe(1);expect(engine!.state.phase).toBe('playing');
     levelup();
     act(()=>window.dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1',repeat:true})));

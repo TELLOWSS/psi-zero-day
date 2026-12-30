@@ -292,3 +292,16 @@
     font-size:11px;padding:0 3px;min-height:36px;width:100%;word-break:keep-all
   }
 }
+
+@media (max-height:480px) and (orientation:landscape) {
+  /* Keep the early arrival countdown clear of wave announcements. */
+  .sw-season-v2.is-combat:not(.is-boss-fight):has(.west-gate-world:not([hidden])) .survivors-focus-status:not([data-core]) {
+    left:auto;
+    right:12px;
+    width:max-content;
+    max-width:42vw;
+    transform:none;
+    padding:4px 8px;
+    border-radius:6px;
+  }
+}
