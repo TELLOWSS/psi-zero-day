@@ -178,6 +178,7 @@ import './combat-hud-clarity.css';
 import './reignition-modes.css';
 import './combat-action-feel.css';
 import {watchBossTacticalCue} from './combat-ux-cues';
+import westGateText from '../../content/localization/watch-west-gate-ko.json';
 import { NIGHT_GATE } from './signal-watch-art';
 import { RelayBrief, RelayTracker, RelayRecord, RelayMap } from './SurvivorsRelay';
 import { RELAY_RADIUS, relayDestination } from '../engine/survivors-relay';
@@ -263,6 +264,9 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
   const materialResolutionRef=useRef(new MaterialResolutionLayer());
   useEffect(()=>{feelSettingsRef.current=feelSettings;try{localStorage.setItem(FEEL_SETTINGS_KEY,JSON.stringify(feelSettings));}catch{/* Settings remain active for this session. */}},[feelSettings]);
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const westRef=useRef<HTMLCanvasElement>(null);
+  const gateModule=useRef<typeof import('./west-gate/scene')|undefined>(undefined);
+  const [gateStatus,setGateStatus]=useState<'loading'|'ready'|'basic'>('loading');
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const engineRef = useRef<SurvivorsEngine | null>(null);
   const requestRef = useRef<number | null>(null);
@@ -493,6 +497,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
   const [selectedDifficulty, setSelectedDifficulty] = useState<PatrolDifficulty>('standard');
   const [selectedStage, setSelectedStage] = useState<PatrolStageId>(() => {
     try {
+      if(new URLSearchParams(location.search).get('watch')==='stage01')return 'stage_01';
       return readRequestedSitePatrolStage()??resumePatrolStage(localStorage.getItem(LAST_PATROL_STAGE_KEY),
         parseSave(localStorage.getItem(STORAGE_KEY_UNLOCKED_STAGES)),
         parseSave(localStorage.getItem(STORAGE_KEY_STAGE_STARS)));
@@ -503,6 +508,16 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
   const readyRef = useRef<HTMLDivElement>(null);
   const groundFor = (id: PatrolStageId) => night && id==='stage_01' ? NIGHT_GATE : stageGroundUri(id);
   const selectedGround = groundFor(selectedStage);
+  useEffect(()=>{
+    if(selectedStage!=='stage_01'||gateStatus!=='loading')return;
+    let active=true;
+    const gl=westRef.current?.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
+    if(!gl||typeof gl.createVertexArray!=='function'){setGateStatus('basic');return}
+    import('./west-gate/scene').then(module=>{
+      if(active){gateModule.current=module;setGateStatus('ready')}
+    }).catch(()=>{if(active)setGateStatus('basic')});
+    return ()=>{active=false};
+  },[selectedStage,gateStatus]);
   const [loadedGround, setLoadedGround] = useState<string | null>(null);
   const foregroundMatteImagesRef=useRef<Record<string,ForegroundTextureEntry>>({});
   useEffect(()=>{
@@ -1535,6 +1550,18 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
     let prevLevel = 1;
     let facingAngle = 0;
     let directorWasObscured=false;
+    const west=westRef.current!;
+    let gate:ReturnType<typeof import('./west-gate/scene').createGate>;
+    const releaseGate=()=>{
+      gate?.dispose();gate=undefined;
+      west.hidden=true;
+      canvas.style.backgroundColor='';canvas.style.transform='';
+      canvas.dataset.renderer='canvas';
+    };
+    function useBasicView(){
+      releaseGate();gateModule.current=undefined;setGateStatus('basic');
+    }
+    west.addEventListener('webglcontextlost',useBasicView);
 
     const renderLoop = (wallTime: number) => {
       requestRef.current = requestAnimationFrame(renderLoop);
@@ -1554,6 +1581,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       const time=engine.state.gameTime*1000;
       let projectileEvents:ProjectileFeedback[]=[];
       if (previousEngine !== engine) {
+        releaseGate();
         materialResolutionRef.current.clear();
         previousEngine = engine;
         playerVoice = playerVoiceDirectionsRef.current.get(engine) ?? new PlayerVoiceDirection(retryVoiceRunsRef.current.has(engine));
@@ -2036,8 +2064,9 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       const displayH = viewportRef.current.height || window.innerHeight;
       const dpr = Math.min(budget.pixelRatio(window.devicePixelRatio || 1,displayW,displayH),GRAPHICS_PROFILES[getGraphicsMode()].pixelRatio);
 
-      const targetCanvasW = Math.floor(displayW * dpr);
-      const targetCanvasH = Math.floor(displayH * dpr);
+      const hudDpr=gate?Math.min(dpr*(budget.level==='low'?1.1:1.52),Math.sqrt(3100000/(displayW*displayH))):dpr;
+      const targetCanvasW = Math.floor(displayW * hudDpr);
+      const targetCanvasH = Math.floor(displayH * hudDpr);
 
       if (canvas.width !== targetCanvasW || canvas.height !== targetCanvasH) {
         canvas.width = targetCanvasW;
@@ -2075,40 +2104,67 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       // Responsive Portrait / Landscape Zoom Factor
 
       // Signature events apply a brief, controlled push-in instead of a disorienting hard cut.
-      const baseZoom = displayViewZoom(survivorsViewportZoom(displayW,displayH,WORLD_WIDTH,WORLD_HEIGHT),displayW,displayH,WORLD_WIDTH,WORLD_HEIGHT,display.view)*(display.view==='wide'?1:1.055);
+      const stage = engine.state.stage;
+      const nightGate = !!engine.state.relay && stage.id==='stage_01';
+      const fullGround=spritesRef.current.stageFloors[nightGate ? NIGHT_GATE : stageGroundUri(stage.id)];
+      if(!gate&&gateModule.current&&stage.id==='stage_01'&&engine.state.phase!=='ready'&&fullGround?.naturalWidth){
+        try{
+          gate=gateModule.current.createGate(west,engine.state,fullGround);
+          if(!gate)useBasicView();
+        }catch(error){console.warn('West Gate WebGL',error);useBasicView()}
+      }
+      const opening=gate&&!reducedMotionRef.current?Math.max(0,1-engine.state.gameTime/1.4):0;
+      const framing=gate&&display.view!=='wide'?(displayW>displayH?1.47:1.03)+opening*opening*.43:1;
+      const baseZoom = framing*displayViewZoom(survivorsViewportZoom(displayW,displayH,WORLD_WIDTH,WORLD_HEIGHT),displayW,displayH,WORLD_WIDTH,WORLD_HEIGHT,display.view)*(display.view==='wide'?1:1.055);
       const pressure=signaturePressureRef.current;
       signaturePressureRef.current=Math.max(0,pressure-dt*1.55);
       const renderZoom=baseZoom*(1+(reducedMotionRef.current||!display.shake?0:pressure*.018));
-      const viewW = displayW / renderZoom;
-      const viewH = displayH / renderZoom;
+      const optics=gate?.projection(displayW,displayH);
+      const scaleX=optics?.width??1,scaleY=optics?.height??1;
+      const visibleW=displayW/renderZoom,visibleH=displayH/renderZoom;
+      const viewW=visibleW*scaleX,viewH=visibleH*scaleY;
 
       // CAMERA FOLLOW (Pixel-snapped integer positioning to eliminate fractional jitter/shimmer)
-      const camera=survivorsCamera(player,viewW,viewH,WORLD_WIDTH,WORLD_HEIGHT,baseZoom);
+      const camera=survivorsCamera(player,visibleW,visibleH,WORLD_WIDTH,WORLD_HEIGHT,baseZoom);
+      if(optics){
+        camera.x-=(viewW-visibleW)/2;
+        camera.y-=(viewH-visibleH)/2+Math.min(40,visibleH*.08);
+        canvas.style.transform=optics.transform;
+      }
       const kick=direction.camera(reducedMotionRef.current||!display.shake);
       const camX = camera.x + shakeX + kick.x*feelSettingsRef.current.shake;
       const camY = camera.y + shakeY + kick.y*feelSettingsRef.current.shake;
 
 
+      if(gate){
+        try{
+          if(!gate.draw({x:camX+(viewW-visibleW)/2,y:camY+(viewH-visibleH)/2,w:visibleW,h:visibleH,pixelsX:Math.floor(displayW*dpr),pixelsY:Math.floor(displayH*dpr),
+            moving:playerPose.moving,facing:facingAngle,dt,lighting:display.lighting,
+            reduced:reducedMotionRef.current,particles:budget.particleFraction,low:budget.level==='low'}))useBasicView();
+        }catch(error){console.warn('West Gate frame',error);useBasicView()}
+      }
+      if(gate&&west.hidden){
+        west.hidden=false;canvas.style.backgroundColor='transparent';canvas.dataset.renderer='webgl2';
+      }
       // Reset transform to identity and clear screen to guarantee zero cumulative matrix drift
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       ctx.save();
-      ctx.scale(dpr * renderZoom, dpr * renderZoom);
+      ctx.scale(hudDpr * renderZoom/scaleX, hudDpr * renderZoom/scaleY);
 
       // The shout keeps its local combat effects; the workface stays visible.
-      ctx.fillStyle = '#0a0e13';
-      ctx.fillRect(0, 0, viewW, viewH);
+      if(!gate){ctx.fillStyle = '#0a0e13';ctx.fillRect(0, 0, viewW, viewH);}
 
       // Translate view to camera
       ctx.translate(-camX, -camY);
 
       // 1. RENDER WORLD FLOOR (Authentic Heavy Civil Engineering 2.5D Foundation Slab)
-      const stage = engine.state.stage;
       const workfaceAtlas=workfaceArtRef.current?.get(stage.stageNumber);
       const workfaceReady=workfaceAtlas?.naturalWidth?'ready':'loading';
       if(containerRef.current&&containerRef.current.dataset.workfaceStage!==String(stage.stageNumber))containerRef.current.dataset.workfaceStage=String(stage.stageNumber);
       if(containerRef.current&&containerRef.current.dataset.workfaceArt!==workfaceReady)containerRef.current.dataset.workfaceArt=workfaceReady;
+      if(!gate){
       ctx.fillStyle = stage?.floorColor || '#0f141c';
       ctx.fillRect(-camera.marginX-4, -camera.marginY-4, WORLD_WIDTH+camera.marginX*2+8, WORLD_HEIGHT+camera.marginY*2+8);
 
@@ -2118,8 +2174,6 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       const processGround = spritesRef.current.groundAtlasV2;
       const useGroundArt = stage.id === 'stage_01' ? Boolean(groundV2?.naturalWidth) : Boolean(processGround?.naturalWidth);
       const excavationGround = spritesRef.current.excavationGround;
-      const nightGate = !!engine.state.relay && stage.id==='stage_01';
-      const fullGround=spritesRef.current.stageFloors[nightGate ? NIGHT_GATE : stageGroundUri(stage.id)];
       // Scenic surround only: the original floor and boundary paint stay at exact world coordinates.
       const surround=fullGround?.naturalWidth?fullGround:excavationGround?.naturalWidth?excavationGround:groundV2;
       if(surround?.naturalWidth)ctx.drawImage(surround,-camera.marginX-4,-camera.marginY-4,WORLD_WIDTH+camera.marginX*2+8,WORLD_HEIGHT+camera.marginY*2+8);
@@ -2201,6 +2255,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       canvas.dataset.workfaceDepth=display.lighting?stage.id+':'+budget.level:'off';
       if(budget.ambientLighting)drawSceneLighting(ctx, stage, engine.state.interactiveHazards,engine.state.operationControlledZones??[]);
       if (engine.state.relay && display.lighting) drawNightLighting(ctx,engine.state,reducedMotionRef.current,budget.level==='low');
+      }
       // Project the live authored pose onto the floor before terrain, actors and warnings.
       const sceneLight=stageActorLight(stage.id);
       const heroSceneLight=sceneLight?actorLocalLight(sceneLight,player,engine.state.interactiveHazards):undefined;
@@ -2208,7 +2263,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       canvas.dataset.stageLight=sceneLight?stage.id:'';
       canvas.dataset.stageLightColor=sceneLight?.color??'';
       canvas.dataset.heroCastShadow='none';
-      if(sceneLight&&display.lighting){
+      if(!gate&&sceneLight&&display.lighting){
         if(actor&&budget.ambientLighting){
           ctx.save();ctx.translate(player.x,player.y);
           drawDirectionalCastShadow(ctx,actor,74,playerPose,heroSceneLight!);ctx.restore();
@@ -2217,13 +2272,13 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
           drawEssentialFootShadow(ctx,player.x,player.y);
         }
       }
-      drawTerrain(ctx,engine.state.terrain??[],spritesRef.current.terrain,engine.state.player);
+      drawTerrain(ctx,engine.state.terrain??[],gate?undefined:spritesRef.current.terrain,engine.state.player);
       materialResolutionRef.current.drawGround(ctx);
 
       groundContactRef.current.draw(ctx,engine.state,spritesRef.current.groundContactAtlas,reducedMotionRef.current,projectiles.length>90,spritesRef.current.shockContactAtlas,spritesRef.current.barrierContactAtlas);
       dispatchTrailRef.current.draw(ctx,engine.state,spritesRef.current.dispatchTrailAtlas,reducedMotionRef.current,projectiles.length>90);
       bossDirection.draw(ctx,engine.state,spritesRef.current.cinematicAtlas,{RUNAWAY_CART:spritesRef.current.carrierBoss,CRANE_BOSS:spritesRef.current.craneBoss,...spritesRef.current.materialBosses},reducedMotionRef.current,projectiles.length>60||hazards.length>45);
-      if(display.lighting)for (const object of engine.state.interactiveHazards) drawEquipmentCastShadow(ctx, object, sceneLight);
+      if(!gate&&display.lighting)for (const object of engine.state.interactiveHazards) drawEquipmentCastShadow(ctx, object, sceneLight);
 
       const tactics=engine.state.fieldTactics;
       for(const line of tactics?.lines ?? []) {
@@ -2244,7 +2299,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       const walkway=safetyWalkway(WORLD_WIDTH,WORLD_HEIGHT);
       const walkW = walkway.width;
       const walkX = walkway.left;
-      ctx.fillStyle = 'rgba(34, 197, 94, 0.10)';
+      ctx.fillStyle = gate?'rgba(34, 197, 94, 0.025)':'rgba(34, 197, 94, 0.10)';
       ctx.fillRect(walkX, 0, walkW, WORLD_HEIGHT);
 
       // Walkway 45-degree hazard stripe markings inside
@@ -2283,9 +2338,9 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       }
       ctx.restore();
 
-      if (stage.id === 'stage_01') drawStageSpatialContext(ctx, engine.state.interactiveHazards);
-      drawStageWorkface(ctx, stage.id, engine.state.interactiveHazards);
-      if (engine.state.relay) drawRelayStations(ctx,engine.state,reducedMotionRef.current,renderZoom);
+      if (!gate&&stage.id === 'stage_01') drawStageSpatialContext(ctx, engine.state.interactiveHazards);
+      if(!gate)drawStageWorkface(ctx, stage.id, engine.state.interactiveHazards);
+      if (engine.state.relay) drawRelayStations(ctx,engine.state,reducedMotionRef.current,renderZoom,!!gate);
 
       const signature=engine.state.signatureEvent;
       if(signature?.phase==='warning'){
@@ -2404,6 +2459,11 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       }
       // Resolved workers leave the risk area along the safety corridor.
       for (const worker of engine.state.resolvedWorkers ?? []) {
+        if(gate){
+          ctx.save();ctx.font='bold 11px Pretendard, sans-serif';ctx.fillStyle='#86efac';ctx.textAlign='center';
+          ctx.fillText(worker.route?.waiting?workerRouteText.waiting:worker.route?.phase==='corridor'?workerRouteText.corridor:workerRouteText.approach,worker.x,worker.y-88);
+          ctx.restore();continue;
+        }
         const sprite = spritesRef.current.mobWorker;
         if (!sprite?.complete || !sprite.naturalWidth) continue;
         ctx.save(); ctx.globalAlpha = Math.min(1, worker.remaining);
@@ -2557,6 +2617,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       }
 
       // STAGE-SPECIFIC ATMOSPHERIC WEATHER & INDUSTRIAL ENVIRONMENT
+      if(!gate){
       if (engine.state.stageId === 'stage_02') {
         // High-Rise Core Frame: High-altitude wind gust vapor streaks
         ctx.save();
@@ -2625,6 +2686,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       ctx.strokeRect(20, 20, WORLD_WIDTH - 40, WORLD_HEIGHT - 40);
       ctx.restore();
 
+      }
       // 1.5. RENDER STAGE INTERACTIVE HAZARDS
       if (engine.state.interactiveHazards) {
         for (const h of engine.state.interactiveHazards) {
@@ -2656,7 +2718,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             ctx.font = 'bold 10px Pretendard, sans-serif';
             ctx.fillStyle = '#fbbf24';
             ctx.textAlign = 'center';
-            ctx.fillText(combatText.light_zone, h.x, h.y - 56);
+            ctx.fillText(combatText.light_zone, h.x, h.y - (gate?87:56));
             ctx.restore();
           }
 
@@ -2756,9 +2818,9 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
               const barH = 4;
               const hpRatio = Math.max(0, h.hp / h.maxHp);
               ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
-              ctx.fillRect(h.x - barW / 2, h.y - h.radius - 8, barW, barH);
+              ctx.fillRect(h.x - barW / 2, h.y - (gate?68:h.radius+8), barW, barH);
               ctx.fillStyle = '#f97316';
-              ctx.fillRect(h.x - barW / 2, h.y - h.radius - 8, barW * hpRatio, barH);
+              ctx.fillRect(h.x - barW / 2, h.y - (gate?68:h.radius+8), barW * hpRatio, barH);
             }
             ctx.restore();
           }
@@ -2778,6 +2840,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         }
       }
 
+      if(!gate){
       // 2. DIRECTIONAL 2.5D QUARTER-VIEW FLASHLIGHT CONE (Projected onto 45-degree concrete floor)
       ctx.save();
       ctx.translate(player.x, player.y);
@@ -2803,6 +2866,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       ctx.restore();
       ctx.restore();
 
+      }
       // 3. FLOODLIGHT / TESLA DOME AURA (2.5D Ground Ellipse Projection)
       drawEquipmentAura(ctx,engine.state,reducedMotionRef.current);
 
@@ -2842,13 +2906,13 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         if(!h.isStageBoss&&h.type!=='CRANE_BOSS'&&h.motion?.phase!=='warning'&&(h.x<camX-180||h.x>camX+viewW+180||h.y<camY-180||h.y>camY+viewH+180))continue;
         entityList.push({ kind: 'hazard', y: h.y, data: h });
       }
-      for (const fixture of engine.state.interactiveHazards) {
+      if(!gate)for (const fixture of engine.state.interactiveHazards) {
         const front=foregroundFixtureSpec(fixture);
         if(!front)continue;
         if(fixture.x<camX-120||fixture.x>camX+viewW+120||front.anchorY<camY-120||front.anchorY>camY+viewH+120)continue;
         entityList.push({kind:'fixture',y:front.anchorY,data:fixture});
       }
-      const foregrounds=nightGate ? [] : approvedForegroundMattes(stage.id);
+      const foregrounds=nightGate||gate ? [] : approvedForegroundMattes(stage.id);
       canvas.dataset.approvedForegroundMattes=String(foregrounds.length);
       canvas.dataset.loadedForegroundMattes=String(foregrounds.filter(matte=>foregroundMatteImagesRef.current[matte.id]?.mask.naturalWidth).length);
       canvas.dataset.drawnForegroundMattes='0';
@@ -2953,7 +3017,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             ctx.lineWidth = 4; ctx.strokeStyle = '#111827'; ctx.fillStyle = '#fef3c7';
             const warning = h.isStageBoss?bossText.warning[h.type]:h.type === 'FALLING_DEBRIS' ? combatText.fall_warning : combatText.cart_warning;
             const label=warningLabelLayout({x:h.x,y:h.y+h.radius+40},ctx.measureText(warning).width,
-              {x:camX,y:camY,width:viewW,height:viewH,zoom:baseZoom});
+              {x:camX+(viewW-visibleW)/2,y:camY+(viewH-visibleH)/2,width:visibleW,height:visibleH,zoom:baseZoom});
             ctx.font=`bold ${12*label.fontScale}px Pretendard, sans-serif`;
             ctx.strokeText(warning,label.x-h.x,label.y-h.y);ctx.fillText(warning,label.x-h.x,label.y-h.y);
           }
@@ -2963,7 +3027,21 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
           }
           if (h.motion?.phase === 'spent') ctx.globalAlpha = h.isStageBoss ? .82 : .35;
 
-          if (drawIndustrialHazard(ctx, spritesRef.current.industrialHazards, h, hazardPose, stageGroundUri(stage.id), stage.theme, engine.state.gameTime, reducedMotionRef.current, h.type === 'FALLING_DEBRIS' ? debrisElevation(h.motion?.phase ?? 'fall',h.motion?.timer ?? 0) : 0,spritesRef.current.carrierBoss,spritesRef.current.materialBosses,spritesRef.current.stageThreats,stage.stageNumber,workfaceAtlas,spritesRef.current.industrialContacts,visualBudget.detailBusy,art=>materialResolutionRef.current.captureArtwork(h.id,art))) {
+          const modeled=gate&&(h.type==='UNHELMETED'||h.type==='RUNAWAY_CART'||h.type==='GAS_LEAK');
+          const nearPlayer=Math.abs(h.x-player.x)<45&&Math.abs(h.y-player.y)<65;
+          const modelBar=h.isStageBoss?-155:h.type==='GAS_LEAK'?(nearPlayer?-142:-83):h.type==='UNHELMETED'?-84:-95;
+          if(modeled){
+            if(h.type==='GAS_LEAK'){
+              ctx.save();ctx.strokeStyle='#b1e66d';ctx.fillStyle='#82bc4421';ctx.lineWidth=2;
+              ctx.beginPath();ctx.arc(0,0,h.radius,0,2*Math.PI);ctx.stroke();ctx.fill();ctx.restore();
+            }
+            if(h.type==='UNHELMETED'||h.type==='GAS_LEAK'||h.isStageBoss||h.motion?.phase==='charge'){
+              const title=h.type==='GAS_LEAK'?(h.variant?challengeText.variants[h.variant]:westGateText.gas):h.type==='UNHELMETED'?westGateText.worker:h.isStageBoss?westGateText.boss:westGateText.truck;
+              ctx.font='800 12px Pretendard, sans-serif';ctx.textAlign='center';ctx.lineWidth=3;
+              ctx.strokeStyle='#101923';ctx.fillStyle=h.isStageBoss?'#ff986e':'#ffc362';
+              ctx.strokeText(title,0,modelBar-6);ctx.fillText(title,0,modelBar-6);
+            }
+          }else if (drawIndustrialHazard(ctx, spritesRef.current.industrialHazards, h, hazardPose, stageGroundUri(stage.id), stage.theme, engine.state.gameTime, reducedMotionRef.current, h.type === 'FALLING_DEBRIS' ? debrisElevation(h.motion?.phase ?? 'fall',h.motion?.timer ?? 0) : 0,spritesRef.current.carrierBoss,spritesRef.current.materialBosses,spritesRef.current.stageThreats,stage.stageNumber,workfaceAtlas,spritesRef.current.industrialContacts,visualBudget.detailBusy,art=>materialResolutionRef.current.captureArtwork(h.id,art))) {
             // Actual raster materials replace the legacy shape renderer below.
           } else if (h.type === 'UNHELMETED') {
             // 2.5D Ground Ellipse Contact Shadow
@@ -3228,7 +3306,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
           const hazardPlacement=industrialHazardPlacement(h,h.type==='FALLING_DEBRIS'?debrisElevation(h.motion?.phase??'fall',h.motion?.timer??0):0,materialBoss);
           if(h.variant){
             ctx.save();ctx.textAlign='center';ctx.font='700 11px Pretendard, sans-serif';ctx.fillStyle=h.variant==='pulse_gas'?'#a7f3d0':'#f8d477';ctx.strokeStyle='#111827';ctx.lineWidth=3;
-            if(!h.isStageBoss||displayW>900){
+            if(!(modeled&&h.type==='GAS_LEAK')&&(!h.isStageBoss||displayW>900)){
               const labelY=hazardPlacement.y-hazardPlacement.size*.82-24;
               ctx.strokeText(challengeText.variants[h.variant],0,labelY);ctx.fillText(challengeText.variants[h.variant],0,labelY);
             }
@@ -3236,7 +3314,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             else if(h.variant==='reinforced_cart'){ctx.strokeStyle=h.hp<h.maxHp*.5?'#fb923c':'#7dd3fc';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,2,h.radius*1.25,h.radius*.45,0,0,Math.PI*2);ctx.stroke();}
             ctx.restore();
           }
-          const workfaceIdentity=workfaceAtlas?.naturalWidth?workfaceThreatAppearance(h,stage.stageNumber):undefined;
+          const workfaceIdentity=!modeled&&workfaceAtlas?.naturalWidth?workfaceThreatAppearance(h,stage.stageNumber):undefined;
           if(workfaceIdentity&&(hazards.length<15||h===closestWarning)){
             ctx.save();ctx.textAlign='center';ctx.font='700 11px Pretendard, sans-serif';ctx.fillStyle='#b4f3d9';ctx.strokeStyle='#111827';ctx.lineWidth=3;
             const text=workfaceThreatCopy(stage.stageNumber)!.name,labelY=hazardPlacement.y-hazardPlacement.size*.82-24-(h.behavior?16:0);
@@ -3249,10 +3327,10 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             ctx.restore();
           }
           // Mini HP Bar with clear contrast
-          const barW = Math.max(32, h.radius * 2.2);
+          const barW = modeled?(h.isStageBoss?74:42):Math.max(32, h.radius * 2.2);
           const barH = 5;
           const hpPercent = Math.max(0, h.hp / h.maxHp);
-          const barY = h.type === 'CRANE_BOSS' ? spritesRef.current.industrialCrane?.naturalWidth ? craneArtPose(h.radius,engine.state.gameTime,reducedMotionRef.current,h.isStageBoss?craneAttackElevation(h,reducedMotionRef.current):undefined).top-12 : -h.radius - 48 : h.type === 'UNHELMETED' ? -80 : hazardPlacement.y-hazardPlacement.size*.82-8;
+          const barY = modeled?modelBar:h.type === 'CRANE_BOSS' ? spritesRef.current.industrialCrane?.naturalWidth ? craneArtPose(h.radius,engine.state.gameTime,reducedMotionRef.current,h.isStageBoss?craneAttackElevation(h,reducedMotionRef.current):undefined).top-12 : -h.radius - 48 : h.type === 'UNHELMETED' ? -80 : hazardPlacement.y-hazardPlacement.size*.82-8;
           ctx.fillStyle = 'rgba(0, 0, 0, 0.85)';
           ctx.fillRect(-barW / 2, barY, barW, barH);
           ctx.fillStyle = h.type === 'CRANE_BOSS' ? '#dc2626' : '#f59e0b';
@@ -3331,6 +3409,11 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             ctx.strokeText(itemText[notice.kind].name,0,-100);ctx.fillText(itemText[notice.kind].name,0,-100);
           }
 
+          if(gate){
+            canvas.dataset.actorIdentity='west-gate-rig';
+            canvas.dataset.heroCastShadow=display.lighting&&budget.level!=='low'?'dynamic':'contact';
+            ctx.restore();continue;
+          }
           // 2.5D Ground Contact Ellipse Shadow
           if(!playerPose.directional){
           ctx.fillStyle = 'rgba(0, 0, 0, 0.52)';
@@ -3437,10 +3520,10 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
 
       // A compact outline retains body depth while exposing the player under a foreground hazard.
       const heroOccluded=hazards.some(h=>h.y>=player.y-8&&h.y<=player.y+90&&Math.abs(h.x-player.x)<h.radius+20);
-      if(inspectionActor&&heroOccluded){ctx.save();ctx.translate(player.x,player.y);drawDirectionalOutline(ctx,inspectionActor,74,playerPose);ctx.restore();}
+      if(!gate&&inspectionActor&&heroOccluded){ctx.save();ctx.translate(player.x,player.y);drawDirectionalOutline(ctx,inspectionActor,74,playerPose);ctx.restore();}
 
       // 7. RENDER SAFETY DRONES AT THE AUTHORITATIVE EMISSION ORIGIN
-      drawSafetyDrones(ctx,engine.state,spritesRef.current.equipmentAtlas,spritesRef.current.itemsAtlas,spritesRef.current.cinematicAtlas,reducedMotionRef.current);
+      if(!gate)drawSafetyDrones(ctx,engine.state,spritesRef.current.equipmentAtlas,spritesRef.current.itemsAtlas,spritesRef.current.cinematicAtlas,reducedMotionRef.current);
 
       // 9. RENDER PARTICLES
       const aliveParticles: Particle[] = [];
@@ -3467,7 +3550,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
 
       // 10. RENDER 2.5D HELMET SNAP-ON PARTICLES (Golden Hard Hat Drops onto Worker's Head)
       const aliveHelmets: HelmetSnap[] = [];
-      for (const hs of helmetSnapsRef.current) {
+      if(!gate)for (const hs of helmetSnapsRef.current) {
         hs.life -= dt;
         if (hs.life > 0) {
           ctx.save();
@@ -3543,7 +3626,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       floatingTextsRef.current = aliveTexts;
 
       if (engine.state.relay) drawRelayOverlay(ctx,engine.state,
-        {x:camX,y:camY,width:viewW,height:viewH,zoom:renderZoom},reducedMotionRef.current,budget.level==='low');
+        {x:camX+(viewW-visibleW)/2,y:camY+(viewH-visibleH)/2,width:visibleW,height:visibleH,zoom:renderZoom},!!gate||reducedMotionRef.current,budget.level==='low');
 
       // 12. SCREEN-SPACE DAMAGE VIGNETTE FLASH (Tactile Pain Feedback)
       if (damageFlashRef.current > 0 && !reducedMotionRef.current && display.flash) {
@@ -3571,8 +3654,9 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
     requestRef.current = requestAnimationFrame(renderLoop);
     return () => {
       if (requestRef.current) cancelAnimationFrame(requestRef.current);
+      west.removeEventListener('webglcontextlost',useBasicView);releaseGate();
     };
-  }, [playSfx, permanentUpgrades, psiCredits]);
+  }, [playSfx, permanentUpgrades]);
 
   const exitSession = () => {
     interruptSession();
@@ -3901,6 +3985,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       )}
 
       {/* MAIN GAME CANVAS */}
+      <canvas ref={westRef} hidden aria-hidden="true" className="west-gate-world" />
       <canvas ref={canvasRef} className="survivors-canvas" />
 
       {/* MOBILE VIRTUAL JOYSTICK */}
@@ -3964,7 +4049,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
                 <img src={selectedGround} alt=""/><MapPinned size={22}/>
               </button>
               <div className="night-site">
-                <small>{relayText.stage} {String(site.stageNumber).padStart(2,'0')} / 50</small>
+                <small>{relayText.stage} {String(site.stageNumber).padStart(2,'0')} / 50{selectedStage==='stage_01'&&gateStatus==='ready'?' · '+westGateText.launch:''}</small>
                 <strong>{site.name}</strong>
                 <p>{CHARACTER_PROFILES[selectedChar].name} · {challengeText[selectedDifficulty]} · {materialFeelText.themes[site.theme]}</p>
               </div>
@@ -3975,7 +4060,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
                   if(room) room.scrollTop=showBrief?0:room.querySelector<HTMLElement>('.night-hero')?.offsetHeight??0;
                 });
               }}><SlidersHorizontal size={16}/>{relayText.details}<ChevronDown size={16}/></button>}
-              <button type="button" className="survivors-btn-primary" disabled={preparedCharacter!==selectedChar||failedGround===selectedGround||(stageGroundUri(selectedStage).includes('/maps/') && loadedGround !== selectedGround)} onClick={startGame}>{preflightText.launch}<ChevronRight size={20}/></button>
+              <button type="button" className="survivors-btn-primary" disabled={preparedCharacter!==selectedChar||failedGround===selectedGround||(stageGroundUri(selectedStage).includes('/maps/') && loadedGround !== selectedGround)} onClick={startGame} title={selectedStage==='stage_01'&&gateStatus==='basic'?westGateText.unsupported:undefined}>{preflightText.launch}<ChevronRight size={20}/></button>
             </header>
             {preparedCharacter!==selectedChar&&<p role="status">{graphicsText.characterLoading}</p>}
             {failedGround === selectedGround ? <p role="alert">{storeText.mapFailure} <button type="button" onClick={() => setGroundRetry(value => value + 1)}>{storeText.mapRetry}</button></p> : stageGroundUri(selectedStage).includes('/maps/') && loadedGround !== selectedGround && <p role="status">{storeText.mapLoading}</p>}

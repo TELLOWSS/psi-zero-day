@@ -149,7 +149,7 @@ export function harness(parent:T.Group,id:Operator){
     }
     b.build(node);l.build(node,true);return {node,k};
   });
-  return (g:WestGate,t:number,yaw:number)=>{
+  return (g:Pick<WestGate,'charge'|'shift'>,t:number,yaw:number)=>{
     charge.material.color.setHex(g.charge>=100?ice:brass);charge.scale.setScalar(.28+g.charge*.0072);
     const kit=g.shift?.arsenal;
     for(const {node,k} of mounts){

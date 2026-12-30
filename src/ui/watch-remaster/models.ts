@@ -175,7 +175,7 @@ export function officer(parent:T.Object3D,operator?:Operator){
   });
   const mount=operator?harness(body,operator):undefined;
   let phase=0,blend=0,yaw=.45;
-  return (g:WestGate,t:number,dt:number,brief:boolean,escort?:Point,inspect?:number)=>{
+  return (g:Pick<WestGate,'player'|'rescue'|'dash'|'dodgePeriod'|'showWorker'|'shift'|'skillTime'|'charge'>,t:number,dt:number,brief:boolean,escort?:Point,inspect?:number)=>{
     const p=escort?{...escort,yaw:Math.atan2(g.player.x-escort.x,g.player.z-escort.z),moving:g.rescue==='escort'&&g.player.moving}:g.player;
     const fast=!escort&&g.dash>g.dodgePeriod-.16;
     root.visible=!escort||g.showWorker||g.rescue==='escort';

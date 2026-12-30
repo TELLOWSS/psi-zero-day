@@ -173,7 +173,7 @@ export function GameShell({ session }: { session: EpisodeSession }) {
   const [inEpisode02,setInEpisode02]=useState(false);
   const [chapterGateOpen,setChapterGateOpen]=useState(false);
   const [inDefense, setInDefense] = useState(false);
-  const [inSurvivors, setInSurvivors] = useState(false);
+  const [inSurvivors, setInSurvivors] = useState(()=>typeof location!=='undefined' && new URLSearchParams(location.search).get('watch')==='stage01');
   const [directGuard,setDirectGuard]=useState(()=>typeof location!=='undefined'&&new URLSearchParams(location.search).get('guard')==='remaster');
   const [directWatch,setDirectWatch]=useState(()=>typeof location!=='undefined'&&new URLSearchParams(location.search).get('watch')==='remaster');
   const [survivorsLoading, setSurvivorsLoading] = useState(false);
@@ -284,7 +284,11 @@ export function GameShell({ session }: { session: EpisodeSession }) {
   />;
 
   if (inSurvivors) return <Suspense fallback={<GameplayChunkFallback />}>
-    <PatrolSurvivorsGame onExit={() => setInSurvivors(false)} audioMuted={audioMuted} />
+    <PatrolSurvivorsGame onExit={() => {
+      const url=new URL(location.href);
+      if(url.searchParams.get('watch')==='stage01'){url.searchParams.delete('watch');history.replaceState(history.state,'',url)}
+      setInSurvivors(false);
+    }} audioMuted={audioMuted} />
   </Suspense>;
 
   if (inDefense) return <Suspense fallback={<GameplayChunkFallback />}>

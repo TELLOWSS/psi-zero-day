@@ -66,7 +66,7 @@ function glyph(ctx: Paint, channel: Channel, color: string) {
   }
 }
 
-export function drawRelayStations(ctx: Paint, state: SurvivorsGameState, reduced: boolean, zoom: number) {
+export function drawRelayStations(ctx: Paint, state: SurvivorsGameState, reduced: boolean, zoom: number, perspective=false) {
   const r = state.relay!;
   const t = reduced ? 0 : state.gameTime;
   // The three notches remember the chosen channels during boss combat too.
@@ -89,6 +89,7 @@ export function drawRelayStations(ctx: Paint, state: SurvivorsGameState, reduced
     const progress = r.charging === channel ? r.progress : 0;
     ctx.save();
     ctx.translate(point.x,point.y);
+    if(perspective&&state.hazards.some(h=>h.isStageBoss&&Math.hypot(h.x-point.x,h.y-point.y)<120))ctx.globalAlpha=.27;
     ctx.strokeStyle = color;
     ctx.lineWidth = 2;
     ctx.fillStyle = color+'24';
@@ -109,11 +110,11 @@ export function drawRelayStations(ctx: Paint, state: SurvivorsGameState, reduced
     const light = ctx.createLinearGradient(0,5,0,-115);
     light.addColorStop(0,color+'85');light.addColorStop(1,color+'00');
     ctx.fillStyle = light;ctx.fillRect(-3,-115,6,120);
-    ctx.translate(0,-16+Math.sin(t*3)*3);
+    ctx.translate(0,perspective&&progress?32:-16+Math.sin(t*3)*3);
     const scale = Math.max(.93,Math.min(1.55,1/zoom));
-    ctx.scale(scale,scale);
-    glyph(ctx,channel,color);
-    ctx.translate(0,44);
+    ctx.scale(scale,perspective?scale*1.22:scale);
+    if(!perspective||!progress)glyph(ctx,channel,color);
+    ctx.translate(0,perspective&&progress?0:perspective?39:44);
     ctx.textAlign = 'center';ctx.font = '800 13px Pretendard, sans-serif';
     const label = progress ? Math.ceil(progress*100)+'%' : title;
     const w = ctx.measureText(label).width+22;
