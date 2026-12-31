@@ -79,17 +79,11 @@ export function harness(parent:T.Group,id:Operator){
   const paint={player:0x237ff9,yoon_sungho:0xfaab19,kang_taesik:0xff4712,lim_junho:0x4ee387,
     safety_monitor:0xdfff25,lee_jaehoon:0x60d8ff}[id];
   for(const s of [-1,1]){
-    const wide=id==='kang_taesik'||id==='yoon_sungho';
-    b.oval(s*.294,.562,0,wide?.19:.129,.119,.166,wide?paint:steel);
-    b.plate(s*.32,.572,.005,.287,.181,.31,paint,.18,0,-s*.15);
-    b.plate(s*.344,.547,-.132,.172,.138,.093,dark);
-    l.box(s*.34,.559,-.183,.104,.023,.019,ice);
-    b.box(s*.306,.58,.133,.155,.052,.077,white);
-    b.box(s*.154,.355,.224,.092,.13,.054,dark);
-    l.box(s*.154,.381,.254,.063,.021,.015,paint);
-    for(let i=0;i<3;i++)b.box(s*.303,.62,-.065+i*.056,.219,.037,.026,dark);
-    b.box(s*.281,.532,-.125,.101,.124,.075,paint);
-    l.box(s*.282,.543,-.168,.072,.022,.018,ice);
+    // The sleeve now moves with the humerus. Only the straps and pack stay on the torso.
+    b.plate(s*.16,.44,.194,.09,.19,.053,dark,0,-s*.12);
+    l.box(s*.157,.48,.225,.055,.009,.009,paint);
+    b.plate(s*.233,.33,-.14,.057,.23,.12,paint);
+    l.box(s*.216,.54,-.173,.074,.013,.015,ice);
     if(id==='kang_taesik'){
       b.tube(s*.26,.46,-.29,.094,.12,.51,white);
       b.tube(s*.26,.72,-.29,.061,.091,.1,brass);
