@@ -1,3 +1,4 @@
+import x from '../../../content/localization/watch-trials-ko.json';
 import kitText from '../../../content/localization/watch-gear-ko.json';
 import {kitStyle} from '../watch-gear-index';
 import {ChipLabel} from './Counter';
@@ -20,8 +21,8 @@ export function RelayArt({id,pair=false}:{id:Gear|Final;pair?:boolean}){
 export function Draft({g,pick}:{g:WestGate;pick:(item:Gear)=>void}){
   const wave=g.wave-1;
   return <section className="ls-draft rt-draft" data-special={!!g.combo}>
-    <small><RadioTower size={16}/>{r.relay}　{g.wave}/3　·　{r.freeze}</small>
-    <h2>{r.short}　{wave===2&&!g.combo?c.draftTitle[1]:c.draftTitle[wave]}</h2>
+    <small><RadioTower size={16}/>{g.trial?x.modes[g.trial.format]:r.relay}　{g.wave}/3　·　{r.freeze}</small>
+    <h2>{g.trial?x.open:r.short}　{wave===2&&!g.combo?c.draftTitle[1]:c.draftTitle[wave]}</h2>
     <p>{g.echoReady?r.echoReady:g.loot.length?g.loot.map(k=>c.gear[k][0]).join(' + ')+'　·　'+r.freeze:r.forge}<span className="kit-keys">　·　{kitText.keys}</span></p>
     <div>{g.choices.map((item,i)=>{
       const items=[...g.loot,item],pair=!g.combo&&evolution(items),final=finalEvolution(items);

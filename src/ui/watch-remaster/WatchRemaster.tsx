@@ -1,3 +1,7 @@
+import {commander,Trials,TrialHud,TrialReport} from './Trials';
+import trialText from '../../../content/localization/watch-trials-ko.json';
+import {deployed,awakened} from '../../engine/watch-career';
+import type {Dispatch} from '../../engine/watch-trials';
 import {Locker} from './Locker';
 import {useCareer,keyFor,recordKey} from './careerStore';
 import careerText from '../../../content/localization/watch-career-ko.json';
@@ -35,7 +39,7 @@ import {readLoadout,type Loadout,readRecords,saveClear,type Gear} from '../../en
 import {Soundtrack,loadMix,saveMix,type Scene} from './score';
 import {Badges,Draft,MixPanel} from './Operations';
 
-type Mode='locker'|'radio'|'hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'arrival'|'finish'|'run'|'paused'|'result'|'error';
+type Mode='trials'|'locker'|'radio'|'hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'arrival'|'finish'|'run'|'paused'|'result'|'error';
 type View=ReturnType<typeof import('./renderer').createView>;
 const readBest=()=>{try{return Number(localStorage.getItem(recordKey))||0}catch{return 0}};
 function format(n:number){return String(n).padStart(2,'0')}
@@ -123,7 +127,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
   const [records,setRecords]=useState(()=>loadRecords(campaignKey));
   const latest=useRef(records);
   const allowed=useRef(enabled&&!muted);
-  const [game]=useState(()=>({current:new WestGate(site,1,records,loadout,book,false,undefined,id,career.current().pilots[loadout.operator])}));
+  const [game]=useState(()=>({current:new WestGate(site,1,records,loadout,book,false,undefined,id,deployed(career.current(),loadout.operator))}));
   const [viewMode,setViewMode]=useState(restoreView);
   const camera=useRef(viewMode);
   const [inspect,setInspect]=useState(false),angle=useRef<number|undefined>(undefined);
@@ -187,10 +191,10 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     else audio.current?.scene(musicFor(current.current,game.current),id);
     openRef.current=open;setMixOpen(open);
   }
-  function start(finale=false,long=false){
+  function start(finale=false,long=false,dispatch?:Dispatch){
     const retry=current.current==="result"&&game.current.status!=="clear";
     const seed=Math.floor(Math.random()*1000000);
-    game.current=new WestGate(site,seed,records,loadout,book,finale,long?new Shift(seed,starter):undefined,id,career.current().pilots[loadout.operator]);unlock();switchMode('run');
+    game.current=new WestGate(site,seed,records,loadout,book,finale,long?new Shift(seed,starter):undefined,id,deployed(career.current(),loadout.operator),dispatch);unlock();switchMode('run');
     if(allowed.current)audio.current?.radio.begin(retry);
   }
   function pick(item:Gear){
@@ -203,7 +207,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     }
   }
   function choose(target:MissionId){
-    if(id===target){game.current=new WestGate(site,1,latest.current,loadout,book,false,undefined,id,career.current().pilots[loadout.operator]);switchMode('brief')}
+    if(id===target){game.current=new WestGate(site,1,latest.current,loadout,book,false,undefined,id,deployed(career.current(),loadout.operator));switchMode('brief')}
     else select(target);
   }
   useEffect(()=>{
@@ -321,14 +325,14 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
         if(!g.choices.length&&g.status==='active')audio.current?.scene(musicFor('run',g),id);
         if(g.status!=='active'){
           career.finish(g);
-          if(g.status==='clear'&&(g.shift||isOuter(id)))saveRun(g);
+          if(!g.trial&&g.status==='clear'&&(g.shift||isOuter(id)))saveRun(g);
           if(g.status==='clear'&&g.shift){
             const updated=saveShift(recentLog.current,g);
             recentLog.current=updated;setLog(updated);
             try{localStorage.setItem(shiftKey,JSON.stringify(updated))}catch{setFailed(true)}
-          }else if(g.status==='clear'&&isOuter(id)){
+          }else if(!g.trial&&g.status==='clear'&&isOuter(id)){
             if(g.finale&&g.stars===3)saveBook({...g.book,ending:true});
-          }else if(g.status==='clear'){
+          }else if(!g.trial&&g.status==='clear'){
             const updated=saveClear(latest.current,site,g.stars,g.score);
             latest.current=updated;
             setRecords(updated);saveBook(settle(g.book,g));
@@ -388,7 +392,10 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
   const end=(e:PointerEvent<HTMLCanvasElement>)=>{
     if(e.pointerId===joy.current.id){joy.current.id=-1;input.current.x=input.current.z=0}
   };
-  const g=game.current,left=Math.max(0,Math.ceil(g.limit-g.time));
+  const g=game.current,left=g.trial?.format==='survival'?Math.floor(g.time):Math.max(0,Math.ceil(g.limit-g.time));
+  const skill=awakened(g.pilot)?trialText.skills[g.operator][0]:l.skill[g.operator][0];
+  const title=career.profile.service.title;
+  const seal=g.trial?.seal,mark=seal&&view.current?.project(seal);
   const active=mode==='run';
   const op=g.operation,pad=op.pad,action=op.action;
   const data=info(id),next=nextMission(id),blocked=g.jammedChannel;
@@ -400,7 +407,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
   const busy=g.showWorker||g.showPanel||warning||g.shift?.mark||g.effects.some(e=>e.kind==='rescue'||e.kind==='switch');
   const ammo=orders?.salvos;
   const fieldHint=pad?bonus+' · '+tip:action?trick[1]:undefined;
-  const advice=(busy?sortieMessage(g):undefined)??(job?sortie.hint[job.kind]:fieldHint);
+  const advice=g.trial&&g.boss&&g.attackName&&g.time<g.alertUntil?copy.moves[g.attackName]:(busy?sortieMessage(g):undefined)??(job?sortie.hint[job.kind]:fieldHint);
   const side:{point:Point;label:string;hint?:string}[]=[];
   const route=g.expedition, checkpoint=route?.active;
   const guide=checkpoint&&milestoneState(checkpoint,g.player,g.time);
@@ -426,7 +433,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:g.intense?copy.waveHint:copy.sweep):g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
   const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
   return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode} data-clear={g.status==='clear'} data-shift={!!g.shift}
-    onCancel={e=>{e.preventDefault();if(mode==='locker')leaveLocker();else if(mode==='radio')reply('pass');else if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival'||mode==='finish')skipCut();else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
+    onCancel={e=>{e.preventDefault();if(mode==='locker')leaveLocker();else if(mode==='radio')reply('pass');else if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival'||mode==='finish')skipCut();else if(active)switchMode('paused');else if(mode==='trials'||mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
     <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
       if((!active&&!inspect)||joy.current.id!==-1)return;
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
@@ -437,9 +444,9 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     {mode==='result'&&<div className="wr-report-label">{data.code}　/　{lens.report}</div>}
     {mode==='arrival'||mode==='finish'?<div className="wr-arrival">
       <div role="status"><small>{data.code}　/　{mode==='finish'?lens.eliminated:lens.incoming}</small>
-        <strong>{g.shift&&!g.shift.final?shiftText.mid:data.boss}</strong></div>
+        <strong>{g.shift&&!g.shift.final?shiftText.mid:commander(g)}</strong></div>
       <button type="button" onClick={()=>skipCut()}>{lens.skip}<ChevronRight size={16}/></button>
-    </div>:mode==='radio'||mode==='locker'?null:<header>
+    </div>:mode==='radio'||mode==='locker'||mode==='trials'?null:<header>
       {active?<div className="wr-hp"><Shield size={18}/><b>{g.player.hp}</b>
         <progress aria-label={copy.health} value={g.player.hp} max={g.maxHP}/>
       </div>:<button type="button" onClick={()=>inspect?examine(false):mode==='menu'||mode==='crew'||mode==='hq'?choose(id):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
@@ -470,6 +477,8 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     {(mode==='loading'||mode==='error')&&<section className="wr-brief">
       <p role="status">{mode==='error'?copy.failed:copy.loading}</p>
     </section>}
+    {mode==='trials'&&<Trials g={g} service={career.profile.service} back={()=>choose(id)}
+      start={d=>start(false,false,d)} equip={value=>career.edit(g.operator,{type:'title',value})}/>}
     {mode==='locker'&&<Locker store={career} loadout={loadout} g={g} back={leaveLocker} apply={configure}/>}
     {mode==='hq'&&<Archive book={book} records={records} level={loadout.difficulty} site={id}
       assign={support=>saveBook({...book,support})} go={choose} launch={()=>start(true)}/>}
@@ -478,7 +487,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
       if(next.operator===loadout.operator&&next.difficulty===loadout.difficulty)choose(id);
       else configure(next);
     }}/>}
-    {mode==='brief'&&!inspect&&<ShiftBrief site={id} log={log} starter={starter} select={setStarter}
+    {mode==='brief'&&!inspect&&<ShiftBrief trials={()=>switchMode('trials')} site={id} log={log} starter={starter} select={setStarter}
       crew={<CrewButton value={loadout} open={()=>switchMode('crew')}/>} menu={()=>switchMode('menu')}
       start={()=>start(false,true)} classic={()=>start()}/>}
     {mode==='menu'&&<RouteBoard id={id} tour={tour} select={choose} short={{...short,...records}} difficulty={loadout.difficulty}
@@ -487,15 +496,17 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     {mode==='draft'&&(g.shift?<ShiftDraft g={g} log={log} pick={pick}/>:<Draft g={g} pick={pick}/>)}
     {active&&<>
       {g.effects.some(e=>e.kind==='hit'&&g.time-e.time<.24)&&<div className="wr-damage"/>}
-      {g.shift?<ShiftHud g={g} repair={()=>input.current.repair=true}/>:<div className="wr-order">
+      {seal&&mark&&<div className="wr-marker" data-type="power" style={{left:mark.x+'%',top:mark.y+'%'}}>
+        {mark.off&&<ChevronRight style={{transform:'rotate('+mark.angle+'rad)'}}/>}{seal.index+1} · {trialText.seals[seal.action]}</div>}
+      {g.trial?<TrialHud g={g}/>:g.shift?<ShiftHud g={g} repair={()=>input.current.repair=true}/>:<div className="wr-order">
         <b>{copy.wave} {g.wave}/3{g.linkWindow>0?' · '+story.fast+' '+g.linkWindow.toFixed(1):''}</b> {warning||(recent?(recent.kind==='aid'?copy.heal:copy.upgrade):order)}
         {g.boss&&<><strong>{data.boss} {g.secondPhase&&tac.second} {g.broken?l.salvaged:g.shields?'':(g.partSide===1?l.partRight:l.partLeft)+' '+g.part}</strong><progress aria-label={data.boss} max={g.heavyHP} value={g.boss.hp}/></>}
       </div>}
       {g.hazardActive&&<div className={'wr-hazard wr-'+site}/>}
-      {!g.shift&&<Badges g={g}/>}
+      {!g.shift&&!g.trial&&<Badges g={g}/>}
       {!g.shift&&(g.helpTime>0||g.skillTime>0||g.zone||g.finale||g.effects.some(e=>e.kind==='trace'))&&
         <div className="wl-call">{g.helpTime>0&&g.support?l.team[g.support][0]+' · '+l.team[g.support][2]:
-          g.skillTime>0?l.skill[g.operator][0]+' '+g.skillTime.toFixed(1):
+          g.skillTime>0?skill+' '+g.skillTime.toFixed(1):
           g.effects.some(e=>e.kind==='trace')?g.machinery?story.link:l.discovered:
           (g.finale?l.crisis+' '+g.crises+'/6　':'')+(g.zone?l.incident[g.zone.site]:'')}</div>}
       {job&&job.points.map((point,i)=>{
@@ -543,7 +554,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
         return <div key={i} className="wr-marker" data-jammed={i===blocked} data-type={g.boss?'boss':i?'power':'aid'}
           style={{left:pos.x+'%',top:pos.y+'%',marginTop:g.channel===i?'-13vh':0}}>
           {pos.off?<ChevronRight style={{transform:'rotate('+pos.angle+'rad)'}}/>:i?<Zap size={16}/>:<Cross size={16}/>}
-          {i===blocked?story.blocked+' · ':''}{g.boss?(g.shift&&!g.shift.final?shiftText.mid:data.boss):g.objective==='exit'?copy.north:i?copy.power:copy.aid}
+          {i===blocked?story.blocked+' · ':''}{g.boss?(g.shift&&!g.shift.final?shiftText.mid:commander(g)):g.objective==='exit'?copy.north:i?copy.power:copy.aid}
           {g.channel===i&&<progress value={g.progress} max={g.relayTime}/>}
         </div>;
       })}
@@ -552,9 +563,9 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
       <RadioHud g={g} yaw={view.current!.yaw} open={openRadio}/>
       <CounterHud g={g}/>
       <div className="wr-controls">
-        <div><b data-field={!!advice}>{blocked>=0?story.unjam:advice??(g.echoReady?story.echo:g.machinery&&g.time>11?linked?story.armed:g.showPanel?story.linkHint:story.machine:g.shift?(g.time<12?shiftText.pre:g.shift.raider?shiftText.defend:g.skillTime>0?l.skill[g.operator][0]:shiftText.tip):g.linkWindow>0?story.speedHint:copy.tutorial)}</b><span>{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
-        <button className="wl-skill" disabled={g.skill<100||g.skillTime>0} title={l.skill[g.operator][0]} onClick={()=>input.current.skill=true}>
-          <Shield/>{l.skillLabel}<small>{g.skill<100?Math.floor(g.skill)+'%':'Q'}</small>
+        <div><b data-field={!!advice}>{blocked>=0?story.unjam:advice??(g.trial?g.trial.seal?trialText.seals[g.trial.seal.action]:trialText.modes[g.trial.format]:g.echoReady?story.echo:g.machinery&&g.time>11?linked?story.armed:g.showPanel?story.linkHint:story.machine:g.shift?(g.time<12?shiftText.pre:g.shift.raider?shiftText.defend:g.skillTime>0?skill:shiftText.tip):g.linkWindow>0?story.speedHint:copy.tutorial)}</b><span>{title&&trialText.medals[title][0]+' · '}{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
+        <button className="wl-skill" disabled={g.skill<100||g.skillTime>0} title={skill} onClick={()=>input.current.skill=true}>
+          <Shield/>{l.skillLabel}{awakened(g.pilot)&&'⁺'}<small>{g.skill<100?Math.floor(g.skill)+'%':'Q'}</small>
         </button>
         <button data-perfect={g.counter.danger(g)<=g.counter.window&&!g.dash} disabled={g.dash>0} onPointerDown={e=>{if(e.button===0)input.current.dash=true}} onClick={e=>{if(!e.detail)input.current.dash=true}}>
           <ChevronRight/>{copy.dash}<small>{g.dash>0?g.dash.toFixed(1):'SPACE'}</small>
@@ -567,7 +578,11 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     {!mixOpen&&g.shift&&(mode==='result'||mode==='paused')&&<ShiftReport g={g} log={log} paused={mode==='paused'}
       go={()=>mode==='paused'?switchMode('run'):start(false,true)} back={()=>choose(id)}
       next={next?()=>choose(next):undefined} complete={missions.every(k=>tour[k])}/>}
-    {!mixOpen&&!g.shift&&(mode==='result'||mode==='paused')&&<section className="wr-end rt-short-report">
+    {!mixOpen&&g.trial&&(mode==='result'||mode==='paused')&&<TrialReport g={g} title={title} paused={mode==='paused'}
+      go={()=>mode==='paused'?switchMode('run'):start(false,false,g.trial!.config)}
+      extract={()=>{if(g.trial?.extract(g)){career.finish(g);switchMode('result')}}}
+      back={()=>switchMode('trials')}/>}
+    {!mixOpen&&!g.shift&&!g.trial&&(mode==='result'||mode==='paused')&&<section className="wr-end rt-short-report">
       <small>{copy.crew[g.operator][0]} / {levels[g.difficulty]} ×{g.rules.reward}</small>
       <h2>{mode==='paused'||g.status==='active'?copy.pause:g.finale&&g.stars===3?l.complete:copy[g.status]}</h2>
       <CounterReport g={g} paused={mode==='paused'}/>

@@ -1,3 +1,4 @@
+import x from '../../../content/localization/watch-trials-ko.json';
 import tac from '../../../content/localization/watch-tactics-ko.json';
 import {KitButton} from '../WatchKit';
 import kitText from '../../../content/localization/watch-gear-ko.json';
@@ -28,8 +29,8 @@ import l from '../../../content/localization/watch-legacy-ko.json';
 import s from '../../../content/localization/watch-shift-ko.json';
 import './shift.css';
 
-export function ShiftBrief({crew,log,start,starter,select,classic,menu,site='harbor'}:{
-  crew:ReactNode;log:Journal;start:()=>void;starter?:Weapon;select:(w?:Weapon)=>void;classic:()=>void;menu:()=>void;site?:Mission
+export function ShiftBrief({trials,crew,log,start,starter,select,classic,menu,site='harbor'}:{
+  trials?:()=>void;crew:ReactNode;log:Journal;start:()=>void;starter?:Weapon;select:(w?:Weapon)=>void;classic:()=>void;menu:()=>void;site?:Mission
 }){
   const [open,setOpen]=useState(false);
   const [options,setOptions]=useState(false);
@@ -63,7 +64,8 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu,site='har
     </div>
     <div className="wr-row ls-launch-row">
       <button type="button" className="wr-select" onClick={menu}>{c.mission}</button>
-      <button type="button" className="ls-disclosure" aria-expanded={options} aria-controls="ls-launch-options" onClick={()=>setOptions(!options)}>{s.options}</button>
+      {trials&&<button type="button" className="wx-open" onClick={trials}>{x.open}</button>}
+      <button type="button" className="ls-disclosure"  aria-expanded={options} aria-controls="ls-launch-options" onClick={()=>setOptions(!options)}>{s.options}</button>
       <KitButton entries={remasterKit} remaster/>
     </div>
     <div id="ls-launch-options" hidden={!options} className="ls-launch-options">
