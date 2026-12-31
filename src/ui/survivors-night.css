@@ -57,8 +57,8 @@
 }
 .night-copy h3 em {display:block;color:var(--sea); font-style:normal}
 .night-switch {display:inline-flex; background:#031421c9; border:1px solid #92d2e477; border-radius:4px; padding:3px}
-.night-switch button {display:flex;align-items:center;gap:7px;padding:0 20px;min-height:38px;color:#c7dce6;font-size:14px;font-weight:800;background:none;border:0;border-radius:2px}
-.night-switch button[aria-pressed=true] {background:var(--sea);color:#022328}
+.night-switch :is(b,button) {display:flex;align-items:center;gap:7px;padding:0 20px;min-height:38px;color:#c7dce6;font-size:14px;font-weight:800;background:none;border:0;border-radius:2px}
+.night-switch button {background:var(--sea);color:#022328}
 .night-brief {min-height:125px}
 .night-brief p {margin:15px 0 13px;color:#f0faff;font-size:clamp(13px,1.15vw,17px);font-weight:650;line-height:1.55;word-break:keep-all}
 .night-brief p span {color:#cee2ee}
@@ -141,7 +141,7 @@
   .night-room .night-copy h3 {font-size:min(7.4vw,12vh);margin:10px 0 13px}
   .night-copy h3 em {display:inline}
   .night-kicker {font-size:10px}
-  .night-switch button {min-height:30px;padding:0 13px;font-size:12px}
+  .night-switch :is(b,button) {min-height:30px;padding:0 13px;font-size:12px}
   .night-brief {min-height:94px}
   .night-brief p {font-size:12px;margin:7px 0}
   .night-choices {gap:12px}
@@ -177,7 +177,7 @@
   .night-copy {width:100%}
   .night-brief p {max-width:none;font-size:13px;margin:10px 0}
   .night-brief p span {display:block}
-  .night-switch button {font-size:13px;min-height:34px}
+  .night-switch :is(b,button) {font-size:13px;min-height:34px}
   .night-choices {justify-content:flex-start;gap:16px}
   .night-choices span {display:grid;gap:2px 6px;grid-template-columns:16px 1fr;white-space:nowrap; font-size:12px}
   .night-choices span+span {padding-left:16px}

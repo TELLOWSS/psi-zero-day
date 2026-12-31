@@ -148,7 +148,8 @@ import { DIRECTOR_SHOUT_VOICE, SURVIVORS_SCORE_CANDIDATES } from '../app/survivo
 import { STAGE_IDS, LAST_PATROL_STAGE_KEY, nextPreparedPatrolStage, resumePatrolStage, stagesFromSave, parseSave, safeNumber, validStars, validUpgrades } from '../app/survivors-save';
 import { SurvivorsSessionAudio } from './survivors-session-audio';
 import { PlayerVoiceDirection } from './survivors-player-voice-direction';
-import { SurvivorsAudioMixer } from './SurvivorsAudioMixer';
+import {setAudioMuted} from '../app/audio-preference';
+import { restoreWatchSound, SurvivorsAudioMixer } from './SurvivorsAudioMixer';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import type {
   CharacterId,
@@ -503,10 +504,10 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         parseSave(localStorage.getItem(STORAGE_KEY_STAGE_STARS)));
     } catch { return 'stage_01'; }
   });
-  const [night, setNight] = useState(true);
+
   const [showBrief, setShowBrief] = useState(false);
   const readyRef = useRef<HTMLDivElement>(null);
-  const groundFor = (id: PatrolStageId) => night && id==='stage_01' ? NIGHT_GATE : stageGroundUri(id);
+  const groundFor = (id: PatrolStageId) => id==='stage_01' ? NIGHT_GATE : stageGroundUri(id);
   const selectedGround = groundFor(selectedStage);
   useEffect(()=>{
     if(selectedStage!=='stage_01'||gateStatus!=='loading')return;
@@ -895,6 +896,17 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
     const asset = SURVIVORS_SCORE_CANDIDATES.find(a => a.id === `patrol.${name}`);
     if (asset) void audioRef.current.auditionScore(asset, seconds);
   };
+  const [soundCheck,setSoundCheck]=useState(0);
+  const [audioFailed,setAudioFailed]=useState(false);
+  const listen=()=>{
+    const audio=audioRef.current;
+    if(audioMuted){audio.setMuted(false);setAudioMuted(false)}
+    audio.getContext();
+    restoreWatchSound(audio);
+    setReadyMusic(true);
+    setAudioFailed(false);
+    setSoundCheck(n=>n+1);
+  };
   const sfxTimesRef = useRef(new Map<string, number>());
   const rewardedRef = useRef(new WeakSet<SurvivorsEngine>());
   useEffect(() => () => audioRef.current.dispose(), []);
@@ -1237,14 +1249,25 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
     if (phase === 'playing') playScore(scoreStateRef.current);
     if (phase === 'victory') playScore('success', 12);
     if (phase === 'defeat') playScore('failure', 10);
-  }, [phase, audioMuted, accountabilityCase, readyMusic, initGame, showBonusStage, remaster]);
+  }, [phase, audioMuted, accountabilityCase, readyMusic, initGame, selectedChar, selectedStage, showBonusStage, remaster]);
 
+  useEffect(()=>{
+    if(!soundCheck||phase!=='ready'||audioMuted)return;
+    let active=true;
+    const audio=audioRef.current;
+    audio.cancelPlayerVoice();
+    playScore('ready');
+    void audio.playPlayerVoice('START',40,8,0).then(ok=>{if(active)setAudioFailed(!ok)});
+    return ()=>{active=false};
+  },[soundCheck]);
   const beginPatrol = () => {
     if (!engineRef.current) return;
     setShowBrief(false);
     setPreflightTab('brief');
     // Browsing another map must not replace the last actually played operation.
     try { localStorage.setItem(LAST_PATROL_STAGE_KEY, engineRef.current.state.stageId); } catch { /* Play remains available without storage. */ }
+    audioRef.current.getContext();
+    audioRef.current.cancelPlayerVoice();
     void audioRef.current.preloadApproved([DIRECTOR_SHOUT_VOICE]);
     void audioRef.current.preloadPlayerVoice();
     void audioRef.current.preloadCandidates(SURVIVORS_SCORE_CANDIDATES.filter(asset=>!asset.loop));
@@ -1253,7 +1276,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
     const opening=waveDirector(0,engineRef.current.state.maxTime);
     currentWaveRef.current=1;setCurrentWave(1);
     setWaveDirectorNotice({wave:1,title:opening.title,detail:opening.detail});
-    engineRef.current.start(night);
+    engineRef.current.start();
     setPhase('playing');
     lastTimeRef.current = performance.now();
   };
@@ -1411,13 +1434,16 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
   }, []);
   useEffect(() => {
     const hidden = () => { if (document.hidden) interruptSession(); };
+    const focus=()=>{if(phase==='ready'&&readyMusic&&!audioMuted&&!remaster&&!showBonusStage)playScore('ready')};
+    window.addEventListener('focus',focus);
     window.addEventListener('blur', interruptSession);
     document.addEventListener('visibilitychange', hidden);
     return () => {
+      window.removeEventListener('focus',focus);
       window.removeEventListener('blur', interruptSession);
       document.removeEventListener('visibilitychange', hidden);
     };
-  }, [interruptSession]);
+  }, [interruptSession,phase,readyMusic,audioMuted,remaster,showBonusStage]);
 
   // Touch Event Handlers for Mobile Virtual Joystick
   const handleTouchStart = (e: React.TouchEvent<HTMLDivElement>) => {
@@ -2056,7 +2082,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
 
       // Freeze presentation on pause, choices and results, including a phase changed this update.
       const voice = playerVoice.observe(engine.state);
-      if (!['playing', 'victory'].includes(engine.state.phase) || engine.state.directorCutinPhase !== 'none') audioRef.current.cancelPlayerVoice(engine.state.phase==='ready'?'RETRY':undefined);
+      if (!['playing', 'victory', 'ready'].includes(engine.state.phase) || engine.state.directorCutinPhase !== 'none') audioRef.current.cancelPlayerVoice();
       if (voice) void audioRef.current.playPlayerVoice(voice.cue, voice.priority, voice.expires, voice.variant);
       if(engine.state.phase!=='playing')dt=0;
 
@@ -4045,15 +4071,15 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
               </nav>
               <div>
                 <button type="button" onClick={openEncounterIntel}>{encounterIntelTitle}</button>
-                <button type="button" aria-label={preflightText.music} title={preflightText.music} aria-pressed={readyMusic} disabled={audioMuted} onClick={()=>{audioRef.current.getContext();setReadyMusic(value=>!value);}}><Music2 size={18}/><span className="night-music">{preflightText.music}</span></button>
+                <button type="button" aria-label={preflightText.music} title={preflightText.music} aria-pressed={!audioMuted&&readyMusic} onClick={()=>{if(audioMuted){listen();return}audioRef.current.getContext();setReadyMusic(value=>!value);}}><Music2 size={18}/><span className="night-music">{preflightText.music}</span></button>
                 <button type="button" onClick={exitSession} title={preflightText.exit} aria-label={preflightText.exit}><LogOut size={18}/></button>
               </div>
             </div>
             {preflightTab==='brief' && <section className="sw-season-showcase night-hero" data-reignition-screen="watch" aria-label={relayText.brand}>
               <div className="night-copy">
-                <div className="night-kicker"><i/>{relayText.brand}<span/> {night?relayText.tag:relayText.classic}</div>
+                <div className="night-kicker"><i/>{relayText.brand}<span/> {relayText.tag}</div>
                 <h3>{relayText.signal} <em>{relayText.watch}</em></h3>
-                <RelayBrief stage={site.stageNumber} night={night} choose={setNight}/>
+                <RelayBrief stage={site.stageNumber} listen={listen} label={audioMuted?preflightText.enable:audioFailed?preflightText.retryAudio:preflightText.listen}/>
               </div>
               <button type="button" className="wr-entry" onClick={()=>setRemaster(true)}>
                 <span>{remasterCopy.sector}</span><strong>{remasterCopy.entry} <ChevronRight size={18}/></strong>
@@ -4166,7 +4192,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
               <p className="survivors-chapter-story">{growthText.chapter_stories[stageChapter]}</p>
               <div className="night-sector">
               <div className="night-intel">
-                {preflightTab==='stage' && engineRef.current && <RelayMap key={selectedStage} state={engineRef.current.state} ground={selectedGround} night={night}/>}
+                {preflightTab==='stage' && engineRef.current && <RelayMap key={selectedStage} state={engineRef.current.state} ground={selectedGround}/>}
             {preflightTab==='stage'&&workfaceThreatCopy(PATROL_STAGES[selectedStage].stageNumber)&&<section className="survivors-mission-brief"><h3>{workfaceCopy.title}</h3><p>{workfaceThreatCopy(PATROL_STAGES[selectedStage].stageNumber)!.name}</p><p>{workfaceThreatCopy(PATROL_STAGES[selectedStage].stageNumber)!.hint}</p></section>}
                 <p>{site.description}</p>
               </div>
@@ -4267,7 +4293,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             </label>
 
               <SurvivorsDisplaySettings settings={displaySettings} onChange={changeDisplaySettings} saved={displaySaved}/><SurvivorsFeelSettings value={feelSettings} onChange={setFeelSettings}/>
-              <SurvivorsAudioMixer audio={audioRef.current}/><button type="button" className="survivors-btn-secondary" onClick={()=>setShowManual(true)}>{gameManualText('open')}</button>
+              <SurvivorsAudioMixer key={soundCheck} audio={audioRef.current}/><button type="button" className="survivors-btn-secondary" onClick={()=>setShowManual(true)}>{gameManualText('open')}</button>
             </div>
 
 

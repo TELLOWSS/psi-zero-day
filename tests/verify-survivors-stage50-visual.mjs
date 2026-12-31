@@ -13,7 +13,7 @@ const viewports = process.env.PSI_VIEWPORT ? [process.env.PSI_VIEWPORT.split('x'
 const rows = [];
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_BIN, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 try {
-  for (const [width, height] of viewports) for (const id of ids) {
+  for (const [width, height] of viewports) for (const id of ids.filter(id=>id!=='stage_01')) {
     const page = await browser.newPage({ viewport: { width, height } });
     const errors = [];
     page.on('pageerror', error => errors.push(String(error)));
@@ -36,8 +36,7 @@ try {
     try {
       await page.goto(process.env.PSI_PREVIEW_URL || 'http://127.0.0.1:4174', { waitUntil: 'networkidle' });
       await page.locator('button.rg-card.is-watch').click();
-      // Exercise all 50 original foreground/ground pairs. The night gate has its own art test.
-      if (id === 'stage_01') await page.getByRole('button', { name: '기존 순찰', exact: true }).click();
+      // The night gate has a separate WebGL playthrough.
       await page.getByRole('button', { name: copy.shopEntry, exact: true }).click();
       await page.getByRole('button', { name: copy.close, exact: true }).click();
       const expected = await page.evaluate(async () => {

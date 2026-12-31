@@ -858,9 +858,9 @@ export class SurvivorsEngine {
     }
   }
 
-  start(withRelay = false) {
+  start() {
     if (this.state.phase === 'ready') {
-      if (withRelay) this.state.relay = openRelay(this.state);
+      this.state.relay = openRelay(this.state);
       this.state.phase = 'playing';
     }
   }

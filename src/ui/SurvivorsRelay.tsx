@@ -6,21 +6,20 @@ import type { RelayState } from '../domain/survivors-relay';
 import { openRelay, relayRoute } from '../engine/survivors-relay';
 import copy from '../../content/localization/survivors-relay-ko.json';
 
-export function RelayBrief({stage, night, choose}: {
-  stage:number; night:boolean; choose:(night:boolean)=>void;
+export function RelayBrief({stage,listen,label}: {
+  stage:number; listen:()=>void; label:string;
 }) {
   return <section className="night-brief">
-    <div className="night-switch" role="group" aria-label={copy.operation}>
-      <button type="button" aria-pressed={night} onClick={()=>choose(true)}><RadioTower size={16}/>{copy.night}</button>
-      <button type="button" aria-pressed={!night} onClick={()=>choose(false)}>{copy.classic}</button>
+    <div className="night-switch">
+      <b><RadioTower size={16}/>{copy.night}</b>
+      <button type="button" onClick={listen}>{label}</button>
     </div>
-    {night ? <>
-      <p>{copy.choice} <span>{copy[relayRoute(stage).id]}</span></p>
+    <p>{copy.choice} <span>{copy[relayRoute(stage).id]}</span></p>
       <div className="night-choices">
         <span><Cross size={16}/><b>{copy.aid}</b><small>{copy.aidDetail}</small></span>
         <span><Zap size={16}/><b>{copy.power}</b><small>{copy.powerDetail}</small></span>
       </div>
-    </> : <p>{copy.classicBrief}</p>}
+
   </section>;
 }
 
@@ -50,8 +49,8 @@ export function RelayRecord({relay:r}: {relay:RelayState}) {
   </div>;
 }
 
-export function RelayMap({state, ground, night}: {
-  state: SurvivorsGameState; ground: string; night: boolean;
+export function RelayMap({state, ground}: {
+  state: SurvivorsGameState; ground: string;
 }) {
   const [wave, setWave] = useState(1);
   const r = useMemo(()=>openRelay(state,wave),[state,wave]);
@@ -59,7 +58,7 @@ export function RelayMap({state, ground, night}: {
   return <section className="night-plan" aria-label={state.stage.name}>
     <div className="night-overview">
       <img className="survivors-stage-preview" src={ground} alt={state.stage.name}/>
-      {night && (['aid','power'] as const).map(channel=>{
+      {(['aid','power'] as const).map(channel=>{
         const {x,y} = r.stations[channel];
         return <span key={channel} data-channel={channel} aria-label={copy[channel]}
           style={{left:x/WORLD_WIDTH*100+'%',top:y/WORLD_HEIGHT*100+'%'}}>
@@ -67,13 +66,13 @@ export function RelayMap({state, ground, night}: {
         </span>;
       })}
     </div>
-    {night && <div className="night-plan-copy">
+    <div className="night-plan-copy">
       <b><RadioTower size={16}/>{copy.routes[route.id]}</b>
       <p>{copy[route.id]}</p>
       <div role="group" aria-label={copy.plan}>
         {[1,2,3].map(n=><button type="button" key={n} onClick={()=>setWave(n)} aria-pressed={n===wave}>{copy.wave} {n}</button>)}
       </div>
       <small>{copy.bonus}</small>
-    </div>}
+    </div>
   </section>;
 }

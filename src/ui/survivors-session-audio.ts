@@ -281,7 +281,7 @@ export class SurvivorsSessionAudio {
       if (!Ctor) return null;
       this.context = new Ctor();
     }
-    if (this.context.state === 'suspended') void this.context.resume().catch(err => this.fail(String(err)));
+    if (this.context.state === 'suspended' || String(this.context.state) === 'interrupted') void this.context.resume().catch(err => this.fail(String(err)));
     return this.context;
   }
   private ensureBuses() {
@@ -407,11 +407,16 @@ export class SurvivorsSessionAudio {
     console.warn('[SURVIVORS audio]', message);
   }
   private decodeAsset(ctx: AudioContext, asset: SurvivorsAudioAsset): Promise<AudioBuffer> {
-    if (!this.buffers.has(asset.uri!)) this.buffers.set(asset.uri!, fetch(asset.uri!).then(r => {
+    const uri=asset.uri!;
+    const cached=this.buffers.get(uri);
+    if(cached)return cached;
+    const request=fetch(uri).then(r => {
       if (!r.ok) throw new Error(`HTTP ${r.status}: ${asset.id}`);
       return r.arrayBuffer();
-    }).then(bytes => ctx.decodeAudioData(bytes)));
-    return this.buffers.get(asset.uri!)!;
+    }).then(bytes => ctx.decodeAudioData(bytes));
+    this.buffers.set(uri,request);
+    void request.catch(()=>{if(this.buffers.get(uri)===request)this.buffers.delete(uri)});
+    return request;
   }
   async preloadApproved(assets: readonly SurvivorsAudioAsset[]): Promise<boolean> {
     if (!assets.length || assets.some(a => a.status !== 'PRODUCTION_APPROVED' || !a.uri || !a.rights || !a.sha256)) return false;

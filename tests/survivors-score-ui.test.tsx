@@ -33,6 +33,8 @@ it('layers evolution over resumed patrol music and holds boss score through secu
   act(()=>root.render(<PatrolSurvivorsGame onExit={()=>{}} />));
   expect(music.mock.calls.at(-1)?.[0].id).toBe('patrol.ready');
   expect(music.mock.invocationCallOrder.at(-1)).toBeGreaterThan(silence.mock.invocationCallOrder.at(-1)!);
+  expect(host.textContent).not.toContain('기존 순찰');
+  expect(host.querySelector('.night-switch button')?.textContent).toContain('음성');
   const musicToggle=[...host.querySelectorAll('button')].find(b=>b.textContent==='배경 음악')!;
   expect(musicToggle.getAttribute('aria-pressed')).toBe('true');
   unlock.mockClear();act(()=>window.dispatchEvent(new Event('pointerdown')));

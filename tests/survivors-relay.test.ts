@@ -26,9 +26,9 @@ describe('Signal Watch night relay', () => {
     }
   });
 
-  it('uses real engine movement and simulation time, freezes on pause and leaves classic untouched', () => {
+  it('uses real engine movement and simulation time, freezes on pause and preserves relay progress on duplicate start', () => {
     const engine = new SurvivorsEngine(createInitialSurvivorsState(), 17);
-    engine.start(true);
+    engine.start();
     const s = engine.state;
     const r = s.relay!;
     Object.assign(s.player, r.stations.aid, {hp: 60});
@@ -44,9 +44,8 @@ describe('Signal Watch night relay', () => {
     expect(s.player.hp).toBe(85);
     expect(s.fieldTactics?.supportCharges).toBe(3);
     expect(r.history).toHaveLength(1);
-    const classic = new SurvivorsEngine(createInitialSurvivorsState(), 17);
-    classic.start();
-    expect(classic.state.relay).toBeUndefined();
+    engine.start();
+    expect(engine.state.relay).toBe(r);
   });
 
   it('requires continuous hold, awards once per wave and grants dash only for a perfect run', () => {
