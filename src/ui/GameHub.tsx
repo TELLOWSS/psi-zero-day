@@ -436,6 +436,7 @@ export function GameHub({ session, onPlay, onNewGame, onDefense, onSurvivors, on
     onPrefetchGuardRemaster={()=>{void loadGuardRemaster();}}
     onPrefetchStory={()=>{void loadPlayableEpisode();}}
     onStory={onPlay}
+    storyState={snapshot.phase==='complete'||snapshot.state?.flags.episode01_completed===true?'complete':snapshot.phase==='start'?'new':'active'}
     restartVisible={snapshot.phase!=='start'||saveHealth==='preserved'}
     onRestart={()=>setModePreview('story')}
     restartLabel={t('story.entry.restartMenu')}

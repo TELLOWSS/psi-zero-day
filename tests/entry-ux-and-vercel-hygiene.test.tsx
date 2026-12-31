@@ -31,7 +31,7 @@ afterEach(() => {
 });
 
 describe('Streamlined one-click game entry UX and Vercel deploy hygiene', () => {
-  it('shows beginner-friendly labels & genre tags on cinematic home for new operators', () => {
+  it('shows beginner-friendly game picker with edition comparison on cinematic home for new operators', () => {
     const session = new EpisodeSession();
     const html = renderToStaticMarkup(
       <GameHub
@@ -43,10 +43,28 @@ describe('Streamlined one-click game entry UX and Vercel deploy hygiene', () => 
       />,
     );
     expect(html).toContain('data-new-operator="true"');
-    expect(html).toContain('해상 방어 디펜스');
-    expect(html).toContain('생존 액션 · 2분 추천');
-    expect(html).toContain('원본');
+    expect(html).toContain('어떤 게임을 해볼까요?');
+    expect(html).toContain('2·5분 빠른 판');
+    expect(html).toContain('3D 해상 방어');
+    expect(html).toContain('50단계 본편');
+    expect(html).toContain('6개 현장 본편');
+    expect(html).toContain('현재판');
+    expect(html).toContain('리마스터');
+    expect(html).toContain('스토리 시작');
     expect(html).not.toContain('NEW OPERATOR');
+  });
+
+  it('shows dynamic Story button labels based on saved storyState', async () => {
+    const { GamePicker } = await import('../src/ui/GamePicker');
+    const base = {
+      status: { veteran: false, guardClears: 0, watchClears: 0, guardMastered: 0, watchMastered: 0, guardUnlocked: false, watchUnlocked: false, lastStageNumber: 0 },
+      brand: '', emblem: '', heroWide: '', heroPortrait: '',
+      onStory: vi.fn(), onGuide: vi.fn(), onPeople: vi.fn(), onJournal: vi.fn(), onManual: vi.fn(), onSong: vi.fn(),
+      audioMuted: false, onToggleAudio: vi.fn(), motionEnabled: true, onToggleMotion: vi.fn(),
+    };
+    expect(renderToStaticMarkup(<GamePicker {...base} storyState="new" />)).toContain('스토리 시작');
+    expect(renderToStaticMarkup(<GamePicker {...base} storyState="active" />)).toContain('스토리 이어하기');
+    expect(renderToStaticMarkup(<GamePicker {...base} storyState="complete" />)).toContain('에피소드 선택');
   });
 
   it('shows a short beginner hint on Signal Watch ShiftBrief when player has no clears yet', () => {

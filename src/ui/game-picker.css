@@ -1,0 +1,101 @@
+/* Keep the seasonal poster while making all five destinations visible together. */
+.rg-home .rg-main[data-picker] .rg-hero{
+  height:auto!important;min-height:clamp(230px,39svh,510px)!important;
+  padding:22px clamp(24px,6vw,110px) 38px!important;align-items:center!important
+}
+.rg-home .rg-main[data-picker] .rg-hero .rg-hero-content{padding:0!important;margin:0!important;gap:4px!important}
+.rg-home .rg-main[data-picker] .rg-hero .rg-hero-name{font-size:clamp(38px,5.2vw,74px)!important;line-height:.99!important;margin:0!important}
+.rg-home .rg-main[data-picker] .rg-hero .rg-hero-name small{font-size:.38em!important;margin:0 0 5px!important}
+.rg-home .rg-main[data-picker] .rg-hero h1{font-size:clamp(19px,2vw,32px)!important;margin:6px 0!important}
+.rg-home .rg-main[data-picker] .rg-hero :is(.rg-hero-micro,.rg-hero-index,.rg-hero-update,.rg-hero-lead){display:none!important}
+.rg-home .rg-main[data-picker] .rg-hero .rg-hero-operations-link{display:inline-flex;gap:12px;color:#c7e8f8;margin-top:4px;padding:4px 0;font-size:14px}
+.rg-home .rg-main[data-picker] .rg-hero .rg-hero-brief{margin:4px 0}
+.rg-home .rg-main[data-picker] .rg-hero .rg-story-keyart{object-position:80% 22%}
+.game-picker{position:relative;isolation:isolate;z-index:2;margin:-31px auto 0;width:min(92%,1430px);color:#f8fcff;scroll-margin-top:76px;text-align:left}
+.game-picker:focus{outline:none}
+.game-picker :is(h2,h3,p){margin:0}
+.pick-heading,.pick-name,.pick-name span,.pick-heading button,.pick-actions{display:flex;align-items:center}
+.pick-heading,.pick-name{justify-content:space-between;gap:5px}
+.pick-heading{margin-bottom:10px}
+.pick-heading h2{font-size:clamp(21px,2vw,31px);letter-spacing:-.04em;text-shadow:0 1px 8px #000}
+.pick-heading button,.pick-next{gap:7px;min-height:40px;border:1px solid #39526a;border-radius:8px;background:#091929;color:#d9eaff;font:inherit;font-size:14px;font-weight:750;padding:6px 12px;cursor:pointer}
+.rg-home .game-picker .rg-mission-grid{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:clamp(10px,1.2vw,22px)!important;margin:0!important;padding:0!important;overflow:visible!important}
+.pick-game{--accent:#82efd9;position:relative;isolation:isolate;min-width:0;display:flex;flex-direction:column;overflow:hidden;background:#0a1a29;border:1px solid #395067;border-radius:15px;box-shadow:0 12px 28px #0003}
+.pick-game[data-game=guard]{--accent:#95ccff}
+.pick-game[data-game=story]{--accent:#ffd493}
+.pick-game>img{width:100%;height:clamp(88px,15svh,188px);object-fit:cover;object-position:50% 38%;mask-image:linear-gradient(#000 62%,transparent)}
+.pick-game[data-game=guard]>img{object-position:50% 55%}
+.pick-copy{position:relative;margin:-14px 0 0;padding:0 clamp(12px,1.3vw,22px);text-shadow:0 1px 6px #000}
+.pick-name h3{font-size:clamp(18px,1.75vw,27px);letter-spacing:-.04em;color:white;line-height:1.25}
+.pick-name span{font-size:clamp(12px,1vw,15px);gap:5px;white-space:nowrap;font-weight:800;color:var(--accent)}
+.pick-copy p{margin:7px 0 0;font-size:clamp(13px,1.04vw,16px);line-height:1.5;color:#d0dcea;word-break:keep-all}
+.pick-actions{margin-top:auto;padding:clamp(12px,1.3vw,22px);gap:9px}
+.rg-home .game-picker .pick-actions button[data-version]{
+ all:unset;box-sizing:border-box;flex:1;display:flex;align-items:center;justify-content:space-between;gap:4px;
+ position:relative;min-width:0;min-height:60px!important;padding:9px clamp(10px,1vw,18px)!important;
+ height:auto!important;background:#172e44;color:white;border:1px solid #47647d;border-radius:9px;cursor:pointer;
+ font:800 clamp(15px,1.18vw,18px)/1.25 inherit;font-family:inherit;font-size:clamp(15px,1.18vw,18px);font-weight:850;line-height:1.25;
+ text-align:left;touch-action:manipulation
+}
+.rg-home .game-picker .pick-actions button[data-version]::before,.rg-home .game-picker .pick-actions button[data-version]::after{content:none}
+.rg-home .game-picker .pick-actions button:is([data-version=remaster],[data-version=story]){background:var(--accent);border-color:var(--accent);color:#061727}
+.pick-actions button small{display:block;margin-top:3px;color:inherit;opacity:.86;font-size:clamp(12px,.92vw,14px);font-weight:650;white-space:nowrap;line-height:1.2}
+.rg-home .game-picker .pick-actions button[data-version]:disabled{opacity:.55;cursor:default}
+.rg-home .game-picker button:enabled:hover{filter:brightness(1.12)}
+.rg-home .game-picker button:enabled:active{transform:scale(.98)}
+.rg-home .game-picker :is(button,summary):focus-visible{outline:3px solid #fff;outline-offset:3px}
+.pick-progress{position:absolute;left:7px;right:7px;bottom:1px;height:2px}
+.pick-progress i{display:block;background:var(--accent);height:100%}
+.pick-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.game-picker .pick-tip{font-size:14px;color:#cbdceb;line-height:1.55;word-break:keep-all;margin:14px 0}
+.pick-tip strong{color:#80ebd2;margin-right:7px}
+.pick-records{border-block:1px solid #304356;margin:16px 0 0}
+.pick-records summary{padding:14px 0;font-size:15px;color:#deedff;font-weight:750;cursor:pointer}
+.pick-records summary span{float:right;color:#a0bad0;font-size:13px}
+.pick-next{align-self:center}
+@media(max-width:1080px){
+ .game-picker{width:96%}
+ .pick-actions{gap:6px;padding:10px}
+ .pick-name svg,.pick-actions svg{display:none}
+ .pick-actions button span{margin:auto;text-align:center}
+ .rg-home .game-picker .pick-actions button[data-version]{padding:7px 5px!important}
+}
+@media(max-width:760px) and (orientation:portrait), (max-width:590px){
+ .rg-home .rg-main[data-picker] .rg-hero{min-height:clamp(155px,25svh,290px)!important;padding:22px 16px!important}
+ .rg-home .rg-main[data-picker] .rg-hero .rg-hero-content{width:100%!important}
+ .rg-home .rg-main[data-picker] .rg-hero .rg-hero-name{font-size:clamp(28px,7vw,44px)!important}
+ .rg-home .rg-main[data-picker] .rg-hero :is(h1,.rg-hero-brief,.rg-hero-operations-link,.rg-hero-eyebrow){display:none!important}
+ .rg-home .rg-main[data-picker] .rg-hero .rg-winter-kicker{font-size:10px;gap:5px}
+ .rg-home .rg-main[data-picker] .rg-hero .rg-story-keyart{object-position:62% 16%;width:100%;height:100%;left:0;right:0}
+ .rg-home .rg-main[data-picker] .rg-hero .rg-hero-shade{background:linear-gradient(90deg,#080e19e8 0%,#080e19bf 32%,#080e1924 64%,transparent 100%),linear-gradient(0deg,#080e19,transparent 42%)}
+ .game-picker{width:calc(100% - 24px);margin-top:-29px}
+ .pick-heading h2{font-size:clamp(17px,5vw,23px)}
+ .pick-heading button{font-size:12px;padding:5px 8px;gap:4px}
+ .rg-home .game-picker .rg-mission-grid{grid-template-columns:1fr!important;gap:9px!important}
+ .pick-game{padding:11px 12px;border-radius:11px}
+ .pick-game>img{position:absolute;inset:0 auto 0 0;width:80px;height:100%;mask-image:linear-gradient(90deg,#000 48%,transparent);z-index:-1}
+ .pick-copy{margin:0 0 0 59px;padding:0}
+ .pick-copy p{font-size:12px;margin:3px 0 8px;line-height:1.38}
+ .pick-actions{padding:0}
+ .rg-home .game-picker .pick-actions button[data-version]{min-height:48px!important;font-size:14px;padding:5px!important}
+ .pick-actions button small{font-size:11px;margin-top:2px}
+ .game-picker .pick-tip{font-size:13px}
+ .pick-records summary span{display:none}
+}
+@media(max-height:560px) and (orientation:landscape) and (min-width:591px){
+ .rg-home .rg-main[data-picker] .rg-hero{min-height:clamp(65px,21svh,115px)!important;padding:8px 3%!important}
+ .rg-home .rg-main[data-picker] .rg-hero .rg-hero-name{font-size:26px!important}
+ .rg-home .rg-main[data-picker] .rg-hero :is(h1,.rg-winter-kicker,.rg-hero-brief,.rg-hero-operations-link,.rg-hero-eyebrow){display:none!important}
+ .game-picker{margin-top:-12px}
+ .pick-heading{margin:0 0 5px}
+ .pick-heading h2{font-size:17px}
+ .pick-heading button{min-height:32px;font-size:12px}
+ .pick-game>img{height:clamp(35px,11vh,70px)}
+ .pick-copy{padding:0 9px;margin-top:-9px}
+ .pick-name h3{font-size:16px}
+ .pick-name span{font-size:11px}
+ .pick-copy p{font-size:12px;line-height:1.35;margin-top:4px}
+ .pick-actions{padding:8px}
+ .rg-home .game-picker .pick-actions button[data-version]{min-height:46px!important;padding:5px!important;font-size:13px}
+ .pick-actions button small{font-size:11px}
+}

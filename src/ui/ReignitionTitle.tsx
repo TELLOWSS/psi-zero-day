@@ -1,4 +1,5 @@
-import guardCopy from '../../content/localization/guard-breakwater-ko.json';
+import {GamePicker} from './GamePicker';
+import words from '../../content/localization/game-picker-ko.json';
 import './guard-remaster/entry.css';
 import {useState,type ReactNode} from 'react';
 import {useDialogFocus} from './useDialogFocus';
@@ -11,6 +12,7 @@ import './reignition-premium.css';
 import './psi-experience-ui.css';
 import './watch-cinematic-entry.css';
 import './zero-day-winter-shift.css';
+import './game-picker.css';
 
 const WINTER_HERO = '/assets/branding/zero-day-winter-shift-ridgeline';
 
@@ -43,6 +45,7 @@ export interface ReignitionTitleProps {
  readonly onWatchRemaster?:()=>void;
  readonly onPrefetchGuardRemaster?:()=>void;
  readonly onPrefetchStory?:()=>void;
+ readonly storyState?:'new'|'active'|'complete';
  readonly onStory:()=>void;
  readonly onGuide:()=>void;
  readonly onPeople:()=>void;
@@ -118,10 +121,6 @@ export function ReignitionTitle(props:ReignitionTitleProps){
  const guardUnlocked=status.guardUnlocked;
  const watchUnlocked=status.watchUnlocked;
  const isNewOperator=!status.veteran&&status.guardClears===0&&status.watchClears===0;
- const guardPercent=Math.max(0,Math.min(100,status.guardClears/6*100));
- const watchPercent=Math.max(0,Math.min(100,status.watchClears/50*100));
- const guardMasterPercent=Math.round(Math.max(0,Math.min(100,status.guardMastered/6*100)));
- const watchMasterPercent=Math.round(Math.max(0,Math.min(100,status.watchMastered/50*100)));
  const mission=resolveHomePrimaryMission(status,Boolean(props.onGuard),Boolean(props.onWatch));
  const nextChallenge=resolveHomeNextChallenge(status,Boolean(props.onGuard),Boolean(props.onWatch));
  const heroGo=mission.mode==='guard'?props.onGuard:mission.mode==='watch'?props.onWatch:undefined;
@@ -131,7 +130,11 @@ export function ReignitionTitle(props:ReignitionTitleProps){
     const url=new URL(window.location.href);url.searchParams.set('home',next);window.history.replaceState(null,'',url.toString());
   }catch{/* browser preferences are optional; selection still works */}
  };
- const scrollToMissions=()=>document.getElementById('reignition-missions')?.scrollIntoView({behavior:props.motionEnabled?'smooth':'auto',block:'start'});
+ const scrollToMissions=()=>{
+  const picker=document.getElementById('reignition-missions');
+  picker?.focus({preventScroll:true});
+  picker?.scrollIntoView?.({behavior:props.motionEnabled?'smooth':'auto',block:'start'});
+ };
  return <main className="rg-home" data-title-layout="REIGNITION_V1" data-reignition-concept={theme}>
   <a className="rg-skip-missions" href="#reignition-missions">게임 선택 바로가기</a>
   <header className="rg-header">
@@ -160,7 +163,7 @@ export function ReignitionTitle(props:ReignitionTitleProps){
     <button type="button" onClick={props.onSong}><span aria-hidden="true">♫</span> OST</button>
     <small>RE:IGNITION / 2026.11</small>
    </nav>
-   <div className="rg-main">
+   <div className="rg-main" data-picker="games">
     <section className="rg-hero" aria-label="PSI 제로데이 엔드게임 메인"
      data-hero-layout={theme==='cinematic'?'mission-deck':undefined}
      data-home-season={winterShift?'winter-shift':undefined}>
@@ -181,68 +184,22 @@ export function ReignitionTitle(props:ReignitionTitleProps){
       {winterShift&&<p className="rg-winter-kicker"><span lang="en">WINTER SHIFT</span><span>겨울 교대</span></p>}
       <h1>{winterShift?'올해의 마지막 교대도, 무사히.':theme==='cinematic'?'오늘도, 무사히.':status.veteran?active.title:'위험을 읽고, 오늘을 지켜라.'}</h1>
       <p className="rg-hero-lead">{winterShift?'눈 내리는 야간 현장. 마지막 한 사람까지, 새해로 돌아간다.':theme==='cinematic'?'사고가 되기 전, 현장의 신호를 읽어라.':active.lead}</p>
-      {isNewOperator&&theme==='cinematic'?<p className="rg-new-operator-hint" data-new-operator="true">
-       <strong>바로 시작 가능</strong> · 설치 없음 · 모바일 최적화 · 아래 버튼 하나면 첫 판 진입
-      </p>:<div className="rg-hero-brief" aria-label="현재 저장된 작전 진행도">
+      {!isNewOperator&&<div className="rg-hero-brief" aria-label="현재 저장된 작전 진행도">
        <span><small>GUARD</small><strong>{status.guardClears}<em>/ 06</em></strong></span>
        <i aria-hidden="true"/>
        <span><small>WATCH</small><strong>{status.watchClears}<em>/ 50</em></strong></span>
        <span className="rg-hero-record-label">{status.veteran?'VETERAN RECORD SYNCED':'NEW OPERATOR'}</span>
       </div>}
-      {theme==='cinematic'?<div className="rg-film-actions">
-       {props.onGuardRemaster&&<button type="button" className="psi-cinematic-entry bt-entry"
-        onPointerEnter={props.onPrefetchGuardRemaster} onFocus={props.onPrefetchGuardRemaster}
-        onClick={props.onGuardRemaster}>
-        <span className="rg-entry-label">{guardCopy.entry}<em className="rg-entry-meta">해상 방어 디펜스 · 1분 시작</em></span>
-        <svg aria-hidden="true" viewBox="0 0 31 15" fill="none"><path d="M1 7.5h28m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.5"/></svg>
-       </button>}
-       {props.onWatchRemaster&&<button type="button" className="psi-cinematic-entry rg-remaster-entry" onClick={props.onWatchRemaster}>
-        <span className="rg-entry-label">시그널 워치 리마스터<em className="rg-entry-meta">생존 액션 · 2분 추천</em></span>
-        <svg aria-hidden="true" viewBox="0 0 31 15" fill="none"><path d="M1 7.5h28m-6-6 6 6-6 6" stroke="currentColor" strokeWidth="1.5"/></svg>
-       </button>}
-       <a className="rg-hero-operations-link" href="#reignition-missions">스토리 · 전체 모드 <span aria-hidden="true">↓</span></a>
-      </div>:<div className="rg-hero-buttons">
-       <button type="button" className="rg-hero-action" onClick={theme==='operations'?scrollToMissions:heroGo} disabled={theme!=='operations'&&!heroGo}><span aria-hidden="true">▷</span> {active.primary}</button>
-       <button type="button" className="rg-hero-alt" onClick={scrollToMissions}>세 모드 보기 <span aria-hidden="true">↓</span></button>
-      </div>}
+      <a className="rg-hero-operations-link" href="#reignition-missions">{words.pick} <span aria-hidden="true">↓</span></a>
      </div>
      <div className="rg-hero-index" aria-hidden="true"><span>001 / VETERAN OPERATIONS</span><b>ZERO DAY</b><span>SURVIVE · SECURE · RETURN</span></div>
     </section>
 
-    <section className="rg-missions" id="reignition-missions" aria-labelledby="rg-missions-title">
-     <div className="rg-missions-heading"><div><small>LIVE MISSIONS / RE:IGNITION</small><h2 id="rg-missions-title">작전 선택</h2></div><span>ENDGAME · 2026.11</span></div>
-     <div className="rg-mission-grid" data-compact-entry="full-card">
-      <button type="button" className="rg-card is-guard" onClick={props.onGuard} disabled={!props.onGuard} aria-label={`시그널 가드 · 6개 중 ${status.guardClears}개 완료 · ${guardUnlocked?"마스터 작전":"일반 작전"} 진입`}>
-       <img src={'/'+DEFENSE_PREMIUM_HERO} alt="" loading="eager" decoding="async"/>
-       <span className="rg-card-screen"/><span className="rg-card-serial" aria-hidden="true">01</span>
-       <span className="rg-card-info"><small>01 / TACTICAL DEFENSE · 원본</small><strong>시그널 가드</strong><em>SIGNAL GUARD</em>
-        <span>6개 현장 완료 후, 더욱 날카로운 마스터 전술전</span>
-        <span className="rg-card-progress" role="progressbar" aria-label="가드 완료 작전" aria-valuemin={0} aria-valuemax={6} aria-valuenow={status.guardClears}><i style={{width:guardPercent+"%"}}/></span>
-        <span className="rg-card-count">CLEAR {status.guardClears} / 06 <em>{guardUnlocked?'MASTER CHALLENGE':'CAMPAIGN'}</em></span>
-        {guardUnlocked?<span className="rg-card-mastery" aria-label={`가드 마스터 3성 ${status.guardMastered}개 / 6개`}><span className="rg-card-mastery-label">MASTER 3★ <strong>{status.guardMastered} / 06</strong></span><span className="rg-card-mastery-track" aria-hidden="true"><i style={{width:guardMasterPercent+'%'}}/></span></span>:null}
-        <b>{mission.mode==='guard'?mission.label:guardUnlocked?'마스터 작전 선택':'작전 시작'} <span aria-hidden="true">↗</span></b></span>
-      </button>
-      <button type="button" className="rg-card is-watch" onClick={props.onWatch} disabled={!props.onWatch} aria-label={`시그널 워치 · 50개 중 ${status.watchClears}개 완료 · ${watchUnlocked?"마스터 작전":"일반 작전"} 진입`}>
-       <img src={SIGNAL_WATCH_KEY_ART} alt="" loading="eager" decoding="async"/>
-       <span className="rg-card-screen"/><span className="rg-card-serial" aria-hidden="true">02</span>
-       <span className="rg-card-info"><small>02 / SURVIVAL ACTION · 원본</small><strong>시그널 워치</strong><em>SIGNAL WATCH</em>
-        <span>50개 스테이지 이후, 변칙 위험과 패턴 대응 보스</span>
-        <span className="rg-card-progress" role="progressbar" aria-label="워치 완료 스테이지" aria-valuemin={0} aria-valuemax={50} aria-valuenow={status.watchClears}><i style={{width:watchPercent+"%"}}/></span>
-        <span className="rg-card-count">CLEAR {status.watchClears} / 50 <em>{watchUnlocked?'MASTER CHALLENGE':'CAMPAIGN'}</em></span>
-        {watchUnlocked?<span className="rg-card-mastery" aria-label={`워치 마스터 3성 ${status.watchMastered}개 / 50개`}><span className="rg-card-mastery-label">MASTER 3★ <strong>{status.watchMastered} / 50</strong></span><span className="rg-card-mastery-track" aria-hidden="true"><i style={{width:watchMasterPercent+'%'}}/></span></span>:null}
-        <b>{mission.mode==='watch'?mission.label:watchUnlocked?'마스터 작전 선택':'스테이지 선택'} <span aria-hidden="true">↗</span></b></span>
-      </button>
-      <button type="button" className="rg-card is-story rg-story-button"
-       onPointerEnter={props.onPrefetchStory} onFocus={props.onPrefetchStory}
-       onClick={props.onStory} aria-label="스토리 모드 진입">
-       <img src="/assets/episode01/cg/gate-dawn.webp" alt="" loading="eager" decoding="async"/>
-       <span className="rg-card-screen"/><span className="rg-card-serial" aria-hidden="true">03</span>
-       <span className="rg-card-info"><small>03 / STORY CAMPAIGN · 5분</small><strong>스토리 모드</strong><em>STORY / EPISODE</em>
-        <span>선택으로 바꾸는 현장 드라마 · 안전관리자의 첫 교대</span>
-        <b>스토리 시작 · 이어하기 <span aria-hidden="true">↗</span></b></span>
-      </button>
-     </div>
-     <aside className="rg-command-status" aria-label="실제 클리어 기록 기반 도전 현황">
+    <section className="game-picker" id="reignition-missions" tabIndex={-1} aria-labelledby="rg-missions-title">
+     <GamePicker {...props}/>
+     <details className="pick-records">
+      <summary>{words.progress}<span>{status.guardClears} / 6　·　{status.watchClears} / 50</span></summary>
+      <aside className="rg-command-status" aria-label="실제 클리어 기록 기반 도전 현황">
       <div className="rg-command-heading"><span className="rg-led" aria-hidden="true"/><strong>VETERAN RECORD</strong><small>저장기록 연동</small></div>
       <div className="rg-stats">
        <div><span>GUARD CLEAR</span><strong>{status.guardClears}<small>/6</small></strong><progress max={6} value={status.guardClears} aria-label="가드 작전 클리어 수"/><small>{guardUnlocked?'마스터 ★★★ '+status.guardMastered+'/6':'6개 작전 완료 시 마스터 해금'}</small></div>
@@ -254,7 +211,9 @@ export function ReignitionTitle(props:ReignitionTitleProps){
        <span className="rg-next-description">{nextChallenge.detail}</span>
       </div>
       <p>{status.veteran?'기존 완료 기록은 유지됩니다. 마스터 기록과 새로운 도전 현황은 저장 데이터에 따라 표시됩니다.':'기존 작전을 완료하면 각 모드의 마스터 난이도가 열립니다.'}</p>
+      {heroGo&&<button className="pick-next" type="button" onClick={heroGo}>{mission.mode==='guard'?words.guard:words.watch} · {mission.label} →</button>}
      </aside>
+     </details>
     </section>
     <section className="rg-shortcuts" aria-label="기록과 현장 안내">
      <button type="button" onClick={props.onJournal}><span>▤</span><strong>기록·성취</strong><small>PROGRESS / ARCHIVE</small></button>
