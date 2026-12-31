@@ -1,3 +1,4 @@
+import {decorate,readService,type Service,type Medal} from './watch-trials';
 import {operators,difficulties,type Difficulty,type Operator} from './watch-campaign';
 import {missions,type Mission} from './watch-route';
 import type {WestGate} from './watch-remaster';
@@ -8,11 +9,12 @@ export const branches=['drive','guard'] as const;
 export const options=['cell','kit','scan'] as const;
 export type Branch=typeof branches[number];
 export type Option=typeof options[number];
-export type Pilot={xp:number;tier:number;path?:Branch;option?:Option;relic?:Mission};
+export type Pilot={xp:number;tier:number;path?:Branch;option?:Option;relic?:Mission;set?:SetKey};
 export type Entry={score:number;operator:Operator;seconds:number;day:number};
 export type Board={best:number;rows:Entry[]};
 type Period={key:number;value:number};
 export type Career={
+  service:Service;
   pilots:Record<Operator,Pilot>;scrap:number;unlocked:Mission[];
   boards:Record<string,Board>;day:Period;week:Period;
 };
@@ -49,7 +51,7 @@ export function readCareer(value?:unknown):Career{
     boards[k]={best:Math.max(count(raw.best),rows[0]?.score??0),rows};
   }
   const period=(p?:Period)=>({key:count(p?.key,100000),value:count(p?.value)});
-  return {pilots,unlocked,boards,scrap:count(data.scrap),day:period(data.day),week:period(data.week)};
+  return {pilots,unlocked,service:readService(data.service),boards,scrap:count(data.scrap),day:period(data.day),week:period(data.week)};
 }
 
 // Historical scores have no operator, time or date. Keep the best, never invent a ranked run.
@@ -60,12 +62,15 @@ export function inheritClear(c:Career,id:Mission,d:Difficulty,mode:RecordMode,sc
   c.boards[k]={best:Math.max(count(score),old?.best??0),rows:old?.rows??[]};
 }
 
-export type Change={type:'path';value:Branch}|{type:'option';value:Option}|
+export type Change={type:'title';value?:Medal}|{type:'path';value:Branch}|{type:'option';value:Option}|
   {type:'upgrade'}|{type:'relic';value?:Mission};
 export function change(c:Career,id:Operator,action:Change):Career{
   const p={...c.pilots[id]};
   let scrap=c.scrap;
   switch(action.type){
+    case 'title':
+      if(action.value&&!c.service.earned.includes(action.value))return c;
+      return {...c,service:{...c.service,title:action.value}};
     case 'path':
       if(level(p)<2||!branches.includes(action.value))return c;
       p.path=action.value;break;
@@ -90,9 +95,41 @@ export const relicStats={
   demolition:[10,3,0],offshore:[5,5,4],rail:[0,5,9],solar:[0,0,12],
   wind:[4,11,0],cryo:[12,0,0],forge:[0,16,0],dam:[7,3,3]
 } as const satisfies Record<Mission,readonly [number,number,number]>;
+const pairs=[
+  ['harbor','tunnel','hull'],['tower','plant','focus'],['demolition','offshore','shield'],
+  ['rail','solar','pulse'],['wind','cryo','step'],['forge','dam','engine']
+] as const;
+type SetKey=typeof pairs[number][2];
+export function link(c:Career,id:Mission){
+  const [a,b,key]=pairs.find(([a,b])=>a===id||b===id)!;
+  return {key,other:a===id?b:a,ready:c.unlocked.includes(a)&&c.unlocked.includes(b)};
+}
+export function deployed(c:Career,id:Operator):Pilot{
+  const p=c.pilots[id],pair=p.relic&&link(c,p.relic);
+  return {...p,set:pair?.ready?pair.key:undefined};
+}
+export const awakened=(p:Pilot)=>!!p.path&&level(p)>=5;
+export function awaken(g:WestGate){
+  if(!awakened(g.pilot))return;
+  switch(g.operator){
+    case 'player':g.guard=1;g.charge=100;break;
+    case 'kang_taesik':g.player.hp=Math.min(g.maxHP,g.player.hp+25);g.guard=1;break;
+    case 'yoon_sungho':
+      for(const d of g.drones)if(!(d.heavy&&g.shields)&&Math.hypot(d.x-g.player.x,d.z-g.player.z)<=10){
+        d.hp-=12;d.hit=.35;g.cue('beam',d,g.player);
+      }
+      break;
+    case 'lee_jaehoon':g.counter.accelerate(g.time+6);break;
+    case 'lim_junho':g.skillTime+=2;g.immune=Math.max(g.immune,2);break;
+    case 'safety_monitor':
+      for(const d of g.drones)if(!d.heavy){d.frozen=3;d.aim=undefined}
+      g.weak+=3;break;
+  }
+}
 export function bonuses(p:Pilot){
   const [hp,pulse,focus]=p.relic?relicStats[p.relic]:[0,0,0];
-  return {hp,pulse:pulse+p.tier*5,focus:focus+(level(p)>=6?5:0),cooldown:15-p.tier};
+  return {hp:hp+(p.set==='hull'?12:0),pulse:pulse+p.tier*5+(p.set==='pulse'?25:0),
+    focus:focus+(level(p)>=6?5:0)+(p.set==='focus'?15:0),cooldown:15-p.tier-(p.set==='engine'?3:0)};
 }
 
 // Two mutually exclusive branches. Level 4 extends the selected trigger.
@@ -138,15 +175,18 @@ export function challengeFor(c:Career,period:'day'|'week',day:number){
   const [goal,need]=cycle[key%cycle.length]!;
   return {key,goal,need,value:old.key===key?Math.min(need,old.value):0,reward:short?2:7};
 }
-export type Payout={xp:number;scrap:number;unlock?:Mission;rank:number;record:boolean;day:boolean;week:boolean;levelUp:boolean};
+export type Payout={medals:Medal[];xp:number;scrap:number;unlock?:Mission;rank:number;record:boolean;day:boolean;week:boolean;levelUp:boolean};
 export function settleCareer(old:Career,g:WestGate,day:number){
   if(g.status==='active'||g.payout)return;
   const c=readCareer(old),p=c.pilots[g.operator],before=level(p),clear=g.status==='clear';
-  const xp=(clear?(g.shift?175:100):0)+Math.min(50,g.kills*2)+25*g.tactics.completed;
-  const reward:Payout={xp,scrap:(clear?(g.shift?5:3):0)+g.tactics.completed,
+  const trial=g.trial;
+  const base=trial?Math.min(200,trial.progress*8)+(trial.fulfilled?50:0):clear?(g.shift?175:100):0;
+  const scrap=trial?Math.min(10,trial.progress)+(trial.paid?5:0):clear?(g.shift?5:3):0;
+  const xp=base+Math.min(50,g.kills*2)+25*g.tactics.completed;
+  const reward:Payout={xp,medals:decorate(c.service,g),scrap:scrap+g.tactics.completed,
     rank:0,record:false,day:false,week:false,levelUp:false};
   p.xp=count(p.xp+xp);reward.levelUp=level(p)>before;
-  const earned={clear:Number(clear),kills:g.kills,calls:g.tactics.completed,evade:g.counter.count};
+  const earned={clear:Number(trial?.fulfilled??clear),kills:g.kills,calls:g.tactics.completed,evade:g.counter.count};
   for(const period of ['day','week'] as const){
     const q=challengeFor(c,period,day);
     const value=Math.min(q.need,q.value+earned[q.goal]);
@@ -154,7 +194,7 @@ export function settleCareer(old:Career,g:WestGate,day:number){
     c[period]={key:q.key,value};
   }
   c.scrap=count(c.scrap+reward.scrap);
-  if(clear){
+  if(clear&&!trial){
     if(!c.unlocked.includes(g.mission)){c.unlocked.push(g.mission);reward.unlock=g.mission}
     const key=boardKey(g.mission,g.difficulty,runMode(g)),board=c.boards[key]??{best:0,rows:[]};
     const entry={operator:g.operator,score:g.score,seconds:Math.max(1,Math.ceil(g.time)),day};

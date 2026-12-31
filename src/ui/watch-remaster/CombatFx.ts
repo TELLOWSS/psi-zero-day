@@ -1,3 +1,5 @@
+import {awakened} from '../../engine/watch-career';
+import {sealRadius} from '../../engine/watch-trials';
 import {secureRadius} from '../../engine/watch-tactics';
 import * as T from 'three';
 import type {WestGate} from '../../engine/watch-remaster';
@@ -85,7 +87,15 @@ export function combatFx(scene:T.Object3D,reduced:boolean){
     }else if(reveal!==undefined&&b){
       if(reveal>.32&&reveal<.96)blast(b.x,b.z,(reveal-.32)/.64,2,wind,low,true);
     }else{
-      const a=g.tactics;
+      const a=g.tactics,seal=g.trial?.seal;
+      if(seal){
+        tint.setHex(0xffcb59);
+        put(rings,seal.x,.09,seal.z,sealRadius,1,sealRadius);
+        for(let i=0;i<6;i++){
+          const angle=i*Math.PI/3+(reduced?0:t);
+          put(shards,seal.x+Math.cos(angle)*sealRadius,.36,seal.z+Math.sin(angle)*sealRadius,.065,.62,.065);
+        }
+      }
       if(a.state==='active'&&a.order==='secure'){
         const {x,z}=a.point;
         tint.setHex(0x20ffe2);
@@ -146,6 +156,10 @@ export function combatFx(scene:T.Object3D,reduced:boolean){
         const slam=op==='yoon_sungho',rapid=op==='lee_jaehoon';
         const r=slam?7:scan?2.1:1.28;
         put(rings,p.x,.12,p.z,r,1,r);
+        if(awakened(g.pilot)){
+          const outer=slam?10:r+.52+.11*Math.cos(phase*4);
+          put(rings,p.x,.29,p.z,outer,1,outer);
+        }
         if(!reduced)for(let i=0;i<24;i++){
           const a=i*Math.PI/12+phase*(rapid?5:scan?2:.65);
           const y=guard?1+Math.sin(a*3+phase*3)*.41:rapid?1.6:scan?.22:.48;

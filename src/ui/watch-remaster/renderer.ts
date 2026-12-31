@@ -7,8 +7,9 @@ import {berthMist} from './HarborDepth';
 import {createHarborLens,harborBudget,harborShot} from './HarborLens';
 import {getGraphicsMode} from '../survivors-graphics-settings';
 import {counterFx} from './CounterFx';
-import {districtView} from './DistrictView';
-import {outer,isOuter,type Mission} from '../../engine/watch-route';
+import {Parts as TrialParts} from './parts';
+import {districtTool,districtView} from './DistrictView';
+import {outer,isOuter,terrain,missionNo,type Mission} from '../../engine/watch-route';
 import {fieldFx} from './FieldFx';
 import {CameraRig,type CameraMode} from './camera';
 import {chassis,lights} from './HarborMachines';
@@ -107,7 +108,8 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   backdrop.delete(consoleUnit);
   const field=fieldFx(scene,site),guide=wayfinder(scene);
   const shiftView=shiftEffects(scene,reduced),counterView=counterFx(scene,reduced);
-  const rig=machine(site),hardware=equipment(scene);
+  let rig=machine(site);
+  const hardware=equipment(scene);
   const extra=district?districtView(scene,district,rig.arm):undefined;
   const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.61);
   const friendGlow=glow(ice,1),small=drone();
@@ -136,8 +138,8 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     return {model,path,tether,disk:shadow(heavy?5:2.2),lamp:glow(red,heavy?4:1.6),mark:flat(new T.RingGeometry(.95,1,32),red,.64)};
   });
   const spin=rotors(scene),vehicles=[buddy,...enemies.slice(0,maxEscorts).map(o=>o.model)];
-  const heavyParts=rig.group.children.filter((o):o is T.Mesh<T.BufferGeometry,T.Material>=>o instanceof T.Mesh);
-  for(const part of heavyParts)part.material.transparent=true;
+  const plates=(model:T.Group)=>model.children.filter((o):o is T.Mesh<T.BufferGeometry,T.Material>=>o instanceof T.Mesh);
+  let heavyParts=plates(rig.group);
   function zone(color:number){
     const group=new T.Group(),beacon=new Parts();
     scene.add(group);
@@ -193,7 +195,38 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const arena=new T.Group(),wreck=new T.Group(),vfx=new T.Group();
   arena.add(...scene.children.filter(o=>!backdrop.has(o)));
   scene.add(arena,wreck,vfx);
-  const finish=wreckShot(wreck,rig.group,compact);
+  // Keep one matching wreck per chassis. Even endless rotations reuse the same pool.
+  function chassisView(model:typeof rig){
+    const debris=new T.Group();wreck.add(debris);
+    return {model,debris,finish:wreckShot(debris,model.group,compact)};
+  }
+  const home=chassisView(rig),pool=new Map<string,typeof home>();
+  let active=home;
+  function commanderView(g:WestGate){
+    const id=g.trial?.commander??mission,hidden=g.trial?.format==='secret';
+    const key=hidden?'hidden':id;
+    let chosen=!hidden&&id===mission?home:pool.get(key);
+    if(!chosen){
+      const model=machine(terrain(id));
+      if(isOuter(id))districtTool(id,model.arm);
+      if(hidden){
+        const mask=new TrialParts(),lights=new TrialParts(),n=missionNo(id);
+        for(const side of [-1,1])for(let j=0;j<3+n%3;j++){
+          const x=side*(.58+.17*j),y=.53+.05*j,h=.52+.38*Math.cos(j+n);
+          mask.plate(x,y,-.48,.16,h,.43,0x20153b,.45,0,-side*.55);
+          lights.box(x+side*h*.23,y+h*.42,-.39,.13,.07,.28,0xff4da7,.45,0,-side*.55);
+        }
+        mask.build(model.group);lights.build(model.group,true);
+      }
+      finishModels([model.group],alloy);
+      arena.add(model.group);chosen=chassisView(model);pool.set(key,chosen);
+    }
+    if(active===chosen)return;
+    active.debris.visible=false;rig.group.visible=false;
+    active=chosen;active.debris.visible=true;rig=chosen.model;
+    enemies[maxEscorts]!.model=rig.group;heavyParts=plates(rig.group);
+    for(const part of heavyParts)part.material.transparent=true;
+  }
   const updateCombat=combatFx(vfx,reduced);
   function draw(focus?:number){
     if(lens&&focus!==undefined&&scale>.8)lens.draw(scene,camera,focus);
@@ -213,6 +246,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     }
     const low=scale<=.8||quality==='smooth';
     const {wind,water}=updateWeather(g,t,dt,brief,low||!!cut||(reveal!==undefined&&reveal<.76));
+    if(g.boss||cut?.kind==='finish')commanderView(g);
     arena.visible=!cut;
     wreck.visible=cut?.kind==='finish';
     vfx.visible=cut?.kind!=='report';
@@ -227,7 +261,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         rim.position.set(x,1,z+1);rim.intensity=4+flash*17;
         dock.update(t,x,z,flash,water,!low);
         updateCombat(g,wind,low,undefined,cut);
-        draw(finish(g,camera,cut.origin,u));
+        draw(active.finish(g,camera,cut.origin,u));
       }else{
         const portrait={clear:g.status==='clear',progress:T.MathUtils.smoothstep(u,0,.85)};
         keyLight.intensity=portrait.clear?2.27:1.06;
@@ -367,7 +401,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     if(boss){
       const turn=reduced?0:t*(g.secondPhase?7:4);
       const {charge,punch}=attackBeat(g);
-      driveTool(rig.arm,mission,turn,reduced?0:charge,reduced?0:punch,g.broken);
+      driveTool(rig.arm,g.trial?.commander??mission,turn,reduced?0:charge,reduced?0:punch,g.broken);
       if(!reduced){
         rig.group.rotation.x+=.14*charge-.31*punch;
         rig.group.rotation.z+=g.broken?.12*g.partSide:0;

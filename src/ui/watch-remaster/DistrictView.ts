@@ -62,17 +62,7 @@ export function districtView(scene:T.Scene,id:Outer,arm:T.Group){
     }
     b.build(hub);
   }
-  const kit=new Parts(),trim=new Parts();
-  for(const s of [-1,1]){
-    if(id==='rail')kit.box(s*.57,.28,.64,.24,.44,1.81,white);
-    if(id==='solar')kit.box(s*1.22,.23,0,1.61,.15,1.1,0x1d5097,0,.38*s);
-    if(id==='wind')kit.box(s*1.3,.7,0,2,.1,.33,white);
-    if(id==='cryo')kit.tube(s*.8,.44,0,.28,.36,1.35,white);
-    if(id==='forge')kit.tube(s*1.12,0,.65,.44,.44,1.04,dark,Math.PI/2);
-    if(id==='dam')kit.box(s*.96,.18,.58,.55,.92,.24,steel,0,.4*s);
-    trim.box(s*.66,.66,.45,.37,.093,.22,color);
-  }
-  kit.build(arm);trim.build(arm,true);
+  districtTool(id,arm);
   // The same oriented bounds drive collision and floor markings.
   const bands=Array.from({length:2},()=>{
     const plane=new T.Mesh(new T.PlaneGeometry(2,2),new T.ShaderMaterial({
@@ -103,4 +93,19 @@ export function districtView(scene:T.Scene,id:Outer,arm:T.Group){
       plane.material.uniforms.progress!.value=1-(front.until-g.time)/front.duration;
     });
   };
+}
+
+export function districtTool(id:Outer,arm:T.Group){
+  const color=districts[id].color;
+  const kit=new Parts(),trim=new Parts();
+  for(const s of [-1,1]){
+    if(id==='rail')kit.box(s*.57,.28,.64,.24,.44,1.81,white);
+    if(id==='solar')kit.box(s*1.22,.23,0,1.61,.15,1.1,0x1d5097,0,.38*s);
+    if(id==='wind')kit.box(s*1.3,.7,0,2,.1,.33,white);
+    if(id==='cryo')kit.tube(s*.8,.44,0,.28,.36,1.35,white);
+    if(id==='forge')kit.tube(s*1.12,0,.65,.44,.44,1.04,dark,Math.PI/2);
+    if(id==='dam')kit.box(s*.96,.18,.58,.55,.92,.24,steel,0,.4*s);
+    trim.box(s*.66,.66,.45,.37,.093,.22,color);
+  }
+  kit.build(arm);trim.build(arm,true);
 }

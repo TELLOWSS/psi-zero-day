@@ -1,4 +1,5 @@
-import {bonuses,technique,type Pilot,type Payout} from './watch-career';
+import {Trial,type Dispatch} from './watch-trials';
+import {awaken,bonuses,technique,type Pilot,type Payout} from './watch-career';
 import {Tactics} from './watch-tactics';
 import {Counter} from './watch-counter';
 import {Machinery,districtRelays,isOuter,type Mission} from './watch-route';
@@ -36,6 +37,7 @@ const position=(p:Point)=>({x:p.x,z:p.z});
 
 export class WestGate {
   readonly site:Site;
+  readonly trial?:Trial;
   readonly tactics:Tactics;
   payout?:Payout;
   readonly moduleCooldown:number;
@@ -68,8 +70,8 @@ export class WestGate {
   readonly operator:Loadout['operator'];
   readonly difficulty:Loadout['difficulty'];
   get rules(){return challenge[this.difficulty]}
-  get limit(){return this.shift?.limit??totalTime}
-  get bossCapacity(){return this.shift?.bossMax||this.heavyHP}
+  get limit(){return this.trial?.limit??this.shift?.limit??totalTime}
+  get bossCapacity(){return this.trial?.capacity||this.shift?.bossMax||this.heavyHP}
   get dodgePeriod(){
     if(this.shift)return Math.max(.65,this.shift.dashPeriod*(this.operator==='lim_junho'?2/dashPeriod:1));
     return this.operator==='lim_junho'?2:dashPeriod}
@@ -99,7 +101,7 @@ export class WestGate {
   }
   get research(){return this.final?rank(this.book,this.final):0}
   get support(){return this.book.support}
-  get trace(){return !this.machinery&&!this.shift&&!this.found&&this.wave>=1&&!this.book.signals.includes(this.site)&&this.objective!=='exit'}
+  get trace(){return !this.trial&&!this.machinery&&!this.shift&&!this.found&&this.wave>=1&&!this.book.signals.includes(this.site)&&this.objective!=='exit'}
   get lockdown(){return this.finale&&(this.crises<6||!!this.zone)}
   get scrambled(){return this.zone?.site==='tunnel'&&inside(this.zone,this.player)&&!this.loot.includes('scanner')}
   get halted(){return this.operator==='player'&&this.skillTime>0}
@@ -125,7 +127,7 @@ export class WestGate {
         break;
       case 'lee_jaehoon':this.shot=0;break;
     }
-    technique(this,'drive');
+    technique(this,'drive');awaken(this);
   }
   private supportCheck(){
     if(!this.support||this.assisted)return;
@@ -181,7 +183,7 @@ export class WestGate {
     if(a.site==='plant')this.harm(7);
     if(a.site==='demolition')p.z=bound(p.z-force*4*a.dir,dock.z);
   }
-  constructor(site:Site='harbor',seed=1,records:Records={},loadout:Loadout=defaultLoadout,book:Legacy=readLegacy(),finale=false,readonly shift?:Shift,readonly mission:Mission=site, readonly pilot:Pilot={xp:0,tier:0}){
+  constructor(site:Site='harbor',seed=1,records:Records={},loadout:Loadout=defaultLoadout,book:Legacy=readLegacy(),finale=false,readonly shift?:Shift,readonly mission:Mission=site, readonly pilot:Pilot={xp:0,tier:0},dispatch?:Dispatch){
     this.book=book;this.finale=finale&&finaleOpen(book,records);
     this.partSide=seed%2?1:-1;
     this.beacon={x:(seed%2?1:-1)*8,z:seed%3?7:-7};
@@ -189,20 +191,23 @@ export class WestGate {
     this.difficulty=loadout.difficulty;
     this.site=site;this.index=sites.indexOf(site);
     this.tactics=new Tactics(mission,seed,!!shift);
+    if(dispatch&&!shift&&!finale)this.trial=new Trial(dispatch,mission,seed);
     this.seed=seed;this.counter=new Counter(seed);this.operation=new FieldAction(site,seed);
     if(shift&&!isOuter(mission)&&site!=='harbor')this.expedition=new ExpeditionRoute(site);
     const start=mastery(records),boost=bonuses(pilot);
     this.moduleCooldown=boost.cooldown;
+    if(pilot.set==='shield')this.guard=1;
     this.skill+=boost.focus;
     this.player.hp=this.maxHP=start.health+boost.hp+(this.operator==='kang_taesik'?30:0);
     this.charge=Math.min(100,start.charge+boost.pulse);
+    if(this.trial?.seal)this.charge=100;
     this.heavyHP=Math.round((bossHp+this.index*14)*this.rules.boss);
     this.spawn*=this.rules.interval;
     const mirror=this.index>0&&seed%2?-1:1;
     this.route=(isOuter(mission)?districtRelays[mission]:patterns[this.index]!).map(([x,z])=>({x:x*mirror,z}));
     this.worker.x=seed%2?-9:9;
     this.panel.x=-this.worker.x;
-    if(isOuter(mission)){
+    if(isOuter(mission)&&!this.trial){
       this.machinery=new Machinery(mission,seed);
       this.machinery.setup(this);
     }
@@ -210,8 +215,8 @@ export class WestGate {
   get stars(){return this.status==='clear'?1+Number(this.rescue==='safe')+Number(this.switched):0}
   get combo(){return evolution(this.loot)}
   get secondPhase(){return !!this.boss&&this.boss.hp<=this.bossCapacity/2}
-  get showWorker(){return (this.shift?this.expedition?this.expedition.complete:this.time>=6:this.wave>0)&&this.rescue!=='safe'&&this.objective!=='exit' }
-  get showPanel(){return !this.expedition&&(this.shift?this.time>=78:this.wave>=2)&&!this.switched&&this.objective!=='exit'}
+  get showWorker(){return !this.trial&&(this.shift?this.expedition?this.expedition.complete:this.time>=6:this.wave>0)&&this.rescue!=='safe'&&this.objective!=='exit' }
+  get showPanel(){return !this.trial&&!this.expedition&&(this.shift?this.time>=78:this.wave>=2)&&!this.switched&&this.objective!=='exit'}
   get hazardActive(){return !this.switched&&this.hazard>0}
   equip(item:Gear){
     if(!this.choices.includes(item)||this.status!=='active')return false;
@@ -261,6 +266,7 @@ export class WestGate {
   get boss(){return this.drones.find(d=>d.heavy)}
   get shields(){return this.drones.reduce((n,d)=>n+Number(!!d.relayGuard&&d.hp>0),0)}
   get objective(){
+    if(this.trial)return this.boss?'boss':'sweep';
     if(this.shift)return this.boss?'boss':this.shift.won&&this.switched&&this.rescue==='safe'&&(!this.expedition||this.expedition.complete)?'exit':'sweep';
     if(this.wave<3)return this.time<this.nextWave?'sweep':'relay';
     return this.boss?'boss':this.lockdown?'sweep':'exit';
@@ -270,6 +276,7 @@ export class WestGate {
     return this.boss?[this.boss]:this.objective==='exit'?[gate]:[];
   }
   get score(){
+    if(this.trial)return this.trial.score(this);
     if(this.shift)return Math.round(this.rules.reward*(this.counter.points+this.operation.bonus+this.kills*10+this.shift.sorties.points+this.shift.arsenal.recovered*350+this.shift.stops*500+this.shift.peak*5+this.shift.deflected*100+
       (this.status==='clear'?2000+Math.ceil(this.limit-this.time)*15+this.player.hp*4:0)));
     const objectives=this.linkBonus+this.wave*500+(this.rescue==='safe'?600:0)+(this.switched?400:0);
@@ -470,7 +477,7 @@ export class WestGate {
     const base=this.machinery?.spec.moves[this.pattern%3]??bossPattern(this.site,this.difficulty,this.pattern,this.seed,phase);
     const original=this.shift?.final&&this.difficulty!=='story'&&this.pattern%(this.difficulty==='extreme'?2:this.intense?4:5)===1?
       (center.moving?'trail':'fan'):base;
-    const move=this.tactics.pattern(this,original);
+    const move=this.trial?.attack(this)??this.tactics.pattern(this,original);
     this.attackName=move;
     const angle=this.index*Math.PI/6+this.pattern++*Math.PI/2;
     const duration=phase?1.05:1.29;
@@ -549,13 +556,14 @@ export class WestGate {
     }
   }
   private standardCombat(dt:number,p:Point,protectedBoss?:Flyer){
-    if(!this.halted)this.spawn-=dt;
-    if(this.spawn<=0&&this.objective!=='exit'){
-      this.spawn=(this.boss?4.4:2.6-this.wave*.31)*this.rules.interval;
-      this.deploy();
+    if(!this.trial){
+      if(!this.halted)this.spawn-=dt;
+      if(this.spawn<=0&&this.objective!=='exit'){
+        this.spawn=(this.boss?4.4:2.6-this.wave*.31)*this.rules.interval;
+        this.deploy();
+      }
+      this.crossfire(dt);
     }
-    this.crossfire(dt);
-
     const rapid=this.skillTime>0&&this.operator==='lee_jaehoon';
     this.shot-=dt*(rapid?2:1)*this.counter.speed(this.time);
     const range=this.scrambled?5:this.loot.includes('scanner')?12:this.site==='tunnel'&&this.hazardActive?5.6:8.8;
@@ -601,7 +609,7 @@ export class WestGate {
     if(edges&&input.repair)this.shift?.repair(this);
     this.weak=Math.max(0,this.weak-dt);
     this.effects=this.effects.filter(e=>this.time-e.time<1);
-    this.dash=Math.max(0,this.dash-dt);
+    this.dash=Math.max(0,this.dash-dt*(this.pilot.set==='step'&&this.dash<=this.dodgePeriod-.16?1.2:1));
     if(this.operator==='lim_junho'&&this.skillTime>0&&this.dash<this.dodgePeriod-.55)this.dash=0;
     this.immune=Math.max(0,this.immune-dt);
     const len=Math.hypot(input.x,input.z);
@@ -631,10 +639,10 @@ export class WestGate {
     const speed=this.dash>this.dodgePeriod-.16?19:p.moving?walk:0;
     p.x=bound(p.x+this.direction.x*speed*dt,dock.x);
     p.z=bound(p.z+this.direction.z*speed*dt,dock.z);
-    this.siteEvent(dt);this.field(dt);
+    if(!this.trial){this.siteEvent(dt);this.field(dt)}
     if(this.objective==='relay')this.relay(dt);
     const cap=this.shift?.ranks.capacitor??0;
-    this.charge=Math.min(100,this.charge+dt*(this.loot.includes('capacitor')?7:4+cap*2));
+    this.charge=Math.min(100,this.charge+dt*(this.trial?.contract==='whiteout'?.6:1)*(this.loot.includes('capacitor')?7:4+cap*2));
     const pulse=edges&&input.pulse&&this.charge>=100;
     if(pulse){
       this.cue('pulse',p);this.charge=0;
@@ -667,15 +675,18 @@ export class WestGate {
       this.cue('trace',p);
       if(this.expedition.complete){this.switched=true;this.cue('switch',p)}
     }
+    this.trial?.advance(this,dt,pulse);
     if(this.shift){
       this.crossfire(dt);
       this.shift.tick(this,dt);
       applyExpeditionSupport(this,evadeStarted);
     }else this.standardCombat(dt,p,protectedBoss);
-    const waiting=!!this.operation.pad;
-    this.operation.tick(this,dt);
-    if(!waiting&&this.operation.pad)this.ambush(this.operation.pad);
-    this.intercept();
+    if(!this.trial){
+      const waiting=!!this.operation.pad;
+      this.operation.tick(this,dt);
+      if(!waiting&&this.operation.pad)this.ambush(this.operation.pad);
+      this.intercept();
+    }
     this.counter.tick(this,dt);
     this.tactics.coordinate(this,dt,point=>this.warn(point,1.42,1.35,'mortar'));
     for(const d of this.drones){
@@ -710,6 +721,7 @@ export class WestGate {
     this.tactics.tick(this,dt);
     if(!p.hp)this.status='down';
     else if(this.time>=this.limit)this.status='timeout';
+    else if(this.trial)this.trial.resolve(this);
     else if(this.objective==='exit'&&distance(p,gate)<=radius){
       // Resolve the escort after combat and only on a successful extraction.
       if(this.rescue==='escort')this.rescue='safe';

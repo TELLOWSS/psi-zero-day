@@ -1,6 +1,7 @@
+import x from '../../../content/localization/watch-trials-ko.json';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,Check,ChevronLeft,ChevronRight,ChevronsUp,LockKeyhole,Package,Rotate3D,Trophy} from 'lucide-react';
-import {level,bonuses,branches,options,prices,milestones,relicStats,dayKST,challengeFor,
+import {link,awakened,level,bonuses,branches,options,prices,milestones,relicStats,dayKST,challengeFor,
   boardKey,modes,runMode,type Pilot,type RecordMode,type Career,type Change} from '../../engine/watch-career';
 import {operators,difficulties,type Operator,type Loadout,type Difficulty} from '../../engine/watch-campaign';
 import {missions,type Mission} from '../../engine/watch-route';
@@ -57,6 +58,7 @@ function Training({id,p,edit}:{id:Operator;p:Pilot;edit:Edit}){
         <em data-lit={lv>=4&&p.path===key}>Lv.4　{key==='drive'?c.drivePlus:c.guardPlus}</em>
       </button>)}
     </div>
+    <div className="lc-line" data-lit={awakened(p)}>Lv.5　{x.skills[id][0]} · {awakened(p)?x.skills[id][1]:x.evolve}</div>
     <div className="lc-line" data-lit={lv>=6}><ChevronsUp size={16}/> Lv.6　{c.expert}</div>
     <p>{c.grow}</p>
   </>;
@@ -78,12 +80,14 @@ function Equipment({id,p,scrap,edit}:{id:Operator;p:Pilot;scrap:number;edit:Edit
 }
 function Relics({id,view,p,profile,edit}:{id:Mission;view:(m:Mission)=>void;p:Pilot;profile:Career;edit:Edit}){
   const owned=profile.unlocked.includes(id),on=id===p.relic,stage=info(id);
-  const [hp,charge,skill]=relicStats[id];
+  const [hp,charge,skill]=relicStats[id],pair=link(profile,id);
   return <>
     <h2>{c.items[id]} <i>{c.rare}　{profile.unlocked.length}/12</i></h2>
     <p>{stage.name} · {stage.boss} {c.clear}</p>
     <div className="lc-line">{[hp&&c.health+" +"+hp,charge&&c.pulse+" +"+charge+"%",skill&&c.focus+" +"+skill+"%"].filter(Boolean).join("　")}</div>
-    <button disabled={!owned} className="lc-buy" onClick={()=>edit({type:'relic',value:on?undefined:id})}>
+    <div className="lc-line" data-lit={on&&pair.ready}>{x.link}　{x.sets[pair.key]} {on&&pair.ready&&<Check size={16}/>}</div>
+    <p>{x.partner} · {c.items[pair.other]}　{x.setHint}</p>
+    <button disabled={!owned} className="lc-buy"  onClick={()=>edit({type:'relic',value:on?undefined:id})}>
       {owned?on?c.remove:c.wear:<><LockKeyhole size={14}/>{c.locked} · {c.try}</>}</button>
     <div className="lc-grid">{missions.map(m=><button key={m} aria-pressed={id===m} onClick={()=>view(m)}>
       <small>{numberOf(m)} {p.relic===m?c.wearing:!profile.unlocked.includes(m)?<LockKeyhole size={12}/>:<Check size={12}/>}</small>{c.items[m]}
@@ -175,6 +179,7 @@ export function Rewards({g}:{g:WestGate}){
   return <div className="lc-reward">
     <strong>+{a.xp} XP　{c.scrap} +{a.scrap}</strong>
     {a.levelUp&&<span>{c.up}</span>}{a.unlock&&<span>{c.items[a.unlock]} {c.unlock}</span>}
+    {a.medals.map(k=><span key={k}>◆ {x.medals[k][0]}</span>)}
     {a.day&&<span>{c.day} {c.done}</span>}{a.week&&<span>{c.week} {c.done}</span>}
     {!!a.rank&&<span>{c.ranking} {a.rank}{c.place} {a.record&&c.new}</span>}
   </div>;
