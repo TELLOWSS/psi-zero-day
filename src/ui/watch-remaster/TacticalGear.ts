@@ -51,9 +51,9 @@ export function signature(parent:T.Group,id:Operator,paint:number){
     }
   }
   b.build(node);const led=l.build(node,true);
-  return (g:Partial<Pick<WestGate,'time'|'tactics'>>,reduced:boolean)=>{
+  return (g:Partial<Pick<WestGate,'time'|'tactics'>>,reduced:boolean,displayKit=false)=>{
     const a=g.tactics;
-    node.visible=!!a?.completed;
+    node.visible=displayKit||!!a?.completed;
     if(!node.visible||!a)return;
     const age=reduced?1:(g.time??0)-a.activated;
     node.scale.x=.69+.31*T.MathUtils.smoothstep(age,0,.38);

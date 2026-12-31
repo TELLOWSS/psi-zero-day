@@ -1,3 +1,4 @@
+import {bonuses,technique,type Pilot,type Payout} from './watch-career';
 import {Tactics} from './watch-tactics';
 import {Counter} from './watch-counter';
 import {Machinery,districtRelays,isOuter,type Mission} from './watch-route';
@@ -36,6 +37,8 @@ const position=(p:Point)=>({x:p.x,z:p.z});
 export class WestGate {
   readonly site:Site;
   readonly tactics:Tactics;
+  payout?:Payout;
+  readonly moduleCooldown:number;
   readonly counter:Counter;
   readonly operation:FieldAction;
   readonly machinery?:Machinery;
@@ -122,6 +125,7 @@ export class WestGate {
         break;
       case 'lee_jaehoon':this.shot=0;break;
     }
+    technique(this,'drive');
   }
   private supportCheck(){
     if(!this.support||this.assisted)return;
@@ -177,7 +181,7 @@ export class WestGate {
     if(a.site==='plant')this.harm(7);
     if(a.site==='demolition')p.z=bound(p.z-force*4*a.dir,dock.z);
   }
-  constructor(site:Site='harbor',seed=1,records:Records={},loadout:Loadout=defaultLoadout,book:Legacy=readLegacy(),finale=false,readonly shift?:Shift,readonly mission:Mission=site){
+  constructor(site:Site='harbor',seed=1,records:Records={},loadout:Loadout=defaultLoadout,book:Legacy=readLegacy(),finale=false,readonly shift?:Shift,readonly mission:Mission=site, readonly pilot:Pilot={xp:0,tier:0}){
     this.book=book;this.finale=finale&&finaleOpen(book,records);
     this.partSide=seed%2?1:-1;
     this.beacon={x:(seed%2?1:-1)*8,z:seed%3?7:-7};
@@ -187,9 +191,11 @@ export class WestGate {
     this.tactics=new Tactics(mission,seed,!!shift);
     this.seed=seed;this.counter=new Counter(seed);this.operation=new FieldAction(site,seed);
     if(shift&&!isOuter(mission)&&site!=='harbor')this.expedition=new ExpeditionRoute(site);
-    const start=mastery(records);
-    this.player.hp=this.maxHP=start.health+(this.operator==='kang_taesik'?30:0);
-    this.charge=start.charge;
+    const start=mastery(records),boost=bonuses(pilot);
+    this.moduleCooldown=boost.cooldown;
+    this.skill+=boost.focus;
+    this.player.hp=this.maxHP=start.health+boost.hp+(this.operator==='kang_taesik'?30:0);
+    this.charge=Math.min(100,start.charge+boost.pulse);
     this.heavyHP=Math.round((bossHp+this.index*14)*this.rules.boss);
     this.spawn*=this.rules.interval;
     const mirror=this.index>0&&seed%2?-1:1;

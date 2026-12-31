@@ -1,3 +1,4 @@
+import {onModule} from './watch-career';
 import type {Mission} from './watch-route';
 import type {Flyer,Point,WestGate} from './watch-remaster';
 import type {Pattern} from './watch-encounters';
@@ -82,10 +83,11 @@ export class Tactics{
         for(const s of g.strikes){s.delay+=.8;s.duration+=.8}
         g.weak=Math.max(g.weak,3);break;
     }
+    onModule(g);
   }
   reflect(g:WestGate){
     this.returns++;this.lastReturn=g.time;
-    if(this.completed&&g.time-this.activated>=15)this.activate(g);
+    if(this.completed&&g.time-this.activated>=g.moduleCooldown)this.activate(g);
   }
   kill(t:number){
     this.combo=t-this.lastKill<=comboWindow?this.combo+1:1;

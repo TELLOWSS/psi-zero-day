@@ -13,7 +13,7 @@ const vests:Record<Operator,number>={
   player:0x3265ee,kang_taesik:orange,yoon_sungho:0xd6a567,
   lee_jaehoon:0x2795ff,lim_junho:0x80c144,safety_monitor:0xc5eb25
 };
-export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,contacts?:readonly BootContact[]){
+export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,contacts?:readonly BootContact[],displayKit=false){
   const vest=operator?vests[operator]:0xb0becd;
   const helmet=operator==='kang_taesik'?orange:
     operator==='lim_junho'||operator==='yoon_sungho'?0xffbc22:ivory;
@@ -233,7 +233,7 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
     shoulder.position.set(.293*s,.521,0);elbow.position.y=-.312;
     return {upper,lower,foot,shoulder,elbow,s,contact:contacts?.[s===1?1:0]};
   });
-  const mount=operator?harness(body,operator):undefined;
+  const mount=operator?harness(body,operator,displayKit):undefined;
   const motion=new CrewMotion();
   let yaw=.45;
   return (g:Pick<WestGate,'player'|'rescue'|'dash'|'dodgePeriod'|'showWorker'|'shift'|'skillTime'|'charge'>,t:number,dt:number,brief:boolean,escort?:Point,inspect?:number,hitAge=Infinity,reduced=false,

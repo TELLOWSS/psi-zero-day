@@ -1,3 +1,4 @@
+import {rig} from './Rig';
 import {signature} from './TacticalGear';
 import * as T from 'three';
 import {Parts,amber,ice,red} from './parts';
@@ -75,7 +76,7 @@ export function chassis(type:Special|'armor'|'lancer'|'mortar'|'carrier'){
   b.build(root);l.build(root,true);return root;
 }
 
-export function harness(parent:T.Group,id:Operator){
+export function harness(parent:T.Group,id:Operator,displayKit=false){
   const b=new Parts(),l=new Parts();
   const paint={player:0x237ff9,yoon_sungho:0xfaab19,kang_taesik:0xff4712,lim_junho:0x4ee387,
     safety_monitor:0xdfff25,lee_jaehoon:0x60d8ff}[id];
@@ -144,9 +145,9 @@ export function harness(parent:T.Group,id:Operator){
     }
     b.build(node);l.build(node,true);return {node,k};
   });
-  const deploy=signature(parent,id,paint);
-  return (g:Pick<WestGate,'charge'|'shift'>&Partial<Pick<WestGate,'time'|'tactics'>>,t:number,yaw:number,reduced=false)=>{
-    deploy(g,reduced);
+  const deploy=signature(parent,id,paint),fit=rig(parent);
+  return (g:Pick<WestGate,'charge'|'shift'>&Partial<Pick<WestGate,'time'|'tactics'|'pilot'>>,t:number,yaw:number,reduced=false)=>{
+    fit(g.pilot);deploy(g,reduced,displayKit);
     charge.material.color.setHex(g.charge>=100?ice:brass);charge.scale.setScalar(.28+g.charge*.0072);
     const kit=g.shift?.arsenal;
     for(const {node,k} of mounts){
