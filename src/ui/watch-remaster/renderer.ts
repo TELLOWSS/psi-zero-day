@@ -1,3 +1,4 @@
+import {berthMist} from './HarborDepth';
 import {createHarborLens,harborBudget,harborShot} from './HarborLens';
 import {getGraphicsMode} from '../survivors-graphics-settings';
 import {counterFx} from './CounterFx';
@@ -64,14 +65,15 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     scene.fog.color.setHex(0x183d50);
     sun.color.setHex(0xffb468);
     sun.position.set(5,4,-6);
-    sun.intensity=3.5;
+    sun.intensity=4.15;
     fill.color.setHex(0x77cbff);
     fill.position.set(-4,1,-2);
-    fill.intensity=2.4;
+    fill.intensity=1.92;
   }
   const dock=quay(scene,images[0]!,images[1]!,compact,site,district);
+  const shafts=harbor&&quality!=='smooth'?berthMist(scene):undefined;
   const crew=new T.Group();scene.add(crew);
-  const suit=officer(crew,operator,harbor?images[0]:undefined),worker=officer(crew),halo=radial();
+  const suit=officer(crew,operator,harbor?images[0]:undefined,dock.contacts),worker=officer(crew),halo=radial();
   const consoleUnit=new T.Group(),cabinet=new Parts();
   cabinet.box(0,.56,0,.72,1.12,.64,0xe09112);
   cabinet.box(0,1.18,0,.79,.3,.67,0x223248);
@@ -109,6 +111,12 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   for(const shell of Object.values(shells)){shell.visible=false;scene.add(shell)}
   const alloy=brushedAlloy();
   finishModels([crew,rig.group,buddy,...Object.values(shells),...Object.values(fleet)],alloy);
+  crew.traverse(part=>{
+    if(part instanceof T.Mesh&&part.userData.workwear&&part.material instanceof T.MeshPhongMaterial){
+      part.material.specular.setHex(0x243340);
+      part.material.shininess=16;
+    }
+  });
   const enemies=Array.from({length:maxEscorts+1},(_,i)=>{
     const heavy=i===maxEscorts,model=heavy?rig.group:small.clone();
     scene.add(model);
@@ -220,6 +228,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         .28+intro*(shot?shot.aim-.28:portrait?.87:1.07),p.z-T.MathUtils.lerp(cos*lead,shot?0:portrait?.68:1.47,intro));
     }
     suit(g,harbor&&reduced&&brief?0:t,dt,brief,undefined,inspect);worker(g,t,dt,brief,g.worker);
+    if(dock.contacts&&(reduced||quality==='smooth'||scale<=.8)){
+      for(const contact of dock.contacts)contact.ripple.w=0;
+    }
     aidCircle.visible=g.showWorker&&g.rescue==='waiting';
     aidCircle.position.set(g.worker.x,.044,g.worker.z);
     panelCircle.visible=consoleUnit.visible=g.showPanel;
@@ -234,6 +245,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     callCircle.visible=!!g.shift?.canCall(g);
     if(g.shift)callCircle.position.set(g.shift.callPoint.x,.075,g.shift.callPoint.z);
     field(g,reduced?0:t);
+    shafts?.(reduced?0:t,scale>.8&&(brief||mode==='close'));
     dock.update(reduced?0:t,p.x,p.z,flash);
     feet.position.set(p.x,.016,p.z);cast.position.set(p.x-.19,.013,p.z+.45);
     // In the briefing the escort holds behind the shoulder. It takes its

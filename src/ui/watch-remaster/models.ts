@@ -1,3 +1,5 @@
+import type {BootContact} from './BootContact';
+import {CrewMotion,legPose,pelvisHeight,thighLength,shinLength} from './CrewMotion';
 import {harness} from './HarborMachines';
 import * as T from 'three';
 import {maxEscorts,type Role} from '../../engine/watch-encounters';
@@ -11,31 +13,42 @@ const vests:Record<Operator,number>={
   player:0x3265ee,kang_taesik:orange,yoon_sungho:0xd6a567,
   lee_jaehoon:0x2795ff,lim_junho:0x80c144,safety_monitor:0xc5eb25
 };
-export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture){
+export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,contacts?:readonly BootContact[]){
   const vest=operator?vests[operator]:0xb0becd;
   const helmet=operator==='kang_taesik'?orange:
     operator==='lim_junho'||operator==='yoon_sungho'?0xffbc22:ivory;
   const root=new T.Group(),hips=new T.Group(),body=new T.Group();
   parent.add(root);root.add(hips);hips.add(body);
   const suit=new Parts(), led=new Parts();
-  // Waterproof suit, segmented rescue vest, harness and portable radio.
-  suit.oval(0,.07,0,.235,.173,.149,ink);
-  suit.tube(0,.34,0,.235,.182,.43,slate);
-  suit.plate(0,.405,0,.473,.39,.315,vest);
-  suit.box(0,.22,0,.45,.115,.335,ink);
-  suit.box(0,.23,.175,.116,.078,.021,silver);
-  suit.box(0,.39,.17,.025,.34,.025,carbon);
-  suit.tube(0,.625,0,.164,.17,.13,carbon);
-  suit.oval(0,.554,0,.32,.107,.154,vest);
-  for(const s of [-1,1]){
-    suit.box(s*.148,.439,0,.058,.39,.335,ivory,0,-s*.115);
-    suit.box(s*.208,.189,-.041,.122,.15,.184,carbon);
-    suit.box(s*.21,.214,.057,.121,.03,.019,silver);
-    suit.box(s*.22,.415,-.151,.054,.335,.081,ink,0,s*.12);
-    suit.box(s*.1,.36,.194,.113,.146,.05,carbon);
-    suit.box(s*.1,.40,.222,.113,.034,.022,silver);
+  body.scale.set(.736,.98,.73);
+  // A fitted shell with a cinched waist, storm collar and reflective webbing.
+  suit.oval(0,.067,0,.224,.137,.15,ink);
+  suit.fabric([[.04,.206,.135,0],[.13,.225,.156,0],[.19,.214,.144,0],
+    [.24,.224,.153,0],[.29,.218,.154,0],[.39,.246,.175,.002],
+    [.49,.272,.181,0],[.556,.298,.156,0],[.59,.265,.137,0],
+    [.623,.166,.118,0],[.652,.134,.112,0]],vest);
+  suit.tube(0,.631,0,.139,.169,.093,carbon);
+  suit.tube(0,.648,0,.151,.148,.022,slate);
+  suit.plate(0,.165,0,.45,.077,.33,ink);
+  suit.plate(0,.169,.174,.116,.06,.03,silver);
+  suit.box(0,.17,.192,.076,.035,.016,carbon);
+  suit.plate(0,.42,.171,.026,.403,.029,carbon);
+  suit.box(0,.466,.19,.009,.282,.008,silver);
+  for(let j=0;j<6;j++)suit.box(0,.244+j*.023,.19,.066,.008,.011,ink);
+  for(const side of [-1,1]){
+    suit.plate(side*.121,.418,.157,.078,.383,.035,ink,0,-side*.164);
+    suit.plate(side*.126,.42,.178,.049,.37,.013,0xd8ef64,0,-side*.164);
+    suit.box(side*.129,.437,.186,.023,.323,.01,ivory,0,-side*.164);
+    suit.plate(side*.164,.216,.158,.113,.149,.085,carbon);
+    suit.plate(side*.16,.249,.205,.111,.064,.019,slate);
+    suit.box(side*.16,.251,.219,.066,.012,.014,ivory);
+    suit.hose([[side*.151,.573,.162],[side*.156,.604,.108],[side*.153,.612,-.056],[side*.134,.533,-.167]],.031,ink);
+    suit.plate(side*.059,.39,.194,.076,.15,.048,slate);
+    for(let j=0;j<4;j++)suit.box(side*.059,.351+j*.021,.221,.053,.009,.012,ink);
+    suit.box(side*.059,.44,.222,.039,.014,.013,amber);
+    suit.plate(side*.215,.163,-.044,.101,.135,.171,carbon);
   }
-  suit.box(0,.30,0,.482,.05,.33,ivory);
+  suit.plate(0,.309,0,.45,.043,.338,ivory);
   suit.box(0,.425,-.218,.35,.466,.152,ink);
   suit.box(0,.428,-.299,.284,.373,.054,slate);
   suit.box(0,.532,-.328,.244,.107,.042,carbon);
@@ -45,12 +58,16 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture){
   for(let i=0;i<3;i++)led.box(.08-.08*i,.406,-.334,.045,.017,.014,i===2?amber:ice);
   // The helmet looks independently into turns. Its pivot sits above the collar.
   const neck=new T.Group(),head=new T.Group(),shell=new Parts(),lamp=new Parts();
-  body.add(neck);neck.add(head);neck.position.y=.643;head.position.y=-.643;
+  body.add(neck);neck.add(head);neck.position.y=.657;head.scale.set(.91,.751,.937);head.position.y=-.643*head.scale.y;
   // Helmet rim, illuminated torch, protective visor, ear defenders and mask.
   shell.oval(0,.763,.013,.175,.203,.171,carbon);
   shell.oval(0,.78,.098,.172,.105,.129,0x0c3950);
   shell.oval(0,.695,.157,.11,.079,.063,ink);
   shell.oval(0,.885,0,.206,.166,.212,helmet);
+  for(const side of [-1,1]){
+    shell.line([side*.143,.975,.12],[side*.142,1.006,-.087],.014,silver);
+    shell.line([side*.163,.812,.079],[side*.098,.659,.164],.021,ink);
+  }
   shell.oval(0,.857,.032,.23,.033,.263,helmet);
   shell.oval(0,.927,0,.055,.14,.186,helmet);
   shell.box(0,.916,.207,.153,.074,.04,ink);
@@ -170,74 +187,93 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture){
   }
   suit.build(body);led.build(body,true);
   const limbs=[-1,1].map(s=>{
-    const thigh=new Parts(),shin=new Parts(),arm=new Parts(),hand=new Parts();
-    thigh.tube(0,-.19,0,.116,.089,.38,slate);
-    thigh.box(s*.074,-.198,-.015,.097,.177,.17,carbon);
-    thigh.box(s*.074,-.135,-.01,.101,.035,.18,ink);
-    thigh.oval(0,-.37,.038,.097,.113,.094,ink);
-    shin.tube(0,-.162,0,.091,.076,.334,slate);
-    shin.tube(0,-.196,0,.093,.091,.043,ivory);
-    shin.tube(0,-.244,0,.092,.085,.046,vest);
-    shin.tube(0,-.316,0,.094,.092,.126,carbon);
-    shin.oval(0,-.382,.045,.104,.074,.16,ink);
-    shin.box(0,-.42,.044,.195,.047,.29,0x070b15);
-    arm.oval(0,-.024,0,.115,.115,.119,slate);
-    arm.tube(0,-.145,0,.105,.079,.273,slate);
-    arm.tube(0,-.11,0,.106,.103,.043,ivory);
-    arm.tube(0,-.153,0,.103,.098,.043,vest);
-    arm.oval(0,-.28,0,.089,.092,.093,ink);
-    hand.tube(0,-.113,0,.092,.071,.237,slate);
-    hand.tube(0,-.204,0,.083,.08,.075,carbon);
-    hand.oval(0,-.28,.005,.077,.102,.079,ink);
+    const thigh=new Parts(),shin=new Parts(),boot=new Parts(),arm=new Parts(),hand=new Parts();
+    thigh.fabric([[-.439,.065,.07,.003],[-.376,.075,.083,.012],[-.331,.08,.083,0],
+      [-.308,.074,.08,0],[-.235,.09,.101,0],[-.12,.097,.106,.002],[-.031,.102,.101,0],[.045,.086,.073,0]],slate);
+    thigh.plate(s*.074,-.195,.009,.061,.158,.142,carbon);
+    thigh.plate(s*.084,-.16,.011,.063,.044,.146,ink);
+    thigh.box(s*.117,-.167,.018,.009,.018,.062,silver);
+    thigh.oval(0,-.424,.005,.074,.077,.073,ink);
+    shin.fabric([[-.433,.053,.065,0],[-.34,.06,.069,0],[-.295,.058,.066,0],
+      [-.232,.069,.073,-.011],[-.148,.076,.084,-.017],[-.066,.068,.074,-.004],[.004,.064,.067,0]],slate);
+    shin.plate(0,-.024,.068,.126,.14,.059,carbon,.12);
+    shin.plate(0,-.027,.1,.096,.085,.018,vest,.12);
+    shin.tube(0,-.271,0,.074,.073,.028,ivory);
+    shin.tube(0,-.304,0,.072,.074,.026,vest);
+    boot.plate(0,-.095,.056,.148,.04,.272,0x070b15);
+    boot.oval(0,-.053,.055,.076,.059,.134,ink);
+    boot.plate(0,-.057,.141,.141,.058,.097,carbon);
+    boot.tube(0,.001,0,.071,.073,.145,carbon);
+    for(let j=0;j<3;j++)boot.box(0,.044-j*.026,.067,.088,.009,.016,slate);
+    arm.fabric([[-.335,.058,.065,0],[-.257,.067,.07,0],[-.222,.064,.069,.005],
+      [-.146,.078,.082,0],[-.058,.091,.104,0],[.026,.096,.104,0],[.086,.067,.074,0],[.096,.009,.01,0]],slate);
+    arm.oval(0,.005,0,.104,.105,.115,vest);
+    arm.tube(0,-.111,0,.117,.113,.044,vest);
+    arm.tube(0,-.111,0,.118,.117,.021,ivory);
+    arm.plate(s*.094,-.017,.001,.026,.099,.139,ink);
+    arm.box(s*.109,-.014,.008,.008,.017,.075,ivory);
+    arm.box(s*.11,-.014,.008,.009,.071,.017,ivory);
+    arm.oval(0,-.312,0,.066,.066,.069,carbon);
+    hand.fabric([[-.267,.047,.048,0],[-.181,.051,.058,0],[-.113,.069,.072,0],
+      [-.054,.074,.077,0],[.008,.059,.061,0]],slate);
+    hand.plate(0,-.145,-.015,.128,.156,.115,carbon);
+    hand.tube(0,-.227,0,.062,.061,.052,ink);
+    hand.oval(0,-.297,.005,.064,.081,.065,ink);
+    for(let j=0;j<4;j++)hand.plate(0,-.26-j*.027,.043,.093,.024,.064,carbon);
+    hand.oval(-s*.051,-.283,.046,.027,.051,.028,slate);
     if(s===1){
-      hand.box(0,-.34,.083,.11,.24,.083,vest);
-      hand.box(0,-.34,.127,.083,.165,.015,ice);
+      hand.plate(0,-.346,.073,.125,.213,.035,ink);
+      hand.plate(0,-.346,.094,.098,.182,.012,vest);
+      hand.box(0,-.375,.102,.061,.021,.008,ice);
+      for(let j=0;j<3;j++)hand.box(0,-.335+j*.017,.102,.071,.006,.006,carbon);
     }
-    shin.box(0,-.067,.089,.152,.139,.065,carbon,.08);
-    shin.box(0,-.067,.125,.119,.087,.026,vest,.08);
-    shin.box(0,-.365,.163,.159,.075,.049,slate);
-    arm.box(s*.088,-.071,.026,.069,.145,.182,vest,0,s*.16);
-    hand.box(s*.069,-.118,.009,.058,.143,.116,ink);
-    hand.box(s*.105,-.115,.007,.017,.084,.078,ice);
-    for(let j=0;j<3;j++)hand.box(0,-.245-j*.033,.062,.121,.024,.046,slate);
-    thigh.plate(s*.092,-.226,.039,.114,.188,.17,slate,0,s*.08);
-    shin.plate(s*.074,-.121,-.009,.085,.211,.155,carbon,-.09);
-    shin.line([s*.112,-.04,-.023],[s*.105,-.298,-.045],.035,silver);
-    arm.plate(s*.098,-.035,-.017,.137,.166,.221,vest,.14,s*.19);
-    arm.box(s*.117,-.038,-.13,.078,.047,.021,ivory);
-    hand.plate(s*.026,-.106,-.062,.171,.203,.098,slate);
-    hand.box(s*.037,-.12,-.116,.118,.043,.022,vest);
-    const upper=thigh.build(hips),lower=shin.build(upper),shoulder=arm.build(body),elbow=hand.build(shoulder);
-    upper.position.set(.125*s,.025,0); lower.position.y=-.38;
-    shoulder.position.set(.296*s,.534,0);elbow.position.y=-.28;
-    return {upper,lower,shoulder,elbow,s};
+    const upper=thigh.build(hips),lower=shin.build(upper),foot=boot.build(lower);
+    const shoulder=arm.build(body),elbow=hand.build(shoulder);
+    upper.position.set(.102*s,0,0);lower.position.y=-thighLength;foot.position.y=-shinLength;
+    shoulder.position.set(.293*s,.521,0);elbow.position.y=-.312;
+    return {upper,lower,foot,shoulder,elbow,s,contact:contacts?.[s===1?1:0]};
   });
   const mount=operator?harness(body,operator):undefined;
-  let phase=0,blend=0,yaw=.45;
+  const motion=new CrewMotion();
+  let yaw=.45;
   return (g:Pick<WestGate,'player'|'rescue'|'dash'|'dodgePeriod'|'showWorker'|'shift'|'skillTime'|'charge'>,t:number,dt:number,brief:boolean,escort?:Point,inspect?:number)=>{
     const p=escort?{...escort,yaw:Math.atan2(g.player.x-escort.x,g.player.z-escort.z),moving:g.rescue==='escort'&&g.player.moving}:g.player;
     const fast=!escort&&g.dash>g.dodgePeriod-.16;
     root.visible=!escort||g.showWorker||g.rescue==='escort';
     root.scale.setScalar(escort?.91:brief?1.09:g.shift?1.24:1);
-    blend=T.MathUtils.damp(blend,p.moving||fast?1:0,18,dt);
-    phase+=dt*blend*15.6;
+    motion.advance(p.x,p.z,root.scale.x,dt,p.moving,fast,brief);
+    const {phase,blend,dash}=motion;
+    const consult=brief&&inspect===undefined&&!escort;
+    const check=consult ? .5-.5*Math.cos(t*1.63) : 0;
     const aim=inspect??(brief?.48+Math.sin(t*.43)*.16:p.yaw);
     const glance=Math.atan2(Math.sin(aim-yaw),Math.cos(aim-yaw));
-    neck.rotation.y=T.MathUtils.damp(neck.rotation.y,brief?.2*Math.sin(t*.9):T.MathUtils.clamp(glance,-.47,.47),9,dt);
-    neck.rotation.x=fast?-.54:brief?.055*Math.sin(t*1.7):-.13*blend;
+    neck.rotation.y=T.MathUtils.damp(neck.rotation.y,brief?.12*Math.sin(t*.9)+check*.31:T.MathUtils.clamp(glance,-.47,.47),9,dt);
+    neck.rotation.x=-.39*dash+(brief?.04*Math.sin(t*1.7)+.31*check:-.13*blend);
     yaw+=Math.atan2(Math.sin(aim-yaw),Math.cos(aim-yaw))*(1-Math.exp(-dt*22));
     root.position.set(p.x,0,p.z);root.rotation.y=yaw;
     mount?.(g,t,yaw);
-    hips.position.y=.802+Math.sin(phase*2)*blend*.048-(fast?.11:0);
+    hips.position.y=pelvisHeight(phase,blend,dash);
     const recoil=!escort&&g.shift?.arsenal.rails[0];
-    body.rotation.set(.025+.22*blend+(fast?.48:0)-(recoil?.14:0),Math.sin(phase)*.22*blend,fast?-.31:Math.sin(t*1.8)*.022);
-    for(const {s,upper,lower,shoulder,elbow} of limbs){
-      const a=phase+(s>0?Math.PI:0), swing=Math.sin(a)*blend;
-      upper.rotation.set(-.08-.74*swing,.05*s,.07*s);
-      lower.rotation.x=.135+blend*(.23+.83*Math.max(0,-Math.cos(a)));
-      shoulder.rotation.set(.06+.68*swing+Math.sin(t*2)*.038,0,s*.155);
-      elbow.rotation.x=-.4-.61*blend-(s===1?.29:0);
-      if(brief&&inspect===undefined&&s===1){shoulder.rotation.x=-.48;elbow.rotation.x=-1.34}
+    const breath=Math.sin(t*2.04)*(1-blend);
+    body.position.y=.005*breath;
+    body.rotation.set(.035+.19*blend+.37*dash-(recoil?.14:0),Math.sin(phase*2*Math.PI)*.147*blend,-.23*dash+.013*breath);
+    if(contacts)hips.updateWorldMatrix(true,false);
+    for(const {s,upper,lower,foot,shoulder,elbow,contact} of limbs){
+      const leg=legPose(phase,blend,hips.position.y,s);
+      upper.rotation.x=leg.hip;
+      lower.rotation.x=leg.knee;
+      foot.rotation.x=leg.ankle;
+      if(contact){
+        upper.updateWorldMatrix(false,true);
+        contact.ankle.setFromMatrixPosition(foot.matrixWorld);
+        contact.update(root.scale.x,yaw,dt,!brief);
+      }
+      shoulder.rotation.set(.065+.72*leg.swing+breath*.034,0,s*.137);
+      elbow.rotation.x=-.34-.87*blend-(s===1?.21:0);
+      if(consult&&s===1){
+        shoulder.rotation.set(-.38-check*.33,-.25,.14);
+        elbow.rotation.x=-1.41-check*.27;
+      }
       if(!escort&&g.skillTime>0)shoulder.rotation.z=s*.95;
     }
   };

@@ -1,3 +1,5 @@
+import {BootContact} from './BootContact';
+import {northBerth} from './HarborDepth';
 import {buildDistrict} from './DistrictView';
 import type {Outer} from '../../engine/watch-route';
 import * as T from 'three';
@@ -6,6 +8,7 @@ import {Parts,ice,amber} from './models';
 import type {Site} from '../../engine/watch-campaign';
 
 export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:boolean,site:Site,outer?:Outer){
+  const contacts=site==='harbor'&&!outer?[new BootContact(),new BootContact()]:undefined;
   const deck=new Reflector(new T.PlaneGeometry(86,78),{
     textureWidth:compact?320:640,textureHeight:compact?256:384,multisample:0,
     shader:{
@@ -25,6 +28,16 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
         uniform sampler2D tDiffuse,rough;
         uniform float clock,flash,sector,westGate;
         uniform vec3 tint;
+        uniform vec4 leftBoot,rightBoot,leftRing,rightRing;
+        float sole(vec2 p,vec4 boot){
+          vec2 v=(p-boot.xy)/max(boot.w,.1);
+          return boot.z*(1.-smoothstep(.001,.051,dot(v,v)));
+        }
+        float splash(vec2 p,vec4 ring){
+          if(ring.w==0.||ring.z>.44)return 0.;
+          float d=length(p-ring.xy)-.078-.87*ring.z;
+          return ring.w*(1.-smoothstep(.0,.44,ring.z))*(1.-smoothstep(.006,.031,abs(d)));
+        }
         uniform vec2 player;
         float line(float d,float w){return 1.-smoothstep(w,w+.024,abs(d));}
         void main(){
@@ -73,6 +86,9 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
             float streak=exp(-.53*abs(x-7.+(h-.48)*3.))*pow(facing,.45);
             vec3 workLight=mix(vec3(.03,.52,.93),vec3(1.,.39,.06),step(0.,p.x));
             col*=vec3(.71,.77,.83);
+            // Wide falloff from the elevated north lights across the wet loading lanes.
+            vec2 delta=vec2(x-5.45,p.y+8.35);
+            col+=vec3(.34,.167,.042)*exp(-dot(delta*vec2(.32,.135),delta))*(.33+wet);
             col+=workLight*(.18*pool+.43*streak)*(.28+.72*wet);
           }else if(sector==1.) {
             float tracks=line(x-1.2,.055)+line(x-1.5,.04);
@@ -95,6 +111,11 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
             apron=vec3(.008,.036,.058)+.093*ref+.04*pow(max(0.,cos(p.x*2.+p.y*10.+clock*2.+h*11.)),5.);
           col=mix(col,apron,smoothstep(.4,2.,edge));
           col*=1.-.6*smoothstep(3.,15.,edge);
+          if(westGate>0.){
+            if(r<1.4)col*=1.-.81*max(sole(p,leftBoot),sole(p,rightBoot));
+            float wake=splash(p,leftRing)+splash(p,rightRing);
+            col+=vec3(.16,.36,.49)*wake*(.36+wet);
+          }
           gl_FragColor=vec4(col,1.);
           #include <colorspace_fragment>
         }`
@@ -109,7 +130,12 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
     plant:[3,.4,1.13,.64],demolition:[4,2.1,.68,.31],offshore:[5,.57,1.04,1.36]
   } as const;
   const [sector,r,g,b]=palettes[site];
-  uniforms.westGate={value:site==='harbor'&&!outer?1:0};
+  const zero=new T.Vector4(0,0,0,0);
+  uniforms.leftBoot={value:contacts?.[0]?.print??zero};
+  uniforms.rightBoot={value:contacts?.[1]?.print??zero};
+  uniforms.leftRing={value:contacts?.[0]?.ripple??zero};
+  uniforms.rightRing={value:contacts?.[1]?.ripple??zero};
+  uniforms.westGate={value:contacts?1:0};
   uniforms.sector={value:sector};uniforms.tint={value:new T.Vector3(r,g,b)};
   if(outer){
     const hues={rail:[1.14,.82,1.9],solar:[1.8,1.26,.74],wind:[1.6,1.5,1.62],cryo:[.85,1.8,1.9],forge:[2.2,.62,.36],dam:[.44,1.01,1.81]};
@@ -227,6 +253,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
     lit.tube(12.7*s,1.16,z,.126,.13,.055,s>0?amber:ice);
     if(i<3)structure.line([12.7*s,.77,z],[12.7*s,.77,z+3.2],.042,steel);
   }
+  if(site==='harbor'&&!outer)northBerth(structure,lit,lamp);
   const eyeLine=new T.Vector3();
   for(const batch of [structure.build(scene),lit.build(scene,true)]){
     batch.material.onBeforeCompile=shader=>{
@@ -241,7 +268,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
         if(depth>0. && depth<1. && length(offset-depth*sight)<1.85) discard;`);
     };
   }
-  return {deck,lamps,update(t:number,x:number,z:number,pulse:number){
+  return {deck,lamps,contacts,update(t:number,x:number,z:number,pulse:number){
     eyeLine.set(x,1.,z);
     uniforms.clock!.value=t;uniforms.player!.value.set(x,z);uniforms.flash!.value=pulse;
   }};
