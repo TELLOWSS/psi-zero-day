@@ -27,7 +27,7 @@ it('keeps the new experience opt-in until the artwork and layout are reviewed',(
  expect(html).toContain('data-home-art="play-first-v3"');expect(html).toContain('class="hub-play-first"');expect(html).toContain('실제 플레이 화면');
 });
 
-it('shows the new winter art exclusively on the cinematic main screen',()=>{
+ it('keeps the unified winter art active and ignores removed legacy theme query params',()=>{
  const session=new EpisodeSession(),props={session,onPlay:vi.fn(),onNewGame:vi.fn(),onWatchRemaster:vi.fn()};
  const html=renderToStaticMarkup(<GameHub {...props}/>);
  expect(html).toContain('data-home-season="winter-shift"');
@@ -37,6 +37,8 @@ it('shows the new winter art exclusively on the cinematic main screen',()=>{
  expect(html).toContain('시그널 워치 리마스터');
  for(const theme of ['operations','terminal','elite']){
   history.replaceState(null,'','/?home='+theme);
-  expect(renderToStaticMarkup(<GameHub {...props}/>)).not.toContain('data-home-season');
+  const rendered=renderToStaticMarkup(<GameHub {...props}/>);
+  expect(rendered).toContain('data-home-season="winter-shift"');
+  expect(rendered).not.toContain('data-reignition-concept');
  }
 });

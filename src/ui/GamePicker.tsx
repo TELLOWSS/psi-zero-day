@@ -1,4 +1,4 @@
-import {ArrowRight, BookOpen, Crosshair, Shield} from 'lucide-react';
+import {ArrowRight,BookOpen,Crosshair,Shield} from 'lucide-react';
 import words from '../../content/localization/game-picker-ko.json';
 import guardCopy from '../../content/localization/guard-breakwater-ko.json';
 import type {ReignitionTitleProps} from './ReignitionTitle';
@@ -21,7 +21,7 @@ export function GamePicker(props:ReignitionTitleProps){
   return <>
     <div className="pick-heading">
       <h2 id="rg-missions-title">{words.choose}</h2>
-      <button type="button" onClick={props.onManual}><BookOpen size={16}/>{words.help}</button>
+      <button type="button" onClick={props.onManual}><BookOpen size={14} aria-hidden="true"/>{words.help}</button>
     </div>
     <div className="rg-mission-grid" data-compact-entry="full-card">
       {games.map(({id,title,genre,description,Icon,art,launch,remaster,newTitle,edition,campaign,clears,total,unlocked,mastered})=>{
@@ -29,21 +29,26 @@ export function GamePicker(props:ReignitionTitleProps){
         const clearPct=Math.round(Math.max(0,Math.min(100,clears/total*100)));
         const masterPct=Math.round(Math.max(0,Math.min(100,mastered/total*100)));
         return <article className="pick-game" key={id} data-game={id} aria-labelledby={'pick-'+id}>
-          <img src={art} alt="" decoding="async"/>
+          <img className="pick-art" src={art} alt="" decoding="sync"/>
+          <span className="pick-accent" aria-hidden="true"/>
           <div className="pick-copy">
-            <div className="pick-name"><h3 id={'pick-'+id}>{title}</h3><span><Icon size={15}/>{genre}</span></div>
+            <div className="pick-name">
+              <h3 id={'pick-'+id}>{title}</h3>
+              <span className="pick-genre"><Icon size={13} aria-hidden="true"/>{genre}</span>
+            </div>
             <p>{description}</p>
           </div>
           <div className="pick-actions">
             {remaster&&<button type="button" className={id==='guard'?'bt-entry':'rg-remaster-entry'}
               data-version="remaster" onPointerEnter={prefetch} onFocus={prefetch}
               onClick={remaster} aria-label={newTitle+' · '+edition}>
-              <span>{words.remaster}<small>{edition}</small></span><ArrowRight size={17}/>
+              <span><b>{words.remaster}</b><small>{edition}</small></span>
+              <ArrowRight size={15} aria-hidden="true"/>
             </button>}
             <button type="button" className={'rg-card is-'+id} data-version="current" disabled={!launch} onClick={launch}
               aria-label={title+' · '+words.original+' · '+campaign+' · '+clears+'개 완료'}>
-              <span><span className="pick-sr">{title} </span>{words.original}<small>{!launch?words.unavailable:clears?clears+' / '+total+' '+words.complete:campaign}</small></span>
-              <ArrowRight size={17}/>
+              <span><span className="pick-sr">{title} </span><b>{words.original}</b><small>{!launch?words.unavailable:clears?clears+' / '+total+' '+words.complete:campaign}</small></span>
+              <ArrowRight size={15} aria-hidden="true"/>
               <span className="pick-progress" role="progressbar" aria-label={id==='guard'?'가드 완료 작전':'워치 완료 스테이지'} aria-valuemin={0} aria-valuemax={total} aria-valuenow={clears}><i style={{width:clearPct+'%'}}/></span>
               {unlocked&&<span className="pick-sr" aria-label={(id==='guard'?'가드':'워치')+' 마스터 3성 '+mastered+'개 / '+total+'개'}><i style={{width:masterPct+'%'}}/></span>}
             </button>
@@ -51,16 +56,21 @@ export function GamePicker(props:ReignitionTitleProps){
         </article>;
       })}
       <article className="pick-game" data-game="story" aria-labelledby="pick-story">
-        <img src="/assets/episode01/cg/gate-dawn.webp" alt="" decoding="async"/>
+        <img className="pick-art" src="/assets/episode01/cg/gate-dawn.webp" alt="" decoding="sync"/>
+        <span className="pick-accent" aria-hidden="true"/>
         <div className="pick-copy">
-          <div className="pick-name"><h3 id="pick-story">{words.story}</h3><span><BookOpen size={15}/>{words.storyGenre}</span></div>
+          <div className="pick-name">
+            <h3 id="pick-story">{words.story}</h3>
+            <span className="pick-genre"><BookOpen size={13} aria-hidden="true"/>{words.storyGenre}</span>
+          </div>
           <p>{words.storyLead}</p>
         </div>
-        <div className="pick-actions">
+        <div className="pick-actions is-single">
           <button type="button" className="rg-card is-story rg-story-button" data-version="story"
             onPointerEnter={props.onPrefetchStory} onFocus={props.onPrefetchStory}
             onClick={props.onStory} aria-label={story}>
-            <span>{story}<small>{props.storyState==='complete'?words.storyGenre:words.episode}</small></span><ArrowRight size={18}/>
+            <span><b>{story}</b><small>{props.storyState==='complete'?words.storyGenre:words.episode}</small></span>
+            <ArrowRight size={16} aria-hidden="true"/>
           </button>
         </div>
       </article>
