@@ -3,7 +3,15 @@ import * as T from 'three';
 // Project the stage's concrete grain along the dominant face of each panel.
 // Local coordinates keep chips and dirt fixed as the wheels and body move.
 export function weathering(){
-  const grain=new T.TextureLoader().load('/watch-remaster/floor.webp');
+  // Keep paint visible until the surface texture has decoded.
+  const pending=new Set<T.MeshPhongMaterial>();
+  function attach(material:T.MeshPhongMaterial){
+    material.map=grain;material.bumpMap=grain;material.bumpScale=.85;
+    material.needsUpdate=true;
+  }
+  const grain=new T.TextureLoader().load('/watch-remaster/floor.webp',()=>{
+    pending.forEach(attach);pending.clear();
+  });
   grain.wrapS=grain.wrapT=T.RepeatWrapping;
   const treated=new WeakSet<T.BufferGeometry>();
   function apply(root:T.Object3D){
@@ -18,12 +26,11 @@ export function weathering(){
         }
         treated.add(g);
       }
-      o.material.map=grain;
-      o.material.bumpMap=grain;o.material.bumpScale=.85;
+      if(grain.image)attach(o.material);else pending.add(o.material);
       o.material.specular.setHex(0x465668);o.material.shininess=38;
     });
   }
-  return {apply,grain};
+  return {apply,dispose(){pending.clear();grain.dispose()}};
 }
 
 export function makeBeam(root:T.Object3D,color:number){
@@ -61,5 +68,5 @@ export function gasSource(scene:T.Scene,map:T.Texture){
     const cloud=new T.Sprite(new T.SpriteMaterial({map,color:0x97e474,transparent:true,depthWrite:false}));
     root.add(cloud);return cloud;
   });
-  return {root,vapor};
+  return {root,vapor,bottle,head};
 }

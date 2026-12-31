@@ -1,4 +1,9 @@
 {
+  "species": {
+    "forklift":"지게차", "excavator":"굴착기", "rebar_rack":"철근 운반대", "pump_trolley":"이동식 펌프",
+    "masonry":"낙하 벽돌", "formwork_panel":"거푸집 패널", "scaffold_tubes":"비계 강관", "ductwork":"덕트",
+    "gas_cylinders":"가스 용기", "curing_heater":"양생 난로", "chemical_drum":"화학 드럼", "coolant_manifold":"냉각수 분배기"
+  },
   "behaviors": {
     "crosswind": "횡풍 확산 · 옆으로 흐르는 가스",
     "flanking_cart": "우회 접근 · 돌진 예고 확인",

@@ -510,7 +510,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
   const groundFor = (id: PatrolStageId) => id==='stage_01' ? NIGHT_GATE : stageGroundUri(id);
   const selectedGround = groundFor(selectedStage);
   useEffect(()=>{
-    if(selectedStage!=='stage_01'||gateStatus!=='loading')return;
+    if(gateStatus!=='loading')return;
     let active=true;
     const gl=westRef.current?.getContext('webgl2',{alpha:false,antialias:true,powerPreference:'high-performance'});
     if(!gl||typeof gl.createVertexArray!=='function'){setGateStatus('basic');return}
@@ -535,6 +535,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
   },[selectedStage,selectedGround]);
   useEffect(()=>{clearRequestedSitePatrolStage(selectedStage);},[selectedStage]);
   const [failedGround, setFailedGround] = useState<string | null>(null);
+  const waitingForGround=(gateStatus==='ready'||stageGroundUri(selectedStage).includes('/maps/'))&&loadedGround!==selectedGround;
   const [groundRetry, setGroundRetry] = useState(0);
   useEffect(() => {
     const uri=selectedGround;
@@ -1583,7 +1584,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       gate?.dispose();gate=undefined;
       west.hidden=true;
       canvas.style.backgroundColor='';canvas.style.transform='';
-      canvas.dataset.renderer='canvas';
+      canvas.dataset.renderer='canvas';delete canvas.dataset.worldStage;delete canvas.dataset.worldGround;
     };
     function useBasicView(){
       releaseGate();gateModule.current=undefined;setGateStatus('basic');
@@ -2134,7 +2135,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       const stage = engine.state.stage;
       const nightGate = !!engine.state.relay && stage.id==='stage_01';
       const fullGround=spritesRef.current.stageFloors[nightGate ? NIGHT_GATE : stageGroundUri(stage.id)];
-      if(!gate&&gateModule.current&&stage.id==='stage_01'&&engine.state.phase!=='ready'&&fullGround?.naturalWidth){
+      if(!gate&&gateModule.current&&engine.state.phase!=='ready'&&fullGround?.naturalWidth){
         try{
           gate=gateModule.current.createGate(west,engine.state,fullGround);
           if(!gate)useBasicView();
@@ -2174,7 +2175,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         }catch(error){console.warn('West Gate frame',error);useBasicView()}
       }
       if(gate&&west.hidden){
-        west.hidden=false;canvas.style.backgroundColor='transparent';canvas.dataset.renderer='webgl2';
+        west.hidden=false;canvas.style.backgroundColor='transparent';canvas.dataset.renderer='webgl2';canvas.dataset.worldStage=stage.id;canvas.dataset.worldGround=fullGround!.src;
       }
       // Reset transform to identity and clear screen to guarantee zero cumulative matrix drift
       ctx.setTransform(1, 0, 0, 1, 0, 0);
@@ -3076,7 +3077,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             (h.bossGameplay && (h.bossGameplay.combatPhase === 'burst' || h.bossGameplay.combatPhase === 'weak_point')) ||
             (h.isStageBoss && bossCoreStatus(h,engineRef.current?.state.difficulty) === 'exposed')
           );
-          const modeled=gate&&(h.type==='UNHELMETED'||h.type==='RUNAWAY_CART'||h.type==='GAS_LEAK');
+          const modeled=!!gate;
           const nearPlayer=Math.abs(h.x-player.x)<45&&Math.abs(h.y-player.y)<65;
           const modelBar=h.isStageBoss?-155:h.type==='GAS_LEAK'?(nearPlayer?-142:-83):h.type==='UNHELMETED'?-84:-95;
           if(modeled){
@@ -3085,7 +3086,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
               ctx.beginPath();ctx.arc(0,0,h.radius,0,2*Math.PI);ctx.stroke();ctx.fill();ctx.restore();
             }
             if(!isWeakPoint&&(h.type==='UNHELMETED'||h.type==='GAS_LEAK'||h.isStageBoss||h.motion?.phase==='charge')){
-              const title=h.type==='GAS_LEAK'?(h.variant?challengeText.variants[h.variant]:westGateText.gas):h.type==='UNHELMETED'?westGateText.worker:h.isStageBoss?westGateText.boss:westGateText.truck;
+              const title=h.isStageBoss?stage.bossName:h.type==='GAS_LEAK'?(h.variant?challengeText.variants[h.variant]:westGateText.gas):h.type==='UNHELMETED'?westGateText.worker:h.species?threatText.species[h.species]:westGateText.truck;
               ctx.font='800 12px Pretendard, sans-serif';ctx.textAlign='center';ctx.lineWidth=3;
               ctx.strokeStyle='#101923';ctx.fillStyle=h.isStageBoss?'#ff986e':'#ffc362';
               ctx.strokeText(title,0,modelBar-6);ctx.fillText(title,0,modelBar-6);
@@ -3363,7 +3364,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
             else if(h.variant==='reinforced_cart'){ctx.strokeStyle=h.hp<h.maxHp*.5?'#fb923c':'#7dd3fc';ctx.lineWidth=2;ctx.beginPath();ctx.ellipse(0,2,h.radius*1.25,h.radius*.45,0,0,Math.PI*2);ctx.stroke();}
             ctx.restore();
           }
-          const workfaceIdentity=!modeled&&workfaceAtlas?.naturalWidth?workfaceThreatAppearance(h,stage.stageNumber):undefined;
+          const workfaceIdentity=(!modeled||stage.stageNumber>1&&h.type==='FALLING_DEBRIS')&&workfaceAtlas?.naturalWidth?workfaceThreatAppearance(h,stage.stageNumber):undefined;
           if(workfaceIdentity&&(hazards.length<15||h===closestWarning)){
             ctx.save();ctx.textAlign='center';ctx.font='700 11px Pretendard, sans-serif';ctx.fillStyle='#b4f3d9';ctx.strokeStyle='#111827';ctx.lineWidth=3;
             const text=workfaceThreatCopy(stage.stageNumber)!.name,labelY=hazardPlacement.y-hazardPlacement.size*.82-24-(h.behavior?16:0);
@@ -4093,7 +4094,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
                 <img src={selectedGround} alt=""/><MapPinned size={22}/>
               </button>
               <div className="night-site">
-                <small>{relayText.stage} {String(site.stageNumber).padStart(2,'0')} / 50{selectedStage==='stage_01'&&gateStatus==='ready'?' · '+westGateText.launch:''}</small>
+                <small>{relayText.stage} {String(site.stageNumber).padStart(2,'0')} / 50{gateStatus==='ready'?' · '+westGateText.launch:''}</small>
                 <strong>{site.name}</strong>
                 <p>{CHARACTER_PROFILES[selectedChar].name} · {challengeText[selectedDifficulty]} · {materialFeelText.themes[site.theme]}</p>
               </div>
@@ -4104,10 +4105,10 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
                   if(room) room.scrollTop=showBrief?0:room.querySelector<HTMLElement>('.night-hero')?.offsetHeight??0;
                 });
               }}><SlidersHorizontal size={16}/>{relayText.details}<ChevronDown size={16}/></button>}
-              <button type="button" className="survivors-btn-primary" disabled={preparedCharacter!==selectedChar||failedGround===selectedGround||(stageGroundUri(selectedStage).includes('/maps/') && loadedGround !== selectedGround)} onClick={startGame} title={selectedStage==='stage_01'&&gateStatus==='basic'?westGateText.unsupported:undefined}>{preflightText.launch}<ChevronRight size={20}/></button>
+              <button type="button" className="survivors-btn-primary" disabled={preparedCharacter!==selectedChar||failedGround===selectedGround||waitingForGround} onClick={startGame} title={gateStatus==='basic'?westGateText.unsupported:undefined}>{preflightText.launch}<ChevronRight size={20}/></button>
             </header>
             {preparedCharacter!==selectedChar&&<p role="status">{graphicsText.characterLoading}</p>}
-            {failedGround === selectedGround ? <p role="alert">{storeText.mapFailure} <button type="button" onClick={() => setGroundRetry(value => value + 1)}>{storeText.mapRetry}</button></p> : stageGroundUri(selectedStage).includes('/maps/') && loadedGround !== selectedGround && <p role="status">{storeText.mapLoading}</p>}
+            {failedGround === selectedGround ? <p role="alert">{storeText.mapFailure} <button type="button" onClick={() => setGroundRetry(value => value + 1)}>{storeText.mapRetry}</button></p> : waitingForGround && <p role="status">{storeText.mapLoading}</p>}
             {completedStages.length===50&&<section className="survivors-veteran-return" data-endgame-preflight="watch" aria-label="시그널 워치 엔드게임 복귀 작전">
               <div><small>SIGNAL WATCH · RE:IGNITION / VETERAN</small><h3>50개 스테이지 완주. 새로운 공략은 지금부터.</h3><div className="survivors-veteran-medal" aria-label={`마스터 별 3개 달성 ${masteryGoldCount}개 중 50개`}><b>MASTER ★★★</b><strong>{masteryGoldCount}<small>/ 50</small></strong><progress value={masteryGoldCount} max={50} aria-label="마스터 별 3개 달성 진행도"/></div><p>마스터 단계는 단순 화력 경쟁이 아닙니다. 중점 위험을 예측하고, 보스의 경고 패턴을 회피하며 약점을 여러 차례 공략하세요.</p></div>
               <button type="button" onClick={()=>{

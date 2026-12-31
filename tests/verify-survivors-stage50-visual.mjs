@@ -13,7 +13,7 @@ const viewports = process.env.PSI_VIEWPORT ? [process.env.PSI_VIEWPORT.split('x'
 const rows = [];
 const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_BIN, args: ['--no-sandbox', '--disable-dev-shm-usage'] });
 try {
-  for (const [width, height] of viewports) for (const id of ids.filter(id=>id!=='stage_01')) {
+  for (const [width, height] of viewports) for (const id of ids) {
     const page = await browser.newPage({ viewport: { width, height } });
     const errors = [];
     page.on('pageerror', error => errors.push(String(error)));
@@ -36,7 +36,6 @@ try {
     try {
       await page.goto(process.env.PSI_PREVIEW_URL || 'http://127.0.0.1:4174', { waitUntil: 'networkidle' });
       await page.locator('button.rg-card.is-watch').click();
-      // The night gate has a separate WebGL playthrough.
       await page.getByRole('button', { name: copy.shopEntry, exact: true }).click();
       await page.getByRole('button', { name: copy.close, exact: true }).click();
       const expected = await page.evaluate(async () => {
@@ -47,11 +46,11 @@ try {
         SurvivorsEngine.prototype.update = function(dt, input) { window.visualEngine = this; return update.call(this, dt, input); };
         const id = localStorage.getItem('psi.survivors.last_played_stage');
         window.savedBefore = Object.fromEntries(['psi.survivors.credits', 'psi.survivors.rd_upgrades', 'psi.survivors.stage_stars', 'psi.survivors.unlocked_stages'].map(key => [key, localStorage.getItem(key)]));
-        return { ground: stageArtProfile(id).ground, color: stageActorLight(id).color };
+        const { NIGHT_GATE } = await import('/src/ui/signal-watch-art.ts');
+        return { ground: id==='stage_01'?NIGHT_GATE:stageArtProfile(id).ground, color: stageActorLight(id).color };
       });
       await page.getByRole('button', { name: '시그널 워치 시작', exact: true }).click();
-      await page.waitForFunction(({ id, low }) => window.visualEngine?.state.stageId === id && document.querySelector('.survivors-canvas')?.dataset.heroCastShadow === (low ? 'none' : 'authored-pose'), { id, low: Boolean(process.env.PSI_LOW) });
-      await page.waitForFunction(() => document.querySelector('.survivors-canvas')?.dataset.loadedForegroundMattes === '1');
+      await page.waitForFunction(id=>window.visualEngine?.state.stageId===id && document.querySelector('.survivors-canvas')?.dataset.worldStage===id,id);
       await page.evaluate(() => {
         const e = window.visualEngine;
         e.state.player.invincibleTime = 0; e.state.player.x = 700; e.state.player.y = 450;
@@ -64,11 +63,11 @@ try {
         await page.waitForTimeout(120);
         const snapshot = await page.evaluate(() => {
           const e = window.visualEngine, c = document.querySelector('.survivors-canvas');
-          return { stage: e.state.stageId, light: c.dataset.stageLight, color: c.dataset.stageLightColor, depth: c.dataset.workfaceDepth, shadow: c.dataset.heroCastShadow, contact: c.dataset.contactArt, stretch: Number(c.dataset.contactLegStretch), floorDraws: [...window.floorDraws], overflow: document.documentElement.scrollWidth > innerWidth + 1,
+          return { renderer:c.dataset.renderer, rig:c.dataset.actorIdentity, groundPath:new URL(c.dataset.worldGround).pathname, stage: e.state.stageId, light: c.dataset.stageLight, color: c.dataset.stageLightColor, depth: c.dataset.workfaceDepth, shadow: c.dataset.heroCastShadow, contact: c.dataset.contactArt, stretch: Number(c.dataset.contactLegStretch), floorDraws: [...window.floorDraws], overflow: document.documentElement.scrollWidth > innerWidth + 1,
             registeredForegrounds: Number(c.dataset.approvedForegroundMattes), loadedForegrounds: Number(c.dataset.loadedForegroundMattes),
             saved: Object.entries(window.savedBefore).every(([key, value]) => localStorage.getItem(key) === value) };
         });
-        if (snapshot.registeredForegrounds !== 1 || snapshot.loadedForegrounds !== 1 || snapshot.stage !== id || snapshot.light !== id || snapshot.color !== expected.color || snapshot.depth !== `${id}:${process.env.PSI_LOW ? 'low' : 'balanced'}` || snapshot.shadow !== (process.env.PSI_LOW ? 'none' : 'authored-pose') || snapshot.contact !== 'true' || snapshot.stretch > 1.080001 || !snapshot.floorDraws.includes(expected.ground) || snapshot.overflow || !snapshot.saved || errors.length) throw Error(JSON.stringify({ id, width, height, reduced, expected, snapshot, errors }));
+        if (snapshot.renderer!=='webgl2'||snapshot.rig!=='west-gate-rig'||snapshot.groundPath!==expected.ground||snapshot.stage!==id||snapshot.light!==id||snapshot.color!==expected.color||!['dynamic','contact'].includes(snapshot.shadow)||(process.env.PSI_LOW&&snapshot.shadow!=='contact')||snapshot.overflow||!snapshot.saved||errors.length) throw Error(JSON.stringify({ id, width, height, reduced, expected, snapshot, errors }));
         if (process.env.PSI_CROWD) {
           await page.evaluate(() => {
             const e = window.visualEngine; e.setPaused(false); e.state.player.invincibleTime = 999; e.state.nextLevelExp = 1e9;

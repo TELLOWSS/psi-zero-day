@@ -1,6 +1,8 @@
 import * as T from 'three';
 import type {SurvivorsGameState as State} from '../../domain/patrol-survivors';
 import {droneEmissionOrigin} from '../../domain/survivors-drone-origin';
+import {stageActorLight} from '../survivors-stage-light';
+import {equipmentKind,machinery,plant} from './machinery';
 import {operator} from './operator';
 import {impacts} from './impact';
 import {turnTo} from './motion';
@@ -41,17 +43,21 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
   gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
   const renderer=new T.WebGLRenderer({canvas,context:gl,alpha:false,antialias:true});
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(22,1,10,8500);
-  const night=!!state.relay;
-  const map=concrete(scene,image,night),lightMap=radial();
+  const stage=state.stage;
+  const lightProfile=stageActorLight(stage.id);
+  const night=stage.stageNumber===1||stage.theme==='deep_excavation'||stage.theme==='datacenter'||stage.theme==='curing_chamber';
+  const rain=stage.stageNumber===1||stage.theme==='deep_excavation';
+  const map=concrete(scene,image,rain),lightMap=radial();
   const crane=perimeter(scene,lightMap),weather=storm(scene);
   const finish=weathering();
+  const machines=machinery(scene,lightMap);
   const gas:ReturnType<typeof gasSource>[]=[];
   const visor=makeBeam(scene,0x9fefff);
   const down=new T.Vector3(0,-1,0),direction=new T.Vector3();
   visor.scale.set(58,206,58);
   const fog=new T.FogExp2(night?0x1d394d:0x7e90a0,.00025);
   scene.fog=fog;
-  const key=new T.DirectionalLight(0xffe1b7,night?1.54:2.05);
+  const key=new T.DirectionalLight(stage.stageNumber===1?0xffe1b7:lightProfile?.color??0xffe1b7,night?1.54:1.88);
   const center=new T.Object3D();center.position.set(700,0,depth(450));
   key.position.set(-240,1250,110);key.target=center;
   key.castShadow=true;
@@ -70,9 +76,9 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
     shadow.position.set(model.position.x,1,model.position.z);
     return {model,shadow};
   });
-  const fixtures=state.interactiveHazards.map(o=>{
+  const fixtures=state.interactiveHazards.filter(o=>o.type==='floodlight_tower'||o.type==='explosive_barrel'||o.type==='electric_transformer').map(o=>{
     const lamp=o.type==='floodlight_tower';
-    const model=equipment(lamp,lightMap);finish.apply(model);model.position.set(o.x,0,depth(o.y));scene.add(model);shade(model);
+    const model=o.type==='electric_transformer'?plant('transformer').root:equipment(lamp,lightMap);finish.apply(model);model.position.set(o.x,0,depth(o.y));scene.add(model);shade(model);
     const shadow=pool(scene,lightMap,0,82,80,.92);shadow.position.set(o.x,1,depth(o.y));
     const light=lamp?new T.PointLight(0xffc077,0,345,1.65):undefined;
     if(light){light.position.set(o.x,97,depth(o.y)+62);scene.add(light)}
@@ -81,7 +87,7 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
       shaft.position.set(o.x,61,depth(o.y)+6);
       shaft.scale.set(91,163,91);shaft.rotation.x=-1.18;
     }
-    return {model,shadow,light,shaft};
+    return {model,shadow,light,shaft,o};
   });
   const rotor=rotors(scene),drones=Array.from({length:3},(_,i)=>{
     const model=drone(false,true,i);
@@ -139,7 +145,7 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
     camera.updateProjectionMatrix();
     renderer.shadowMap.autoUpdate=!f.low&&f.lighting;
     key.castShadow=f.lighting&&!f.low;
-    crane(t);weather(t,night&&!f.reduced?f.particles:0);
+    crane(t);weather(t,rain&&!f.reduced?f.particles:0);
     const hunter=state.activePerks.hunter_swarm>0;
     drones.forEach((model,i)=>{
       model.visible=state.droneAngle!==undefined&&i<(hunter?3:state.activePerks.safety_drone>0?1:0);
@@ -175,12 +181,12 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
     visor.quaternion.setFromUnitVectors(down,direction.subVectors(beam.target.position,beam.position).normalize());
     glint.position.set(p.x+30,78,depth(p.y)+42);glint.intensity=f.lighting?(fast?8000:2800):0;
     terrain.forEach(({model,shadow},i)=>{
-      const o=state.terrain![i]!;
+      const o=state.terrain?.[i];
+      if(!o){model.visible=shadow.visible=false;return}
       model.visible=shadow.visible=o.hp>0;
       obscure(model,p.x>o.x-20&&p.x<o.x+o.width+20&&p.y>o.y-92&&p.y<o.y+o.height);
     });
-    fixtures.forEach(({model,shadow,light,shaft},i)=>{
-      const o=state.interactiveHazards[i]!;
+    fixtures.forEach(({model,shadow,light,shaft,o})=>{
       model.visible=shadow.visible=o.state!=='destroyed';
       if(light)light.intensity=f.lighting&&o.state==='active'?12500:0;
       if(shaft)shaft.visible=f.lighting&&o.state==='active';
@@ -199,10 +205,17 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
       animateCrew(rig,a.step,safe,delta.distance>.01);
     }
     for(const a of fleet)a.used=false;
+    machines.reset();
     for(const o of state.hazards){
+      const kind=equipmentKind(o);
+      if(kind){
+        const delta=travel(o);
+        machines.draw(o,kind,delta.angle,delta.distance,dt,t,f.reduced,f.events);
+      }
       if(o.type==='UNHELMETED')pedestrian(o,false);
       if(o.type==='GAS_LEAK'){
         const leak=gas[leaks]??(gas[leaks]=gasSource(scene,lightMap));leaks++;
+        leak.bottle.visible=leak.head.visible=!kind;
         leak.root.visible=true;leak.root.position.set(o.x,0,depth(o.y));
         leak.vapor.forEach((cloud,i)=>{
           const age=(t*.54+i/9)%1,angle=i*2.4+age;
@@ -211,7 +224,7 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
           cloud.visible=f.particles>0;
         });
       }
-      if(o.type!=='RUNAWAY_CART')continue;
+      if(kind||o.type!=='RUNAWAY_CART')continue;
       const boss=!!o.isStageBoss;
       let a=fleet.find(v=>!v.used&&v.boss===boss);
       if(!a){a=newVehicle(boss);fleet.push(a)}
@@ -262,6 +275,6 @@ export function createGate(canvas:HTMLCanvasElement,state:State,image:HTMLImageE
       }
     });
     for(const r of resources)r.dispose();
-    key.shadow.dispose();map.dispose();lightMap.dispose();finish.grain.dispose();renderer.dispose();
+    key.shadow.dispose();map.dispose();lightMap.dispose();finish.dispose();renderer.dispose();
   }};
 }
