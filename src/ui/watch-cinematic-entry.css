@@ -34,8 +34,8 @@
 }
 .wr .wr-cinematic-backdrop{
  position:absolute;inset:0;pointer-events:none;
- background:linear-gradient(90deg,#060c17fe,#070f1cbd 37%,#06111b26 65%,transparent),
- linear-gradient(0deg,#080e17f7 0,transparent 54%),url('/signal-watch-loading/nightshift.webp') center 28%/cover no-repeat
+ background:linear-gradient(90deg,#060c17aa,#070f1c66 37%,#06111b0a 65%,transparent),
+ linear-gradient(0deg,#080e1780 0,transparent 32%)
 }
 .wr .ls-intro .ls-cinematic-title{
  display:block;margin:.12em 0;color:#f8fafc;font:950 clamp(51px,8vw,123px)/.82 system-ui,sans-serif;
@@ -56,9 +56,7 @@
  .rg-home .rg-hero[data-hero-layout=mission-deck] .rg-hero-shade{background:linear-gradient(0deg,#08101bf8 8%,#08101be8 39%,#08101b16 75%,transparent)}
  .rg-home .rg-film-actions{gap:3px 14px}
  .rg-home .rg-film-actions .psi-cinematic-entry,.wr .ls-intro .wr-row .psi-cinematic-entry{min-width:min(235px,100%);font-size:17px}
- .wr .wr-cinematic-backdrop{
-  background:linear-gradient(0deg,#080e17 12%,#080e17e8 40%,#080e175c 65%,transparent 85%),url('/signal-watch-loading/nightshift.webp') 68% top/auto 71% no-repeat #080e17
- }
+
  .wr .ls-intro .ls-cinematic-title{font-size:clamp(42px,12vw,84px)}
  .wr .ls-intro p{margin:.45em 0}
 }
@@ -74,3 +72,33 @@
  .wr .ls-intro .wr-row .psi-cinematic-entry{min-height:44px;min-width:175px;font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){.psi-cinematic-entry svg{transition:none}}
+
+/* Keep the live harbor and the launch controls in separate sightlines. */
+.wr .wr-cinematic-backdrop ~ .ls-intro.wr-brief{
+  max-height:calc(100dvh - 86px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y:auto;touch-action:pan-y;scrollbar-width:thin;
+}
+.wr .wr-cinematic-backdrop ~ .ls-intro.wr-brief h1{font-size:clamp(22px,4.4vh,46px);margin:.2em 0}
+@media(aspect-ratio > 4/5){
+ .wr .wr-cinematic-backdrop ~ .ls-intro.wr-brief{
+   top:calc(50% + 28px);width:min(52vw,590px);
+ }
+ .wr .wr-cinematic-backdrop ~ .ls-intro .ls-cinematic-title{font-size:min(7vw,11vh)}
+}
+@media(max-height:500px) and (orientation:landscape){
+ .wr .wr-cinematic-backdrop ~ .ls-intro.wr-brief .ls-cinematic-title{font-size:22px;line-height:1}
+ .wr .wr-cinematic-backdrop ~ .ls-intro.wr-brief{max-height:calc(100dvh - 66px)}
+}
+@media(max-height:760px) and (orientation:portrait){
+ .wr .wr-cinematic-backdrop ~ .ls-intro.wr-brief .ls-cinematic-title{
+   display:flex;align-items:center;gap:.27em;font-size:clamp(21px,6vw,32px);
+ }
+ .wr .wr-cinematic-backdrop ~ .ls-intro .ls-cinematic-title br{display:none}
+ .wr .wr-cinematic-backdrop ~ .ls-intro .ls-cinematic-title em{margin:0;font-size:9px}
+}
+.wr .wr-cinematic-backdrop ~ .ls-intro .rt-modes button{white-space:normal}
+@media(max-aspect-ratio:4/5){
+ .wr .wr-cinematic-backdrop{
+   background:linear-gradient(0deg,#080e17 12%,#080e17e8 40%,#080e175c 65%,transparent 85%);
+ }
+}

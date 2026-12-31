@@ -11,7 +11,7 @@ const vests:Record<Operator,number>={
   player:0x3265ee,kang_taesik:orange,yoon_sungho:0xd6a567,
   lee_jaehoon:0x2795ff,lim_junho:0x80c144,safety_monitor:0xc5eb25
 };
-export function officer(parent:T.Object3D,operator?:Operator){
+export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture){
   const vest=operator?vests[operator]:0xb0becd;
   const helmet=operator==='kang_taesik'?orange:
     operator==='lim_junho'||operator==='yoon_sungho'?0xffbc22:ivory;
@@ -99,12 +99,51 @@ export function officer(parent:T.Object3D,operator?:Operator){
   shell.plate(0,.946,-.187,.145,.095,.054,slate,.33);
   shell.box(0,.96,-.222,.104,.038,.014,ink,.33);
   lamp.box(0,.96,-.231,.068,.019,.01,operator?ice:amber,.33);
+  if(harbor){
+    // Assemble the lens guard, radio receiver and hard-hat fittings in the
+    // existing articulating batches so they add no per-part draw calls.
+    for(const side of [-1,1]){
+      shell.plate(.186*side,.927,.019,.024,.056,.12,carbon);
+      for(let j=0;j<4;j++)shell.box(.2*side,.927,.062-.029*j,.006,.032,.008,silver);
+      shell.tube(.249*side,.776,-.021,.021,.021,.018,ink,0,Math.PI/2);
+      shell.tube(.261*side,.776,-.021,.012,.012,.007,silver,0,Math.PI/2);
+      suit.plate(side*.156,.43,.245,.091,.045,.038,ink);
+      for(let j=0;j<3;j++)suit.box(side*.154,.412-.018*j,.266,.066,.006,.008,silver);
+      suit.line([side*.188,.295,.167],[side*.225,.195,.147],.018,amber);
+    }
+    shell.plate(0,.922,.234,.136,.062,.01,slate);
+    for(const side of [-1,0,1]){
+      shell.tube(.04*side,.922,.243,.019,.019,.017,ink,Math.PI/2);
+      lamp.tube(.04*side,.922,.254,.014,.014,.009,side?ice:ivory,Math.PI/2);
+    }
+    suit.hose([[-.169,.432,.262],[-.24,.395,.22],[-.269,.289,.16],[-.235,.227,.115]],.012,ink);
+  }
   shell.build(head);lamp.build(head,true);
   // Articulated respirator visor catches the dock lights.
   const visor=new T.Mesh(new T.SphereGeometry(1,24,14),new T.MeshPhongMaterial({
     color:0x084a68,shininess:70,specular:0xc9faff,emissive:0x011c29
   }));
   visor.position.set(0,.785,.175);visor.scale.set(.179,.081,.082);head.add(visor);
+  if(harbor){
+    // Sample the existing harbor panorama in the curved glass. Rain beads
+    // follow the head in local UV space, reflections track the camera.
+    visor.material.onBeforeCompile=shader=>{
+      shader.uniforms.port={value:harbor};
+      shader.vertexShader='varying vec2 glassUv;\n'+shader.vertexShader.replace('#include <begin_vertex>',
+        '#include <begin_vertex>\n glassUv=uv;');
+      shader.fragmentShader='uniform sampler2D port; varying vec2 glassUv;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+        vec3 eye=normalize(vViewPosition);
+        vec3 ray=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
+        vec2 sky=vec2(.5+.43*ray.x,.43+.26*ray.y);
+        vec2 cell=glassUv*vec2(128.,62.);
+        float seed=fract(sin(dot(floor(cell),vec2(39.77,7.35)))*1345.);
+        vec2 delta=fract(cell)-.32-.35*seed;
+        float bead=(1.-smoothstep(.08,.21,length(delta)))*step(.63,seed);
+        vec3 dock=texture2D(port,sky+bead*delta).rgb;
+        outgoingLight+=dock*vec3(.34,.58,.68)+vec3(.16,.4,.55)*bead;
+        #include <opaque_fragment>`);
+    };
+  }
   // The back of the rig is visible in the chase camera.
   if(operator==='kang_taesik'){
     for(const side of [-1,1])suit.tube(side*.195,.42,-.27,.073,.073,.41,vest);
