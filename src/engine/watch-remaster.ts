@@ -688,7 +688,7 @@ export class WestGate {
     for(const s of this.strikes){
       s.delay-=dt;
       if(s.delay<=0){
-        this.cue('strike',s);
+        this.cue('strike',s,s.source==='boss'?this.boss:undefined);
         if(this.boss&&s.source==='boss')this.weak=Math.max(.9,this.weak);
         if(distance(s,p)<s.radius)this.harm(s.source==='mortar'?9:18);
       }

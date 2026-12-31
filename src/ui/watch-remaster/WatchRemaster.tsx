@@ -1,4 +1,4 @@
-import {BossReveals,revealMs} from './BattleDirection';
+import {afterCut,finishMs,reportMs,BossReveals,revealMs} from './BattleDirection';
 import sortie from '../../../content/localization/watch-sortie-ko.json';
 import {pickupRadius,supplyHold} from '../../engine/watch-sortie';
 import {CounterHud,CounterReport,recordCircuits} from './Counter';
@@ -29,7 +29,7 @@ import {readLoadout,type Loadout,type Difficulty,readRecords,saveClear,type Gear
 import {Soundtrack,loadMix,saveMix,type Scene} from './score';
 import {Badges,Draft,MixPanel} from './Operations';
 
-type Mode='hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'arrival'|'run'|'paused'|'result'|'error';
+type Mode='hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'arrival'|'finish'|'run'|'paused'|'result'|'error';
 type View=ReturnType<typeof import('./renderer').createView>;
 const recordKey='psi.watch.remaster.west.v1';
 const readBest=()=>{try{return Number(localStorage.getItem(recordKey))||0}catch{return 0}};
@@ -51,7 +51,7 @@ function musicFor(mode:Mode,g:WestGate):Scene{
   if(mode==='paused'||mode==='error'||mode==='loading')return 'paused';
   if(mode==='result')return g.status==='clear'?'clear':'loss';
   if(mode==='draft')return 'draft';
-  if(mode==='arrival')return 'boss';
+  if(mode==='arrival'||mode==='finish')return 'boss';
   if(mode!=='run')return 'brief';
   if(g.boss)return 'boss';
   if(g.objective==='exit')return 'escape';
@@ -143,7 +143,12 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
   const best=isOuter(id)?short[id]?.best??0:Math.max(records[site]?.best??0,site==='harbor'&&loadout.difficulty==='standard'?legacy:0);
   const keys=useRef(new Set<string>()),input=useRef({x:0,z:0,dash:false,pulse:false,skill:false,repair:false});
   const joy=useRef({id:-1,x:0,y:0});
+  const reportAt=useRef(0);
+  function skipCut(pause=false){
+    if(current.current==='arrival'||current.current==='finish')switchMode(afterCut(game.current,pause));
+  }
   function switchMode(next:Mode){
+    if(next==='result')reportAt.current=performance.now();
     if(angle.current!==undefined)examine(false);
     keys.current.clear();joy.current.id=-1;
     input.current={x:0,z:0,dash:false,pulse:false,skill:false,repair:false};
@@ -199,7 +204,8 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     const reveals=new BossReveals();
     let revealStart=0;
-    const pause=()=>{if(current.current==='run'||current.current==='arrival')switchMode('paused')};
+    let finishElapsed=0,origin:Point={x:0,z:0},reportDone=false;
+    const pause=()=>{if(current.current==='run')switchMode('paused');else skipCut(true)};
     const hide=()=>{
       if(document.hidden){pause();audio.current?.mute()}
       else if(allowed.current)audio.current?.resume();
@@ -207,10 +213,10 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     const lost=()=>switchMode('error');
     function down(e:KeyboardEvent){
       if(openRef.current)return;
-      if(current.current==='arrival'){
+      if(current.current==='arrival'||current.current==='finish'){
         if(['Escape','Space','Enter','KeyP'].includes(e.code)){
           e.preventDefault();e.stopPropagation();
-          if(!e.repeat)switchMode(e.code==='KeyP'?'paused':'run');
+          if(!e.repeat)skipCut(e.code==='KeyP');
         }
         return;
       }
@@ -249,6 +255,29 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
         revealStart=now;switchMode('arrival');
       }
       const m=current.current;
+      if(m==='finish'){
+        // Bound the visual step so compiling the cut's first frame on a slow
+        // GPU cannot skip the entire collapse. Never spend simulation time here.
+        const progress=finishElapsed/finishMs;
+        finishElapsed+=dt*1000;
+        if(progress>=1)skipCut();
+        else{
+          clock+=dt*.32;
+          view.current.render(g,clock,dt,false,g.time,camera.current,undefined,undefined,{kind:'finish',origin,progress});
+        }
+        raf=requestAnimationFrame(frame);
+        return;
+      }
+      if(m==='result'){
+        const progress=reduced?1:Math.min(1,Math.max(0,(now-reportAt.current)/reportMs));
+        if(resized||(!reportDone&&(now-drawAt>=33||progress===1))){
+          drawAt=now;resized=false;reportDone=progress===1;
+          view.current.render(g,progress*2.9,dt,false,g.time,camera.current,undefined,undefined,{kind:'report',progress});
+        }
+        raf=requestAnimationFrame(frame);
+        return;
+      }
+      reportDone=false;
       if(m==='arrival'){
         const progress=Math.min(1,(now-revealStart)/revealMs);
         clock+=dt;
@@ -262,7 +291,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
         const held=(...codes:string[])=>Number(codes.some(k=>keys.current.has(k)));
         const u=input.current,before=g.time;
         const motion=localDirection(u.x+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),u.z+held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),view.current.yaw);
-        const focus=!reduced&&g.effects.some(e=>(e.kind==='perfect'||e.kind==='finish')&&g.time-e.time<.15);
+        const focus=!reduced&&g.effects.some(e=>e.kind==='perfect'&&g.time-e.time<.15);
         g.step(focus?dt*.45:dt,{...motion,dash:u.dash,pulse:u.pulse,skill:u.skill,repair:u.repair});
         u.skill=u.dash=u.pulse=u.repair=false;
         audio.current?.tick(g,before);
@@ -284,8 +313,15 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
               if(site==='harbor'&&loadout.difficulty==='standard'&&g.score>readBest())localStorage.setItem(recordKey,String(g.score));
             }catch{setFailed(true)}
           }
-          switchMode('result');
-        }else if(g.choices.length)switchMode('draft');
+        }
+        const kill=g.effects.find(e=>e.kind==='finish'&&e.time>before);
+        if(kill&&!reduced&&(g.status==='active'||g.status==='clear')){
+          origin=kill;finishElapsed=0;switchMode('finish');
+          raf=requestAnimationFrame(frame);
+          return;
+        }
+        if(g.status!=='active')switchMode('result');
+        else if(g.choices.length)switchMode('draft');
       }
       if(m==='brief'||m==='run'||resized){
         resized=false;
@@ -365,8 +401,8 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     g.rescue==='escort'&&g.objective!=='exit'?copy.escort:
     g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:g.intense?copy.waveHint:copy.sweep):g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
   const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
-  return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode} data-shift={!!g.shift}
-    onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival')switchMode('run');else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
+  return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode} data-clear={g.status==='clear'} data-shift={!!g.shift}
+    onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival'||mode==='finish')skipCut();else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
     <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
       if((!active&&!inspect)||joy.current.id!==-1)return;
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
@@ -374,10 +410,11 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     {!inspect&&<div className="wr-shade"/>}
     {mode==='brief'&&!inspect&&id==='harbor'&&<div className="wr-cinematic-backdrop" aria-hidden="true"/>}
     {inspect&&<div className="wf-inspect"><b>{copy.crew[loadout.operator][0]}</b><small>{lens.drag}</small></div>}
-    {mode==='arrival'?<div className="wr-arrival">
-      <div role="status"><small>{data.code}　/　{lens.incoming}</small>
+    {mode==='result'&&<div className="wr-report-label">{data.code}　/　{lens.report}</div>}
+    {mode==='arrival'||mode==='finish'?<div className="wr-arrival">
+      <div role="status"><small>{data.code}　/　{mode==='finish'?lens.eliminated:lens.incoming}</small>
         <strong>{g.shift&&!g.shift.final?shiftText.mid:data.boss}</strong></div>
-      <button type="button" onClick={()=>{if(current.current==='arrival')switchMode('run')}}>{lens.skip}<ChevronRight size={16}/></button>
+      <button type="button" onClick={()=>skipCut()}>{lens.skip}<ChevronRight size={16}/></button>
     </div>:<header>
       {active?<div className="wr-hp"><Shield size={18}/><b>{g.player.hp}</b>
         <progress aria-label={copy.health} value={g.player.hp} max={g.maxHP}/>

@@ -59,3 +59,9 @@ export function forecast(id:Mission,t:number,hazard:boolean,repaired:boolean,red
   const bolt=!reduced&&!repaired&&c.kind==='rain'&&age>=0&&age<.66?Math.sin(Math.PI*age/.66)**2:0;
   return {wind,strength,bolt,cycle:Math.floor(cycle)};
 }
+
+export const finishMs=1380,reportMs=2900;
+export function afterCut(g:WestGate,pause:boolean){
+  return g.status!=='active'?'result':g.choices.length?'draft':pause?'paused':'run';
+}
+

@@ -26,7 +26,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
         varying vec4 proj;
         varying vec3 world;
         uniform sampler2D tDiffuse,rough;
-        uniform float clock,flash,sector,westGate;
+        uniform float clock,flash,sector,westGate,water,soften;
         uniform vec3 tint;
         uniform vec4 leftBoot,rightBoot,leftRing,rightRing;
         float sole(vec2 p,vec4 boot){
@@ -45,15 +45,21 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
           vec3 tex=texture2D(rough,p/13.).rgb;
           float h=tex.r;
           float wet=smoothstep(.40,.56,texture2D(rough,p/31.+.25).g+.13-h*.27);
+          wet*=water;
           vec2 uv=proj.xy/proj.w;
           vec2 cell=floor(p*1.35);
           float seed=fract(sin(dot(cell,vec2(35.63,18.79)))*432.1);
           float age=fract(clock*1.2+seed*21.);
           float dist=length(fract(p*1.35)-.32-seed*.36);
-          float ripple=(1.-age)*line(dist-age*.28,.005)*wet;
+          float ripple=step(.45,water)*(1.-age)*line(dist-age*.28,.005)*wet;
           float wave=sin(p.y*62.+clock*4.+sin(27.*p.x))*0.0011+ripple*.009;
           uv+=vec2(dFdx(h)*.06+wave,(h-.5)*.092+wave*2.)*(1.15-.55*wet);
           vec3 ref=texture2D(tDiffuse,uv).rgb;
+          // Directional roughness softens distant silhouettes on brushed slabs.
+          if(soften>.5){
+            vec2 blur=vec2(.0009,.002+.004*(1.-wet));
+            ref=.54*ref+.23*(texture2D(tDiffuse,uv-blur).rgb+texture2D(tDiffuse,uv+blur).rgb);
+          }
           vec3 base=tex*tex*vec3(.22,.39,.52);
           float x=abs(p.x),z=abs(p.y);
           float lane=max(line(x-2.4,.067),line(x-2.71,.027));
@@ -70,7 +76,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
           base=mix(base,vec3(.55,.70,.70),bay*h);
           vec3 view=normalize(cameraPosition-world);
           float facing=pow(1.-abs(view.y),2.);
-          vec3 col=mix(base,ref,clamp(.067+wet*.245+facing*.57,.0,.84));
+          vec3 col=mix(base,ref,clamp(.043+wet*.36+facing*(.23+.43*water),.0,.84));
           col+=ripple*vec3(.09,.21,.26);
           col*=1.-.55*smoothstep(9.,13.,x);
           col+=vec3(.68,.19,.025)*exp(-abs(p.x-11.9)*.96)*(.48+.36*cos(p.y*1.26));
@@ -125,6 +131,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
   slabs.wrapS=slabs.wrapT=T.RepeatWrapping;slabs.anisotropy=4;
   const uniforms=(deck.material as T.ShaderMaterial).uniforms;
   uniforms.rough!.value=slabs;
+  uniforms.water={value:0};uniforms.soften={value:0};
   const palettes={
     harbor:[0,1,1,1],tunnel:[1,1.5,.82,.48],tower:[2,1.72,.75,1.3],
     plant:[3,.4,1.13,.64],demolition:[4,2.1,.68,.31],offshore:[5,.57,1.04,1.36]
@@ -268,7 +275,8 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
         if(depth>0. && depth<1. && length(offset-depth*sight)<1.85) discard;`);
     };
   }
-  return {deck,lamps,contacts,update(t:number,x:number,z:number,pulse:number){
+  return {deck,lamps,contacts,update(t:number,x:number,z:number,pulse:number,water:number,soften:boolean){
+    uniforms.water!.value=water;uniforms.soften!.value=soften?1:0;
     eyeLine.set(x,1.,z);
     uniforms.clock!.value=t;uniforms.player!.value.set(x,z);uniforms.flash!.value=pulse;
   }};

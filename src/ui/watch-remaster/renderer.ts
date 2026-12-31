@@ -1,3 +1,5 @@
+import {attackBeat,driveTool} from './AttackMotion';
+import {portraitShot,wreckShot,type Ending} from './EndingShot';
 import {combatFx} from './CombatFx';
 import {weather} from './Weather';
 import {bossShot} from './BossShot';
@@ -13,7 +15,7 @@ import {chassis,lights} from './HarborMachines';
 import {shiftEffects} from './shift-effects';
 import {machine,equipment} from './Machinery';
 import * as T from 'three';
-import {brushedAlloy,finishModels} from './Alloy';
+import {brushedAlloy,finishModels,reflectEquipment} from './Alloy';
 import {wayfinder} from './Wayfinder';
 import {callRadius} from '../../engine/watch-shift';
 import {radius,contactRadius,type Point,type WestGate} from '../../engine/watch-remaster';
@@ -100,6 +102,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   }
   const feet=shadow(2.38),cast=shadow(1.25);
   cast.scale.y=2.45;cast.rotation.z=-.35;cast.material.opacity=.72;
+  const updateWeather=weather(scene,sun,mission,compact||quality==='smooth',reduced);
+  const backdrop=new Set(scene.children);
+  backdrop.delete(consoleUnit);
   const field=fieldFx(scene,site),guide=wayfinder(scene);
   const shiftView=shiftEffects(scene,reduced),counterView=counterFx(scene,reduced);
   const rig=machine(site),hardware=equipment(scene);
@@ -113,7 +118,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   // Keep shared geometry attached to the scene for disposal, never allocate it during a wave.
   for(const shell of Object.values(shells)){shell.visible=false;scene.add(shell)}
   const alloy=brushedAlloy();
-  finishModels([crew,rig.group,buddy,...Object.values(shells),...Object.values(fleet)],alloy);
+  const surfaces=[crew,rig.group,buddy,...Object.values(shells),...Object.values(fleet)];
+  finishModels(surfaces,alloy);
+  reflectEquipment(surfaces,alloy,images[0]!,quality==='smooth');
   crew.traverse(part=>{
     if(part instanceof T.Mesh&&part.userData.workwear&&part.material instanceof T.MeshPhongMaterial){
       part.material.specular.setHex(0x243340);
@@ -164,8 +171,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     scene.add(beam);
     return {ring,beam,flare:glow(ice,2)};
   });
-  const updateWeather=weather(scene,sun,mission,compact||quality==='smooth',reduced);
-  const updateCombat=combatFx(scene,reduced);
+
   const revealBoss=bossShot(camera);
   const sparks=new Float32Array(3*650),sparkGeometry=new T.BufferGeometry();
   sparkGeometry.setAttribute('position',new T.BufferAttribute(sparks,3));
@@ -182,8 +188,19 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     return {x:50+50*v.x/div,y:50-50*v.y/div,off:div>1,angle:Math.atan2(-v.y,v.x*aspect)};
   }
 
+  // Stage only the yard and the subject during cuts. Keep every gameplay
+  // object attached for deterministic cleanup and the next sortie.
+  const arena=new T.Group(),wreck=new T.Group(),vfx=new T.Group();
+  arena.add(...scene.children.filter(o=>!backdrop.has(o)));
+  scene.add(arena,wreck,vfx);
+  const finish=wreckShot(wreck,rig.group,compact);
+  const updateCombat=combatFx(vfx,reduced);
+  function draw(focus?:number){
+    if(lens&&focus!==undefined&&scale>.8)lens.draw(scene,camera,focus);
+    else{lens?.release();gl.render(scene,camera)}
+  }
   const rigView=new CameraRig();
-  function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number,reveal?:number){
+  function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number,reveal?:number,cut?:Ending){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
     if((!brief||harbor)&&dt>.043&&dt<.3)slow++;else slow=Math.max(0,slow-.25);
@@ -193,6 +210,35 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       lastW=w;lastH=h;aspect=w/h;
       gl.setPixelRatio(scale*Math.min(devicePixelRatio,1.65,Math.sqrt(budget/(w*h))));
       gl.setSize(w,h,false);camera.aspect=aspect;
+    }
+    const low=scale<=.8||quality==='smooth';
+    const {wind,water}=updateWeather(g,t,dt,brief,low||!!cut||(reveal!==undefined&&reveal<.76));
+    arena.visible=!cut;
+    wreck.visible=cut?.kind==='finish';
+    vfx.visible=cut?.kind!=='report';
+    if(cut){
+      const u=cut.progress;
+      crew.visible=feet.visible=cast.visible=cut.kind==='report';
+      shafts?.(t,!low);
+      if(cut.kind==='finish'){
+        const {x,z}=cut.origin;
+        const flash=Math.sin(Math.PI*Math.min(1,u/.73));
+        keyLight.intensity=1.7+flash;
+        rim.position.set(x,1,z+1);rim.intensity=4+flash*17;
+        dock.update(t,x,z,flash,water,!low);
+        updateCombat(g,wind,low,undefined,cut);
+        draw(finish(g,camera,cut.origin,u));
+      }else{
+        const portrait={clear:g.status==='clear',progress:T.MathUtils.smoothstep(u,0,.85)};
+        keyLight.intensity=portrait.clear?2.27:1.06;
+        rim.position.set(-.8,1.68,4.63);rim.intensity=portrait.clear?6:3;
+        dock.update(t,0,5,0,water,!low);
+        suit(g,t,dt,true,undefined,undefined,Infinity,reduced,portrait);
+        worker(g,t,dt,true,g.worker,undefined,Infinity,reduced,portrait);
+        feet.position.set(0,.016,5);cast.position.set(-.19,.013,5.45);
+        draw(portraitShot(camera,u));
+      }
+      return;
     }
     const p=g.player;
     const pulse=g.effects.find(e=>e.kind==='pulse'||e.kind==='skill'||e.kind==='finish');
@@ -231,10 +277,10 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     }
     const lift=reveal===undefined?0:revealBoss(g,reveal);
     const closeup=reveal!==undefined&&reveal<.76;
-    const low=scale<=.8||quality==='smooth';
-    const wind=updateWeather(g,t,dt,brief,low||closeup);
     updateCombat(g,wind,low,reveal);
-    suit(g,harbor&&reduced&&brief?0:t,dt,brief,undefined,inspect);worker(g,t,dt,brief,g.worker);
+    const injury=g.effects.find(e=>e.kind==='hit');
+    suit(g,harbor&&reduced&&brief?0:t,dt,brief,undefined,inspect,injury?g.time-injury.time:Infinity,reduced);
+    worker(g,t,dt,brief,g.worker,undefined,Infinity,reduced);
     if(dock.contacts&&(reduced||quality==='smooth'||scale<=.8)){
       for(const contact of dock.contacts)contact.ripple.w=0;
     }
@@ -253,7 +299,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     if(g.shift)callCircle.position.set(g.shift.callPoint.x,.075,g.shift.callPoint.z);
     field(g,reduced?0:t);
     shafts?.(reduced?0:t,scale>.8&&(brief||mode==='close'));
-    dock.update(reduced?0:t,p.x,p.z,flash);
+    dock.update(reduced?0:t,p.x,p.z,flash,water,!low);
     feet.position.set(p.x,.016,p.z);cast.position.set(p.x-.19,.013,p.z+.45);
     // In the briefing the escort holds behind the shoulder. It takes its
     // original weapon position as the lens pulls back.
@@ -317,12 +363,16 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         o.lamp.material.opacity=opacity;
       }
     }
-    hardware(g,reduced?0:t,closeup);
+    hardware(g,reduced?0:t,closeup,reduced);
     if(boss){
       const turn=reduced?0:t*(g.secondPhase?7:4);
-      if(site==='tunnel')rig.arm.rotation.z=turn;
-      else if(site==='tower'||site==='offshore')rig.arm.rotation.y=turn;
-      else rig.arm.position.y=.13*Math.sin(turn);
+      const {charge,punch}=attackBeat(g);
+      driveTool(rig.arm,mission,turn,reduced?0:charge,reduced?0:punch,g.broken);
+      if(!reduced){
+        rig.group.rotation.x+=.14*charge-.31*punch;
+        rig.group.rotation.z+=g.broken?.12*g.partSide:0;
+        rig.group.position.y+=.25*charge-.51*punch;
+      }
       rig.toolMesh.material.opacity=heavyParts[0]!.material.opacity;
     }
     spin(vehicles,reduced?0:t);
@@ -391,14 +441,8 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       sprite.material.color.setHex(site==='plant'?0x72ff70:site==='demolition'?0xf89552:0x98dcf9);
     });
     shiftView(g);counterView(g);
-    if(lens&&(brief||reveal!==undefined)&&scale>.8){
-      const focus=reveal!==undefined&&boss?camera.position.distanceTo(v.set(boss.x,2.14+lift,boss.z)):shot?.focus??3.4;
-      lens.draw(scene,camera,focus);
-    }
-    else{
-      lens?.release();
-      gl.render(scene,camera);
-    }
+    const focus=reveal!==undefined&&boss?camera.position.distanceTo(v.set(boss.x,2.14+lift,boss.z)):shot?.focus??3.4;
+    draw(brief||reveal!==undefined?focus:undefined);
   }
   return {render,project,get yaw(){return rigView.yaw},dispose(){
     const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();

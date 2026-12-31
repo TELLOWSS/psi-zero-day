@@ -51,7 +51,8 @@ export function weather(scene:T.Scene,sun:T.DirectionalLight,id:Mission,compact:
       bolt.material.opacity=flash;
     }
     air.visible=!reduced;
-    if(reduced)return 0;
+    const surface={wind:reduced?0:wind,water:rain?.47+.53*strength:snow?.29:.055};
+    if(reduced)return surface;
     const count=Math.floor(max*(low?.55:1)*(rain?.64+.36*strength:.26+.36*strength));
     const speed=rain?13:snow?1.8:ember?-2.6:.44;
     drift+=wind*dt*(rain?12:4);
@@ -68,6 +69,6 @@ export function weather(scene:T.Scene,sun:T.DirectionalLight,id:Mission,compact:
     }
     geo.setDrawRange(0,count*2);coords.needsUpdate=true;
     air.material.opacity=rain?(brief?.38:.22+.31*strength):snow||ember?.78:.39;
-    return wind;
+    return surface;
   };
 }
