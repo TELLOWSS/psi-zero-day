@@ -1,3 +1,4 @@
+import {BossReveals,revealMs} from './BattleDirection';
 import sortie from '../../../content/localization/watch-sortie-ko.json';
 import {pickupRadius,supplyHold} from '../../engine/watch-sortie';
 import {CounterHud,CounterReport,recordCircuits} from './Counter';
@@ -28,7 +29,7 @@ import {readLoadout,type Loadout,type Difficulty,readRecords,saveClear,type Gear
 import {Soundtrack,loadMix,saveMix,type Scene} from './score';
 import {Badges,Draft,MixPanel} from './Operations';
 
-type Mode='hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'run'|'paused'|'result'|'error';
+type Mode='hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'arrival'|'run'|'paused'|'result'|'error';
 type View=ReturnType<typeof import('./renderer').createView>;
 const recordKey='psi.watch.remaster.west.v1';
 const readBest=()=>{try{return Number(localStorage.getItem(recordKey))||0}catch{return 0}};
@@ -50,6 +51,7 @@ function musicFor(mode:Mode,g:WestGate):Scene{
   if(mode==='paused'||mode==='error'||mode==='loading')return 'paused';
   if(mode==='result')return g.status==='clear'?'clear':'loss';
   if(mode==='draft')return 'draft';
+  if(mode==='arrival')return 'boss';
   if(mode!=='run')return 'brief';
   if(g.boss)return 'boss';
   if(g.objective==='exit')return 'escape';
@@ -195,7 +197,9 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     const resize=new ResizeObserver(()=>{resized=true});
     resize.observe(el);
     const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const pause=()=>{if(current.current==='run')switchMode('paused')};
+    const reveals=new BossReveals();
+    let revealStart=0;
+    const pause=()=>{if(current.current==='run'||current.current==='arrival')switchMode('paused')};
     const hide=()=>{
       if(document.hidden){pause();audio.current?.mute()}
       else if(allowed.current)audio.current?.resume();
@@ -203,6 +207,13 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     const lost=()=>switchMode('error');
     function down(e:KeyboardEvent){
       if(openRef.current)return;
+      if(current.current==='arrival'){
+        if(['Escape','Space','Enter','KeyP'].includes(e.code)){
+          e.preventDefault();e.stopPropagation();
+          if(!e.repeat)switchMode(e.code==='KeyP'?'paused':'run');
+        }
+        return;
+      }
       if(angle.current!==undefined){
         if(e.code==='Escape'){e.preventDefault();examine(false)}
         else if(e.code==='ArrowLeft'||e.code==='ArrowRight'){e.preventDefault();angle.current+=e.code==='ArrowLeft'?-.28:.28}
@@ -233,7 +244,19 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     function frame(now:number){
       if(disposed||!view.current||current.current==='error')return;
       const dt=Math.min(.15,Math.max(0,(now-last)/1000));last=now;
-      const m=current.current,g=game.current;
+      const g=game.current;
+      if(current.current==='run'&&reveals.begin(g,reduced)){
+        revealStart=now;switchMode('arrival');
+      }
+      const m=current.current;
+      if(m==='arrival'){
+        const progress=Math.min(1,(now-revealStart)/revealMs);
+        clock+=dt;
+        view.current.render(g,clock,dt,false,g.time,camera.current,undefined,progress);
+        if(progress===1)switchMode('run');
+        raf=requestAnimationFrame(frame);
+        return;
+      }
       if(m==='run'||m==='brief')clock+=dt;
       if(m==='run'){
         const held=(...codes:string[])=>Number(codes.some(k=>keys.current.has(k)));
@@ -343,7 +366,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:g.intense?copy.waveHint:copy.sweep):g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
   const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
   return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode} data-shift={!!g.shift}
-    onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(inspect)examine(false);else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
+    onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival')switchMode('run');else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
     <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
       if((!active&&!inspect)||joy.current.id!==-1)return;
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
@@ -351,7 +374,11 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     {!inspect&&<div className="wr-shade"/>}
     {mode==='brief'&&!inspect&&id==='harbor'&&<div className="wr-cinematic-backdrop" aria-hidden="true"/>}
     {inspect&&<div className="wf-inspect"><b>{copy.crew[loadout.operator][0]}</b><small>{lens.drag}</small></div>}
-    <header>
+    {mode==='arrival'?<div className="wr-arrival">
+      <div role="status"><small>{data.code}　/　{lens.incoming}</small>
+        <strong>{g.shift&&!g.shift.final?shiftText.mid:data.boss}</strong></div>
+      <button type="button" onClick={()=>{if(current.current==='arrival')switchMode('run')}}>{lens.skip}<ChevronRight size={16}/></button>
+    </div>:<header>
       {active?<div className="wr-hp"><Shield size={18}/><b>{g.player.hp}</b>
         <progress aria-label={copy.health} value={g.player.hp} max={g.maxHP}/>
       </div>:<button type="button" onClick={()=>inspect?examine(false):mode==='menu'||mode==='crew'||mode==='hq'?choose(id):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
@@ -364,7 +391,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
           {enabled?<AudioLines size={18}/>:<VolumeX size={18}/>}</button>}
         {active&&<button aria-label={copy.pause} onClick={()=>switchMode('paused')}><Pause size={18}/></button>}
       </div>
-    </header>
+    </header>}
     {mixOpen&&<div className="wr-mix-layer"><MixPanel listen={(id,scene)=>{audio.current?.scene(scene,id)}} demo={()=>{
       audio.current?.radio.resume();audio.current?.radio.say('START',5);
     }} site={id} enabled={enabled} mix={mix} update={m=>{
