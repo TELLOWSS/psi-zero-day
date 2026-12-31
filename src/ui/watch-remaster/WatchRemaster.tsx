@@ -232,6 +232,13 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     const lost=()=>switchMode('error');
     function down(e:KeyboardEvent){
       if(openRef.current)return;
+      // Repeated native dialog cancellations can become non-cancelable in Chromium.
+      if(e.code==='Escape'&&['locker','trials','menu','crew','hq','draft'].includes(current.current)){
+        e.preventDefault();e.stopPropagation();
+        if(e.repeat||current.current==='draft')return;
+        if(current.current==='locker')leaveLocker();else choose(id);
+        return;
+      }
       if(current.current==='arrival'||current.current==='finish'){
         if(['Escape','Space','Enter','KeyP'].includes(e.code)){
           e.preventDefault();e.stopPropagation();

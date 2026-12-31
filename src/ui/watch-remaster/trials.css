@@ -55,3 +55,25 @@
  .wx-panel>:is(.wx-weather,.wx-weather+p,.wx-foot){grid-column:1/-1}
  .wr .wx-panel button{min-height:36px}
 }
+@media(orientation:landscape) and (min-height:521px) and (max-height:670px){
+ .wx-panel{padding:16px;font-size:14px}
+ .wx-banner{padding:12px 18px;margin-block:10px}
+ .wx-panel p{margin:8px 0}
+ .wr .wx-shelf button{min-height:54px}
+}
+@media(orientation:landscape) and (max-height:405px){
+ .wx-room{padding-block:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-bottom))}
+ .wx-panel{padding-block:6px;font-size:12px;column-gap:9px}
+ .wx-panel p{margin:4px 0}
+ .wr .wx-modes button{padding-block:5px}
+ .wx-modes svg{height:18px;margin:0}
+ .wx-foot{padding-top:6px}
+ .wx-nav{margin-bottom:5px}
+ .wx-banner{padding:8px}
+ .wx-banner h2{font-size:19px}
+}
+@media(orientation:landscape) and (max-height:345px){
+ .wx-modes svg{display:none}
+ .wx-panel{grid-template-columns:32% 1fr}
+ .wx-banner small{letter-spacing:0}
+}
