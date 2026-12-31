@@ -1,3 +1,4 @@
+import {armorWings} from './TacticalGear';
 import {fracture} from './AttackMotion';
 import * as T from 'three';
 import {Parts,ice,amber,red} from './models';
@@ -90,8 +91,9 @@ export function machine(site:Site){
   }
   if(site==='offshore')body.tube(0,.52,0,.04,.08,.54,steel);
   body.build(group);light.build(group,true);const toolMesh=tool.build(arm);group.add(arm);
+  const transform=armorWings(group,site,c);
   group.traverse(o=>{if(o instanceof T.Mesh)o.material.transparent=true});
-  return {group,arm,toolMesh};
+  return {group,arm,toolMesh,transform};
 }
 export function equipment(scene:T.Scene){
   const chip=new T.Group(),plate=new Parts(),cargo=new T.Group();

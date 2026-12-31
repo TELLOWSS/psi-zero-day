@@ -374,6 +374,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         rig.group.position.y+=.25*charge-.51*punch;
       }
       rig.toolMesh.material.opacity=heavyParts[0]!.material.opacity;
+      rig.transform(g,reduced,rig.toolMesh.material.opacity,punch);
     }
     spin(vehicles,reduced?0:t);
     zones.forEach((a,i)=>{

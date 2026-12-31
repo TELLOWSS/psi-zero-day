@@ -1,3 +1,4 @@
+import {Tactics} from './watch-tactics';
 import {Counter} from './watch-counter';
 import {Machinery,districtRelays,isOuter,type Mission} from './watch-route';
 import {ExpeditionRoute,applyExpeditionSupport} from './watch-expedition';
@@ -34,6 +35,7 @@ const position=(p:Point)=>({x:p.x,z:p.z});
 
 export class WestGate {
   readonly site:Site;
+  readonly tactics:Tactics;
   readonly counter:Counter;
   readonly operation:FieldAction;
   readonly machinery?:Machinery;
@@ -182,6 +184,7 @@ export class WestGate {
     this.operator=loadout.operator;
     this.difficulty=loadout.difficulty;
     this.site=site;this.index=sites.indexOf(site);
+    this.tactics=new Tactics(mission,seed,!!shift);
     this.seed=seed;this.counter=new Counter(seed);this.operation=new FieldAction(site,seed);
     if(shift&&!isOuter(mission)&&site!=='harbor')this.expedition=new ExpeditionRoute(site);
     const start=mastery(records);
@@ -335,6 +338,7 @@ export class WestGate {
     if(this.guard||this.shift?.final&&this.shift.sorties.block()){
       this.guard=0;this.immune=1;this.cue('guard',this.player);return;
     }
+    this.tactics.combo=0;
     this.hits++;this.player.hp=Math.max(0,this.player.hp-Math.round(amount*this.rules.damage));
     this.immune=.85;
     this.counter.hit(this);this.cue('hit',this.player);
@@ -419,6 +423,7 @@ export class WestGate {
     if(this.site==='tower'&&!this.halted)p.x=bound(p.x+dt*(this.leak.x<0?1.42:-1.42),dock.x);
   }
   private pursue(d:Flyer,dt:number,r:number){
+    if(this.tactics.flank(d,dt))return;
     const p=this.player;
     if(d.role==='lancer'){
       if(d.aim){
@@ -457,8 +462,9 @@ export class WestGate {
   private attack(d:Flyer){
     const phase=this.secondPhase,center=this.player;
     const base=this.machinery?.spec.moves[this.pattern%3]??bossPattern(this.site,this.difficulty,this.pattern,this.seed,phase);
-    const move=this.shift?.final&&this.difficulty!=='story'&&this.pattern%(this.difficulty==='extreme'?2:this.intense?4:5)===1?
+    const original=this.shift?.final&&this.difficulty!=='story'&&this.pattern%(this.difficulty==='extreme'?2:this.intense?4:5)===1?
       (center.moving?'trail':'fan'):base;
+    const move=this.tactics.pattern(this,original);
     this.attackName=move;
     const angle=this.index*Math.PI/6+this.pattern++*Math.PI/2;
     const duration=phase?1.05:1.29;
@@ -665,10 +671,11 @@ export class WestGate {
     if(!waiting&&this.operation.pad)this.ambush(this.operation.pad);
     this.intercept();
     this.counter.tick(this,dt);
+    this.tactics.coordinate(this,dt,point=>this.warn(point,1.42,1.35,'mortar'));
     for(const d of this.drones){
       if(d.hp<=0){
         this.shift?.defeated(this,d);
-        this.cue('burst',d);this.kills++;this.counter.fire(this,'hunt');
+        this.cue('burst',d);this.kills++;this.tactics.kill(this.time);this.counter.fire(this,'hunt');
         this.skill=Math.min(100,this.skill+(this.shift ? .7 : 1.5));
         this.charge=Math.min(100,this.charge+(this.shift?1.5:this.difficulty==='extreme'?3:this.difficulty==='hard'?5:9));
         if(d.heavy){this.counter.reset();this.cue('finish',d);this.strikes=[];this.attackName=undefined;this.weak=0}
@@ -694,6 +701,7 @@ export class WestGate {
       }
     }
     this.strikes=this.strikes.filter(s=>s.delay>0);
+    this.tactics.tick(this,dt);
     if(!p.hp)this.status='down';
     else if(this.time>=this.limit)this.status='timeout';
     else if(this.objective==='exit'&&distance(p,gate)<=radius){

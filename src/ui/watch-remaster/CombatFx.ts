@@ -1,3 +1,4 @@
+import {secureRadius} from '../../engine/watch-tactics';
 import * as T from 'three';
 import type {WestGate} from '../../engine/watch-remaster';
 import {wreckTime,type Ending} from './EndingShot';
@@ -84,6 +85,50 @@ export function combatFx(scene:T.Object3D,reduced:boolean){
     }else if(reveal!==undefined&&b){
       if(reveal>.32&&reveal<.96)blast(b.x,b.z,(reveal-.32)/.64,2,wind,low,true);
     }else{
+      const a=g.tactics;
+      if(a.state==='active'&&a.order==='secure'){
+        const {x,z}=a.point;
+        tint.setHex(0x20ffe2);
+        put(rings,x,.09,z,secureRadius,1,secureRadius);
+        const fill=secureRadius*(.16+.81*a.progress(g));
+        put(rings,x,.1,z,fill,1,fill);
+        for(let i=0;i<8;i++){
+          const angle=i*Math.PI/4;
+          put(shards,x+Math.sin(angle)*secureRadius,.34,z+Math.cos(angle)*secureRadius,.07,.32,.07);
+        }
+      }
+      if(a.squad){
+        const {left,right,axis,center}=a.squad;
+        tint.setHex(0xff6b33);
+        for(const d of [left,right]){
+          const side=d===left?1:-1;
+          put(rings,d.x,.11,d.z,.89,1,.89);
+          for(let i=1;i<=6;i++){
+            const u=i/7;
+            put(shards,d.x+(center.x+side*axis.x*2.4-d.x)*u,.21,d.z+(center.z+side*axis.z*2.4-d.z)*u,.079,.065,.079);
+          }
+        }
+      }
+      if(!reduced){
+        let impact;
+        for(let i=g.effects.length-1;i>=0;i--){
+          const e=g.effects[i]!;
+          if(t-e.time>=.42)break;
+          if(e.kind==='perfect'||e.kind==='return'||(e.kind==='burst'&&a.combo>=2)){impact=e;break}
+        }
+        if(impact){
+          const u=(t-impact.time)/.42;
+          const n=impact.kind==='burst'?Math.min(4,a.combo):g.counter.chain;
+          tint.setHex(impact.kind==='perfect'?0x67feff:0xffc04a).multiplyScalar((1-u)*1.35);
+          const r=(1.05+.46*n)*(1-(1-u)**3);
+          put(rings,impact.x,.18,impact.z,r,1,r);
+          for(let i=0;i<(low?6:9+3*n);i++){
+            const angle=i*2.4;
+            put(shards,impact.x+Math.sin(angle)*r,.3+u*(.5+i%3*.38),impact.z+Math.cos(angle)*r,
+              .034,.034,.28*(1-u),angle,-.33);
+          }
+        }
+      }
       const upgrade=evolution.sample(g);
       if(upgrade){
         const u=upgrade.progress,r=.28+1.85*(1-u)**2;

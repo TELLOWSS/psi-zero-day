@@ -1,3 +1,6 @@
+import {comboWindow} from '../../engine/watch-tactics';
+import {Debrief} from './Tactics';
+import tac from '../../../content/localization/watch-tactics-ko.json';
 import {Cpu,Check} from 'lucide-react';
 import {amount,catalog,collection,outputs,pairs,triggers,type Chip} from '../../engine/watch-counter';
 import {inGap} from '../../engine/watch-counter';
@@ -49,14 +52,17 @@ export function CounterHud({g}:{g:WestGate}){
   const ready=left<=a.window&&!g.dash;
   const wave=r&&!r.resolved;
   const proc=a.proc&&a.procUntil>g.time?a.proc:undefined;
+  const a5=g.tactics;
   const text=ready?c.dodge:time?c.perfect+' ×'+a.chain+'  /  '+c.ready+' '+time.toFixed(1):
-    wave?(inGap(r,g.player)?c.warning:c.ring):proc?benefit(proc,a.linked(proc)):g.time<5?c.hint:'';
-  return text?<div className="wc-action" data-state={ready?'ready':time?'return':wave?'wave':'tip'}>{text}</div>:null;
+    wave?(inGap(r,g.player)?c.warning:c.ring):a5.squad?tac.trap:
+    g.time-a5.lastReturn<.95?tac.hit+' ×'+a.chain:
+    a5.combo>=2&&g.time-a5.lastKill<1.15?tac.combo+' ×'+a5.combo:proc?benefit(proc,a.linked(proc)):g.time<5?c.hint:'';
+  return text?<div className="wc-action" data-state={ready?'ready':time?'return':wave?'wave':g.time-a5.lastReturn<.95?'return':'tip'}>{text}</div>:null;
 }
 export function CounterReport({g,paused}:{g:WestGate;paused:boolean}){
   const a=g.counter;
-  return <div className="wc-report">
-    {paused?<>{c.hint}<br/>{c.timing}</>:<>{c.perfect} {a.count}　{c.chain} ×{a.peak}　{c.bonus} +{Math.round(a.points*g.rules.reward)}</>}
+  return <>{!paused&&<Debrief g={g}/>}<div className="wc-report">
+    {paused?<>{c.hint}<br/>{c.timing}<br/>{tac.combo} · {comboWindow}{tac.comboRule}</>:<>{c.perfect} {a.count}　{c.chain} ×{a.peak}　{c.bonus} +{Math.round(a.points*g.rules.reward)}</>}
     {paused&&a.chips.map(k=><div key={k.trigger}>{c.triggers[k.trigger]} → {benefit(k,a.linked(k))} {a.linked(k)?c.link:''}</div>)}
-  </div>;
+  </div></>;
 }

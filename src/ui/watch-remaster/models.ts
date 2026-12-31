@@ -259,7 +259,7 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
     if(portrait)root.position.set(0,0,5);
     else root.position.set(p.x,0,p.z);
     root.rotation.y=yaw;
-    mount?.(g,t,yaw);
+    mount?.(g,t,yaw,reduced);
     hips.position.y=pelvisHeight(phase,blend,dash)-.073*hit-.045*brake;
     body.position.x=.035*lean*blend+.022*hit;
     const recoil=!brief&&!escort&&g.shift?.arsenal.rails[0];
