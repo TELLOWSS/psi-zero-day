@@ -32,3 +32,30 @@ export function finishModels(roots:T.Object3D[],map:T.Texture){
     m.flatShading=false;m.specular.setHex(0x7693ad);m.shininess=59;
   });
 }
+
+// Reuse the district panorama for glancing metal highlights. Do not sample
+// beyond the atlas tile, or coat fabric, glass and unlit safety lamps.
+export function reflectEquipment(roots:T.Object3D[],alloy:T.Texture,sky:T.Texture,lightweight:boolean){
+  const rect=new T.Vector4(sky.offset.x,sky.offset.y,sky.repeat.x,sky.repeat.y);
+  for(const root of roots)root.traverse(node=>{
+    if(!(node instanceof T.Mesh)||node.userData.workwear)return;
+    const mat=node.material;
+    if(!(mat instanceof T.MeshPhongMaterial)||!mat.vertexColors)return;
+    mat.specularMap=alloy;
+    mat.shininess=74;
+    if(lightweight)return;
+    mat.onBeforeCompile=shader=>{
+      shader.uniforms.yard={value:sky};
+      shader.uniforms.tile={value:rect};
+      shader.fragmentShader='uniform sampler2D yard; uniform vec4 tile;\n'+shader.fragmentShader.replace(
+        '#include <opaque_fragment>',`
+          vec3 sight=normalize(vViewPosition);
+          vec3 bounce=transformDirectionByInverseViewMatrix(reflect(-sight,normal),viewMatrix);
+          vec2 st=tile.xy+tile.zw*(vec2(.5,.49)+bounce.xy*vec2(.45,.31));
+          float fresnel=pow(1.-clamp(dot(normal,sight),0.,1.),3.);
+          vec3 sheen=texture2D(yard,st).rgb;
+          outgoingLight+=sheen*(.075+.39*fresnel)*specularStrength;
+          #include <opaque_fragment>`);
+    };
+  });
+}

@@ -1,3 +1,4 @@
+import {fracture} from './AttackMotion';
 import * as T from 'three';
 import {Parts,ice,amber,red} from './models';
 import {sites,operators,type Site} from '../../engine/watch-campaign';
@@ -96,6 +97,10 @@ export function equipment(scene:T.Scene){
   const chip=new T.Group(),plate=new Parts(),cargo=new T.Group();
   plate.box(0,0,0,.55,.63,.55,graphite);
   for(const s of [-1,1])plate.box(.27*s,0,0,.1,.74,.74,amber);
+  for(const side of [-1,1]){
+    plate.tube(side*.18,.19,.286,.045,.045,.06,steel,half);
+    plate.tube(side*.18,-.19,.286,.045,.045,.06,steel,half);
+  }
   plate.build(chip);plate.box(0,0,.29,.28,.42,.05,amber);plate.box(0,.34,0,.46,.1,.51,amber);plate.build(chip,true);
   plate.box(0,.51,0,4.9,.94,1.95,0xa74922);
   for(let i=-8;i<=8;i++)plate.box(i*.28,.54,0,.08,1.01,2,0xd77729);
@@ -113,7 +118,7 @@ export function equipment(scene:T.Scene){
     for(const s of [-1,1])plate.box(s*.26,0,0,.25,.1,.35,steel,0,s*.4);
     plate.build(wing);plate.box(0,0,.32,.33,.15,.12,ice);plate.build(wing,true);scene.add(wing);return wing;
   });
-  return (g:WestGate,t:number,closeup=false)=>{
+  return (g:WestGate,t:number,closeup=false,reduced=false)=>{
     const a=g.zone,p=g.player,b=g.partTarget;
     zone.visible=!!a;cargo.visible=a?.site==='harbor';
     if(a){
@@ -122,7 +127,16 @@ export function equipment(scene:T.Scene){
       zone.material.opacity=a.age<1?.22:.42;
       if(cargo.visible)cargo.position.set(a.x,a.age<1?2*(1-a.age):0,a.z);
     }
-    chip.visible=halo.visible=!!b&&!closeup;
+    const debris=reduced?undefined:fracture(g);
+    halo.visible=!!b&&!closeup;
+    chip.visible=halo.visible||!!debris&&!closeup;
+    chip.rotation.set(0,0,0);chip.scale.setScalar(1);
+    if(debris){
+      const u=debris.age;
+      chip.position.set(debris.x,debris.y,debris.z);
+      chip.rotation.set(Math.min(.79,u)*5.98,u*6,g.partSide*u*4);
+      chip.scale.setScalar(1-T.MathUtils.smoothstep(u,.74,1));
+    }
     if(b){chip.position.set(b.x,2.1,b.z+.4);chip.rotation.y=t;halo.position.set(b.x,.065,b.z)}
     locator.visible=g.trace;locator.position.set(g.beacon.x,.08,g.beacon.z);locator.rotation.z=t*.82;
     scan.visible=g.skillTime>0;

@@ -1,5 +1,5 @@
 import type {BootContact} from './BootContact';
-import {CrewMotion,legPose,pelvisHeight,thighLength,shinLength} from './CrewMotion';
+import {reaction,CrewMotion,legPose,pelvisHeight,thighLength,shinLength} from './CrewMotion';
 import {harness} from './HarborMachines';
 import * as T from 'three';
 import {maxEscorts,type Role} from '../../engine/watch-encounters';
@@ -236,27 +236,40 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
   const mount=operator?harness(body,operator):undefined;
   const motion=new CrewMotion();
   let yaw=.45;
-  return (g:Pick<WestGate,'player'|'rescue'|'dash'|'dodgePeriod'|'showWorker'|'shift'|'skillTime'|'charge'>,t:number,dt:number,brief:boolean,escort?:Point,inspect?:number)=>{
+  return (g:Pick<WestGate,'player'|'rescue'|'dash'|'dodgePeriod'|'showWorker'|'shift'|'skillTime'|'charge'>,t:number,dt:number,brief:boolean,escort?:Point,inspect?:number,hitAge=Infinity,reduced=false,
+    portrait?:{clear:boolean;progress:number})=>{
     const p=escort?{...escort,yaw:Math.atan2(g.player.x-escort.x,g.player.z-escort.z),moving:g.rescue==='escort'&&g.player.moving}:g.player;
-    const fast=!escort&&g.dash>g.dodgePeriod-.16;
-    root.visible=!escort||g.showWorker||g.rescue==='escort';
+    const fast=!brief&&!escort&&g.dash>g.dodgePeriod-.16;
+    root.visible=!escort||(!portrait&&(g.showWorker||g.rescue==='escort'));
     root.scale.setScalar(escort?.91:brief?1.09:g.shift?1.24:1);
     motion.advance(p.x,p.z,root.scale.x,dt,p.moving,fast,brief);
     const {phase,blend,dash}=motion;
-    const consult=brief&&inspect===undefined&&!escort;
+    const consult=!portrait&&brief&&inspect===undefined&&!escort;
     const check=consult ? .5-.5*Math.cos(t*1.63) : 0;
     const aim=inspect??(brief?.48+Math.sin(t*.43)*.16:p.yaw);
+    if(portrait)yaw=portrait.clear?-.39+.24*portrait.progress:-.57;
     const glance=Math.atan2(Math.sin(aim-yaw),Math.cos(aim-yaw));
+    const {hit,brake,lean}=reaction(hitAge,g.dodgePeriod-g.dash,glance,brief||!!escort||reduced);
     neck.rotation.y=T.MathUtils.damp(neck.rotation.y,brief?.12*Math.sin(t*.9)+check*.31:T.MathUtils.clamp(glance,-.47,.47),9,dt);
     neck.rotation.x=-.39*dash+(brief?.04*Math.sin(t*1.7)+.31*check:-.13*blend);
-    yaw+=Math.atan2(Math.sin(aim-yaw),Math.cos(aim-yaw))*(1-Math.exp(-dt*22));
-    root.position.set(p.x,0,p.z);root.rotation.y=yaw;
+    neck.rotation.x+=.26*hit-.1*brake;
+    if(portrait){
+      neck.rotation.set(portrait.clear?.17-.23*portrait.progress:.32+.08*portrait.progress,.18,0);
+    }else yaw+=Math.atan2(Math.sin(aim-yaw),Math.cos(aim-yaw))*(1-Math.exp(-dt*22));
+    if(portrait)root.position.set(0,0,5);
+    else root.position.set(p.x,0,p.z);
+    root.rotation.y=yaw;
     mount?.(g,t,yaw);
-    hips.position.y=pelvisHeight(phase,blend,dash);
-    const recoil=!escort&&g.shift?.arsenal.rails[0];
+    hips.position.y=pelvisHeight(phase,blend,dash)-.073*hit-.045*brake;
+    body.position.x=.035*lean*blend+.022*hit;
+    const recoil=!brief&&!escort&&g.shift?.arsenal.rails[0];
     const breath=Math.sin(t*2.04)*(1-blend);
     body.position.y=.005*breath;
     body.rotation.set(.035+.19*blend+.37*dash-(recoil?.14:0),Math.sin(phase*2*Math.PI)*.147*blend,-.23*dash+.013*breath);
+    body.rotation.x+=.13*brake-.39*hit;
+    body.rotation.y+=.22*lean*blend+.21*hit;
+    body.rotation.z+=.15*lean*blend+.13*hit+.09*brake;
+    if(portrait)body.rotation.x=portrait.clear?.035:.21;
     if(contacts)hips.updateWorldMatrix(true,false);
     for(const {s,upper,lower,foot,shoulder,elbow,contact} of limbs){
       const leg=legPose(phase,blend,hips.position.y,s);
@@ -274,7 +287,14 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
         shoulder.rotation.set(-.38-check*.33,-.25,.14);
         elbow.rotation.x=-1.41-check*.27;
       }
-      if(!escort&&g.skillTime>0)shoulder.rotation.z=s*.95;
+      shoulder.rotation.x+=s*(.37*dash-.19*brake)-.53*hit;
+      shoulder.rotation.z+=s*(.2*dash+.17*hit);
+      elbow.rotation.x-=.27*dash+.45*hit;
+      if(portrait&&portrait.clear&&s===1){
+        shoulder.rotation.x=-.55*portrait.progress;
+        elbow.rotation.x-=1.45*portrait.progress;
+      }
+      if(!brief&&!escort&&g.skillTime>0)shoulder.rotation.z=s*.95;
     }
   };
 }

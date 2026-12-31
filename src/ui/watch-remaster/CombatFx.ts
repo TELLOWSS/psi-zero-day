@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type {WestGate} from '../../engine/watch-remaster';
+import {wreckTime,type Ending} from './EndingShot';
 import {EvolutionCue} from './BattleDirection';
 
 // Instance color carries age, heat and a stable noise offset. The billboards
@@ -40,7 +41,7 @@ const skills={
   lim_junho:0x52ffc2,lee_jaehoon:0xffa770,safety_monitor:0x9cfaff
 };
 
-export function combatFx(scene:T.Scene,reduced:boolean){
+export function combatFx(scene:T.Object3D,reduced:boolean){
   const pose=new T.Object3D(),tint=new T.Color(),evolution=new EvolutionCue();
   function pool(geometry:T.BufferGeometry,material:T.Material,limit:number){
     const mesh=new T.InstancedMesh(geometry,material,limit);
@@ -73,10 +74,14 @@ export function combatFx(scene:T.Scene,reduced:boolean){
       put(smoke,x+Math.sin(a)*spread+wind*u,.28+size*u*(.3+i%4*.34),z+Math.cos(a)*spread,scale,scale,1);
     }
   }
-  return (g:WestGate,wind:number,low:boolean,reveal?:number)=>{
+  return (g:WestGate,wind:number,low:boolean,reveal?:number,cut?:Ending)=>{
     for(const m of pools)m.count=0;
     const p=g.player,b=g.boss,op=g.operator,t=g.time;
-    if(reveal!==undefined&&b){
+    if(cut?.kind==='finish'){
+      const {x,z}=cut.origin,age=wreckTime(cut.progress);
+      blast(x,z,Math.min(age,1),2.65,wind,low);
+      if(age>.16)blast(x+.63,z-.4,Math.min(1,(age-.16)*1.22),1.65,wind,low);
+    }else if(reveal!==undefined&&b){
       if(reveal>.32&&reveal<.96)blast(b.x,b.z,(reveal-.32)/.64,2,wind,low,true);
     }else{
       const upgrade=evolution.sample(g);

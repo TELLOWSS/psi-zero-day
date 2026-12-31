@@ -41,3 +41,12 @@ export class CrewMotion {
     this.dash+=((fast?1:0)-this.dash)*(1-Math.exp(-dt*29));
   }
 }
+
+// Torso reactions are additive. The foot solver retains the ground constraint.
+export function reaction(hitAge:number,dodgeAge:number,turn:number,reduced=false){
+  const hit=hitAge>=0&&hitAge<.44?Math.sin(Math.PI*hitAge/.44)*(1-hitAge/.44)**2*2:0;
+  const brake=dodgeAge>.16&&dodgeAge<.4?Math.sin(Math.PI*(dodgeAge-.16)/.24):0;
+  const lean=Math.max(-1,Math.min(1,turn/.9));
+  const amount=reduced?0:1;
+  return {hit:hit*amount,brake:brake*amount,lean:lean*amount};
+}
