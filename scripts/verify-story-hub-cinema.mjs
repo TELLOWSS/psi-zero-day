@@ -1,4 +1,4 @@
-// Live commercial title / single campaign / portrait-story regression.
+// Live commercial title / single full-bleed launcher / portrait-story regression.
 // No staging shortcuts, hidden state mutation or forced screen rotation.
 import {createRequire} from 'node:module';
 import fs from 'node:fs';
@@ -17,12 +17,16 @@ try{
   try{
    await page.addInitScript(()=>{
     localStorage.setItem('psi.zero-day.home.reignition.design.v3','elite');
+    localStorage.setItem('psi.zero-day.home.reignition.design.v4','terminal');
    });
    await page.goto(root,{waitUntil:'domcontentloaded'});
    const home=page.locator('main.rg-home');
    await home.waitFor();
-   if(await home.getAttribute('data-reignition-concept')!=='cinematic')
-    throw Error('The older appearance preference hid the updated default title');
+   if(await home.getAttribute('data-home-design')!=='fullbleed-v2')
+    throw Error('Unified full-bleed home design missing');
+   if(await home.getAttribute('data-reignition-concept')!==null||
+      await page.locator('.rg-appearance, .rg-theme-picker').count()!==0)
+    throw Error('Removed 4-theme prototype picker is still present');
    await page.waitForFunction(({asset,naturalWidth,naturalHeight})=>{
     const art=document.querySelector('[data-home-season="winter-shift"] .rg-story-keyart');
     return art?.complete&&art.naturalWidth===naturalWidth&&art.naturalHeight===naturalHeight&&
@@ -30,11 +34,9 @@ try{
    },width<=670&&height>width
      ? {asset:'portrait',naturalWidth:730,naturalHeight:874}
      : {asset:'wide',naturalWidth:1536,naturalHeight:1024});
-   const missionDeck=home.locator('[data-hero-layout="mission-deck"]');
-   const jump=missionDeck.getByRole('link',{name:'작전 선택'});
-   if(await jump.getAttribute('href')!=='#reignition-missions'||
-      await missionDeck.locator('.rg-hero-mission-deck').count()!==0)
-    throw Error('Hero must link to the original illustrated mission cards');
+   const jump=home.locator('[data-hero-layout="mission-deck"] .rg-hero-operations-link');
+   if(await jump.getAttribute('href')!=='#reignition-missions')
+    throw Error('Hero must link to the mode picker');
    if(await home.locator('.rg-card.is-omega, a[href*="omegaLab"], .rg-breaker-link, a[href*="signal-breaker-dev"]').count()!==0)
     throw Error('Retired game entry still present');
    const storyCard=home.locator('button.rg-card.is-story');
@@ -51,117 +53,51 @@ try{
      await dialog.waitFor({state:'detached'});
      if(!(await control.evaluate(el=>document.activeElement===el)))throw new Error('Settings did not restore opener focus');
    }
-   const designs=['cinematic','operations','terminal','elite'];
-   const choices=await page.locator('.rg-theme-picker button').count();
-   if(choices!==4)throw new Error('Four selectable title designs were not rendered: '+choices);
    const launchers=page.locator('button.rg-card');
    if(await launchers.count()!==3)throw new Error('Guard, Watch and Story entry cards missing');
    if(await page.locator('.rg-story-button').count()!==1||await page.locator('.rg-breaker-link').count()!==0)
-    throw new Error('Story entry missing or retired Breaker still present');
-   if(width===390){
-     const hero=await page.locator('.rg-hero').boundingBox();
-     const headline=await page.locator('.rg-hero h1').boundingBox();
-     const nav=await page.locator('.rg-header').boundingBox();
-     if(!hero||hero.height<height*.55||!headline||headline.height===0)
-       throw new Error('Portrait hero / welcome message missing: '+JSON.stringify({hero,headline}));
-     if(!nav||nav.height>90)throw new Error('Phone header wrapped into multiple rows: '+JSON.stringify(nav));
-     const compactHeader=await page.evaluate(()=>{
-      const summary=document.querySelector('.rg-appearance summary'),settings=document.querySelector('.rg-header-tools button:last-child'),brand=document.querySelector('.rg-brand');
-      const rect=el=>el?.getBoundingClientRect();
-      return {themeFont:summary?getComputedStyle(summary).fontSize:null,
-       settingsFont:settings?getComputedStyle(settings).fontSize:null,
-       brandRight:rect(brand)?.right??0,themeLeft:rect(summary)?.left??0,
-       themeRight:rect(summary)?.right??0,settingsLeft:rect(settings)?.left??0,
-       settingsRight:rect(settings)?.right??0};
-     });
-     if(compactHeader.themeFont!=='0px'||compactHeader.settingsFont!=='0px'||
-       compactHeader.brandRight>compactHeader.themeLeft+2||
-       compactHeader.themeRight>compactHeader.settingsLeft+2||
-       compactHeader.settingsRight>width+1)
-       throw new Error('Premium phone header controls overlap: '+JSON.stringify(compactHeader));
-     if(await home.locator('.rg-mobile-dock').count()!==0)
-      throw new Error('Default phone home still has a duplicate fixed launcher');
-     const headerOverflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
-     if(headerOverflow){
-      const offenders=await page.evaluate(()=>[...document.querySelectorAll('main.rg-home *')].map(el=>({selector:el.tagName.toLowerCase()+'.'+String(el.className||'').replace(/\\s+/g,'.'),left:Math.round(el.getBoundingClientRect().left),right:Math.round(el.getBoundingClientRect().right),scroll:el.scrollWidth,client:el.clientWidth})).filter(x=>x.right>innerWidth+2||x.left< -2).slice(0,18));
-      throw new Error('Premium phone title overflow: '+JSON.stringify({scrollWidth:await page.evaluate(()=>document.documentElement.scrollWidth),offenders}));
-     }
-   }
-   const tested=[];
-   for(const [index,design] of designs.entries()){
-     if(width!==1440&&design!=='cinematic')continue;
-     await page.locator('.rg-appearance summary').click();
-     await page.locator('.rg-theme-picker button').nth(index).click();
-     await page.locator('.rg-appearance summary').click();
-     if(await home.getAttribute('data-reignition-concept')!==design)
-       throw new Error('Title switch did not apply: '+design);
-     const visuals=await page.evaluate(()=>{
-       const hero=document.querySelector('.rg-hero');
-       const image=document.querySelector('.rg-hero-art');
-       const selected=document.querySelector('.rg-theme-picker button[aria-pressed="true"]');
-       const root=document.querySelector('#root')?.getBoundingClientRect();
-       const home=document.querySelector('main.rg-home')?.getBoundingClientRect();
-       const heroRect=hero?.getBoundingClientRect();
-       const name=document.querySelector('.rg-hero-name');
-       const titleStyle=name?getComputedStyle(name):null;
-       const nameRect=(name?.querySelector('span')??name)?.getBoundingClientRect();
-       const lineHeight=titleStyle?parseFloat(titleStyle.lineHeight):0;
-       return {heroHeight:heroRect?.height??0,heroWidth:heroRect?.width??0,
-         homeWidth:home?.width??0,rootWidth:root?.width??0,viewport:innerWidth,
-         wordmarkHeight:nameRect?.height??0,wordmarkLineHeight:lineHeight,
-         imageLoaded:image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0,
-         selected:selected?.textContent?.trim(),
-         overflow:document.documentElement.scrollWidth>innerWidth+2};
-     });
-     await page.waitForFunction(()=>{const image=document.querySelector('.rg-hero-art');return image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0;},null,{timeout:20000});
-     // Cinematic/elite use full-bleed heroes. Operations/terminal intentionally
-     // retain a ~200px command rail, so their hero has a smaller inner width.
-     const fullBleed=design==='cinematic'||design==='elite';
-     if(visuals.heroHeight<260||visuals.overflow||visuals.homeWidth<width*.97||
-        visuals.heroWidth<width*(fullBleed?.97:.72))
-       throw new Error('Main title must fit its authored layout '+design+': '+JSON.stringify(visuals));
-     if(design==='cinematic'&&(visuals.wordmarkHeight>visuals.wordmarkLineHeight*1.18))
-       throw new Error('ZERO DAY wordmark wrapped into broken lines: '+JSON.stringify(visuals));
-     if(design==='cinematic'){
-       await page.waitForFunction(()=>{
-         const art=document.querySelector('.rg-story-keyart');
-         return art instanceof HTMLImageElement&&art.complete&&art.naturalWidth>=500;
-       },null,{timeout:20000});
-       const heroArt=await page.locator('.rg-story-keyart').evaluate(img=>({width:img.naturalWidth,height:img.naturalHeight,opacity:getComputedStyle(img).opacity}));
-       if(heroArt.width<500||heroArt.height<600)throw new Error('Approved RE:IGNITION artwork failed to load: '+JSON.stringify(heroArt));
-     }
-     await page.screenshot({path:path.join(out,width+'x'+height+'-title-'+design+'.png'),animations:'disabled',fullPage:true});
-     tested.push({design,...visuals});
-   }
-   await page.locator('.rg-appearance summary').click();
-   await page.locator('.rg-theme-picker button').first().click();
-   await page.locator('.rg-appearance summary').click();
-   if(width===1440){
-     const topCard=await page.locator('.rg-card').first().boundingBox();
-     if(!topCard||topCard.y>=height*.96)
-       throw new Error('Premium desktop launcher is hidden below the first viewport: '+JSON.stringify(topCard));
-   }
-   const panels=await page.locator('button.rg-card').count();
-   await page.locator('#reignition-missions').scrollIntoViewIfNeeded();
+    throw Error('Story entry missing or retired Breaker still present');
+   const visuals=await page.evaluate(()=>{
+     const stage=document.querySelector('.rg-stage')?.getBoundingClientRect();
+     const header=document.querySelector('.rg-header')?.getBoundingClientRect();
+     const image=document.querySelector('.rg-hero-art');
+     const homeRect=document.querySelector('main.rg-home')?.getBoundingClientRect();
+     const pickerRect=document.querySelector('#reignition-missions')?.getBoundingClientRect();
+     return {
+       stageHeight:stage?.height??0,
+       headerHeight:header?.height??0,
+       homeWidth:homeRect?.width??0,
+       pickerBottom:pickerRect?.bottom??0,
+       imageLoaded:image instanceof HTMLImageElement&&image.complete&&image.naturalWidth>0,
+       overflow:document.documentElement.scrollWidth>innerWidth+2
+     };
+   });
+   if(visuals.stageHeight<height*.95||visuals.overflow||visuals.homeWidth<width*.97||!visuals.imageLoaded)
+    throw new Error('Unified full-bleed layout invalid: '+JSON.stringify(visuals));
+   if(width===390&&visuals.headerHeight>90)
+    throw new Error('Phone header wrapped into multiple rows: '+JSON.stringify(visuals));
+   if(await home.locator('.rg-mobile-dock').count()!==0)
+    throw new Error('Duplicate fixed mobile dock still present');
+   await page.screenshot({path:path.join(out,width+'x'+height+'-fullbleed-home.png'),animations:'disabled',fullPage:true});
+   const topCard=await page.locator('.rg-card').first().boundingBox();
+   if(!topCard||topCard.y>=height*.96)
+    throw new Error('Primary launcher is hidden below the first viewport: '+JSON.stringify(topCard));
    const cardInfo=await launchers.evaluateAll(buttons=>buttons.map(b=>({
      height:b.getBoundingClientRect().height,
      disabled:b.disabled,
      label:b.textContent?.trim(),
      cardWidth:b.getBoundingClientRect().width
    })));
-   if(panels!==3||cardInfo.some(card=>card.disabled||card.height<150||card.cardWidth<180))
-      throw new Error('Visible Guard, Watch and Story cards must be playable: '+JSON.stringify(cardInfo));
-   // Mission artwork must be decoded before a launch screenshot is accepted.
-   const artReadiness=await page.locator('.rg-card>img').evaluateAll(async(images)=>{
+   if(cardInfo.some(card=>card.disabled||card.height<38||card.cardWidth<100))
+    throw new Error('Visible Guard, Watch and Story buttons must be playable: '+JSON.stringify(cardInfo));
+   const artReadiness=await page.locator('.pick-game>img.pick-art').evaluateAll(async(images)=>{
      return Promise.all(images.map(async image=>{
        try{await image.decode();}catch{return false;}
        return image.naturalWidth>0&&image.naturalHeight>0;
      }));
    });
    if(artReadiness.length!==3||artReadiness.some(ok=>!ok))
-     throw new Error('Playable Guard/Watch/Story cards missing finished key artwork: '+JSON.stringify(artReadiness));
-   const overflow=await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth+2);
-   if(overflow)throw new Error('RE:IGNITION layout horizontally overflows '+width+'x'+height);
+    throw new Error('Playable Guard/Watch/Story cards missing finished key artwork: '+JSON.stringify(artReadiness));
    await page.screenshot({path:path.join(out,width+'x'+height+'-game-choices.png'),animations:'disabled'});
    await storyCard.scrollIntoViewIfNeeded();
    await storyCard.screenshot({path:path.join(out,width+'x'+height+'-story-card.png'),animations:'disabled'});
@@ -170,7 +106,6 @@ try{
    await page.locator('button.rg-story-button').click();
    await page.locator('.episode-cold-open-cta').click();
    const story=page.locator('[data-story-player="cinematic"]');await story.waitFor();
-   // A "screen rendered" without its decoded scene plate is NOT a valid screenshot.
    await page.waitForFunction(()=>{
      const bg=document.querySelector('.episode-immersive-background');
      return bg instanceof HTMLImageElement&&bg.complete&&bg.naturalWidth>0&&
@@ -192,7 +127,7 @@ try{
    if(height<=440 && (look.actorY??0)<(look.sceneY??0)+35)throw new Error('Landscape cast is floating near the header '+JSON.stringify(look));
    if((look.textScroll??0)>(look.textHeight??0)+2)throw new Error('Subtitle page was clipped '+JSON.stringify(look));
    await page.screenshot({path:path.join(out,width+'x'+height+'-story-cinema.png'),animations:'disabled'});
-   rows.push({width,height,entryCount,splitCount,tested,look,errors});
+   rows.push({width,height,entryCount,splitCount,visuals,look,errors});
    if(errors.length)throw new Error('Browser errors: '+errors.join('; '));
    console.log('PASS unified story '+width+'x'+height);
   }catch(error){await page.screenshot({path:path.join(out,width+'x'+height+'-failure.png'),fullPage:true}).catch(()=>{});throw error;}finally{await page.close()}
