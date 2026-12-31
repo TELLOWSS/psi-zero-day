@@ -1,3 +1,6 @@
+import {combatFx} from './CombatFx';
+import {weather} from './Weather';
+import {bossShot} from './BossShot';
 import {berthMist} from './HarborDepth';
 import {createHarborLens,harborBudget,harborShot} from './HarborLens';
 import {getGraphicsMode} from '../survivors-graphics-settings';
@@ -161,10 +164,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     scene.add(beam);
     return {ring,beam,flare:glow(ice,2)};
   });
-  const drops=new Float32Array((compact?400:940)*6),rainGeometry=new T.BufferGeometry();
-  rainGeometry.setAttribute('position',new T.BufferAttribute(drops,3));
-  const rain=new T.LineSegments(rainGeometry,new T.LineBasicMaterial({transparent:true,color:0xa9e6ff,opacity:.27,depthWrite:false}));
-  rain.frustumCulled=false;scene.add(rain);
+  const updateWeather=weather(scene,sun,mission,compact||quality==='smooth',reduced);
+  const updateCombat=combatFx(scene,reduced);
+  const revealBoss=bossShot(camera);
   const sparks=new Float32Array(3*650),sparkGeometry=new T.BufferGeometry();
   sparkGeometry.setAttribute('position',new T.BufferAttribute(sparks,3));
   const sparksMesh=new T.Points(sparkGeometry,new T.PointsMaterial({color:0xffb545,size:.085,blending:T.AdditiveBlending,depthWrite:false}));
@@ -181,7 +183,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   }
 
   const rigView=new CameraRig();
-  function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number){
+  function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number,reveal?:number){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
     if((!brief||harbor)&&dt>.043&&dt<.3)slow++;else slow=Math.max(0,slow-.25);
@@ -194,9 +196,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     }
     const p=g.player;
     const pulse=g.effects.find(e=>e.kind==='pulse'||e.kind==='skill'||e.kind==='finish');
-    const flash=pulse?Math.max(0,1-(g.time-pulse.time)*2):0;
+    const flash=pulse&&!reduced&&reveal===undefined?Math.max(0,1-(g.time-pulse.time)*2):0;
     const hit=g.effects.find(e=>e.kind==='hit'||e.kind==='strike'||e.kind==='dash');
-    const shake=hit&&!reduced?.128*Math.max(0,1-(g.time-hit.time)*4):0;
+    const shake=hit&&!reduced&&reveal===undefined?.128*Math.max(0,1-(g.time-hit.time)*4):0;
     const intro=brief?1:reduced?0:1-T.MathUtils.smoothstep(transition,0,harbor?(g.shift?1.05:.72):1.4);
     const portrait=aspect<.8;
     const boss=g.boss;
@@ -227,6 +229,11 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       camera.lookAt(p.x-T.MathUtils.lerp(sin*lead,shot?0:portrait?Math.min(.97,aspect*1.93):2.2,intro),
         .28+intro*(shot?shot.aim-.28:portrait?.87:1.07),p.z-T.MathUtils.lerp(cos*lead,shot?0:portrait?.68:1.47,intro));
     }
+    const lift=reveal===undefined?0:revealBoss(g,reveal);
+    const closeup=reveal!==undefined&&reveal<.76;
+    const low=scale<=.8||quality==='smooth';
+    const wind=updateWeather(g,t,dt,brief,low||closeup);
+    updateCombat(g,wind,low,reveal);
     suit(g,harbor&&reduced&&brief?0:t,dt,brief,undefined,inspect);worker(g,t,dt,brief,g.worker);
     if(dock.contacts&&(reduced||quality==='smooth'||scale<=.8)){
       for(const contact of dock.contacts)contact.ripple.w=0;
@@ -259,10 +266,12 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       );
     }else buddy.position.set(p.x-.86,1.65+Math.sin(t*3.5)*.092,p.z+.46);
     buddy.rotation.set(.084,harbor&&reduced&&brief?0:t*.4,.09*Math.sin(t*3.7));
+    crew.visible=buddy.visible=friendGlow.visible=feet.visible=cast.visible=!closeup;
     friendGlow.position.copy(buddy.position);
     let index=0;
     for(const o of enemies)o.path.visible=o.tether.visible=o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=false;
     for(const d of g.drones){
+      if(closeup&&!d.heavy)continue;
       const o=enemies[d.heavy?maxEscorts:index++]!;
       const role=d.role??'scout';
       const kind=g.shift?.raider===d?'carrier':d.special??role;
@@ -274,7 +283,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         for(let i=0;i<2;i++)(o.model.children[i] as T.Mesh).geometry=(shell.children[i] as T.Mesh).geometry;
       }
       o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=true;
-      const y=grounded?.44:kind==='shard'?.38:(d.heavy?2.14:1.16)+.135*Math.sin(t*4+d.id);
+      const y=d.heavy?2.14+lift+.135*Math.sin(t*4+d.id):grounded?.44:kind==='shard'?.38:1.16+.135*Math.sin(t*4+d.id);
       o.model.position.set(d.x,y,d.z);o.model.scale.setScalar(d.heavy?(g.shift?(g.shift.final?2.42:1.45):2.05):kind==='shard'?.54:d.special?1.4:d===g.shift?.raider?1.36:d.relayGuard?1.24:role==='armor'?1.08:role==='lancer'?.95:1.06);
       if(d.aim){
         const dx=d.aim.x-d.x,dz=d.aim.z-d.z;
@@ -303,12 +312,12 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         // Distance to the camera-to-officer ray at rotor height.
         const offset=(y-1)*(camera.position.z-p.z)/(camera.position.y-1);
         const gap=Math.hypot(d.x-p.x,d.z-p.z-offset);
-        const opacity=.22+.78*T.MathUtils.smoothstep(gap,1.6,2.45);
+        const opacity=reveal!==undefined?1:.22+.78*T.MathUtils.smoothstep(gap,1.6,2.45);
         for(const part of heavyParts)part.material.opacity=opacity;
         o.lamp.material.opacity=opacity;
       }
     }
-    hardware(g,reduced?0:t);
+    hardware(g,reduced?0:t,closeup);
     if(boss){
       const turn=reduced?0:t*(g.secondPhase?7:4);
       if(site==='tunnel')rig.arm.rotation.z=turn;
@@ -340,7 +349,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       sparks[n++]=x+Math.sin(a)*age*4;sparks[n++]=y+age*(j%7)-10*age*age;sparks[n++]=z+Math.cos(a)*age*4;
     }
     for(let j=0;j<50;j++)spark(-12.45,2.4,-1.1,(t*.9+j*.031)%1,j);
-    const cues=g.effects.slice(-16);
+    const cues=closeup?[]:g.effects.slice(-16);
     effects.forEach(({ring,beam,flare},i)=>{
       ring.visible=beam.visible=flare.visible=false;
       const e=cues[i];if(!e||e.kind==='alarm'||e.kind==='wave')return;
@@ -375,24 +384,17 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       flare.scale.setScalar((shock?12:laser?2.7:5)*(1-age/.32));
     });
     sparkGeometry.setDrawRange(0,n/3);sparkGeometry.attributes.position!.needsUpdate=true;
-    for(let k=0;k<drops.length;k+=6){
-      const j=k/6;
-      const near=harbor&&brief&&j%2===0;
-      const y=near?4-(j*1.553+t*6.5)%4:12-(j*11.241+t*13)%12;
-      const x=near?p.x+(j*2.743%8)-4+y*.23:(j*3.52%33)-16.5+y*.17;
-      const z=near?p.z+(j*1.297%8)-6:(j*2.33341%32)-12;
-      drops[k]=x;drops[k+1]=y;drops[k+2]=z;drops[k+3]=x+(near?.027:.046);drops[k+4]=y+(near?.12:.27);drops[k+5]=z;
-    }
-    rain.visible=!reduced&&(district?district==='dam':site==='harbor'||site==='offshore');
-    rain.material.opacity=harbor&&brief?.38:g.hazardActive?.59:.22;rainGeometry.attributes.position!.needsUpdate=true;
     steam.forEach((sprite,i)=>{
-      const a=(t*.24+i*.137)%1;
-      sprite.position.set((i%2?1:-1)*11.76-a*1.1,.3+a*4,Math.sin(i*7)*8);
+      const a=((reduced?0:t)*.24+i*.137)%1;
+      sprite.position.set((i%2?1:-1)*11.76+a*(wind*3-1.1),.3+a*4,Math.sin(i*7)*8);
       sprite.scale.setScalar(1.7+a*4);sprite.material.opacity=.3*Math.sin(a*Math.PI);
       sprite.material.color.setHex(site==='plant'?0x72ff70:site==='demolition'?0xf89552:0x98dcf9);
     });
     shiftView(g);counterView(g);
-    if(lens&&brief&&scale>.8)lens.draw(scene,camera,shot?.focus??3.4);
+    if(lens&&(brief||reveal!==undefined)&&scale>.8){
+      const focus=reveal!==undefined&&boss?camera.position.distanceTo(v.set(boss.x,2.14+lift,boss.z)):shot?.focus??3.4;
+      lens.draw(scene,camera,focus);
+    }
     else{
       lens?.release();
       gl.render(scene,camera);

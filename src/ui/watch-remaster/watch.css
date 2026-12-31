@@ -123,3 +123,18 @@ dialog.wr {
 .wr .wr-side[data-pad=true]{background:#063848ef;color:#90ffff;border-style:solid}
 .wr-controls b[data-field=true]{color:#80ffff;background:#052233e0;padding:5px 7px;border-left:2px solid currentColor;word-break:keep-all}
 @media(max-height:520px),(max-width:680px){.wr .wr-side{--wf-safe:calc(116px + env(safe-area-inset-top))}}
+
+.wr[data-mode=arrival] .wr-shade {background:linear-gradient(0deg,#020914e6,transparent 38%)}
+.wr-arrival {
+  position:absolute;inset:0;border-block:5vh solid #020712;display:flex;align-items:end;
+  justify-content:space-between;gap:10px;padding:0 max(5vw,env(safe-area-inset-right)) 5vh max(5vw,env(safe-area-inset-left));
+}
+.wr-arrival div {display:grid;gap:4px;border-left:3px solid #ff9e48;padding-left:12px;text-shadow:0 2px 7px #000}
+.wr-arrival small {font:bold clamp(10px,2vh,15px) monospace;letter-spacing:.12em;color:#ffc887}
+.wr-arrival strong {font-size:clamp(19px,5vh,46px);line-height:1.1;word-break:keep-all}
+.wr .wr-arrival button {font-size:13px;padding:0 12px;flex:none}
+@media(max-aspect-ratio:1/1),(max-width:540px){
+  .wr .wr-arrival button {position:absolute;right:max(5vw,env(safe-area-inset-right));top:max(2vh,env(safe-area-inset-top))}
+  .wr-arrival small {font-size:11px;letter-spacing:.07em;word-break:keep-all}
+  .wr-arrival strong {font-size:clamp(19px,7vw,32px)}
+}

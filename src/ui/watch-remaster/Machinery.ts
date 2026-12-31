@@ -12,7 +12,13 @@ export function machine(site:Site){
   body.plate(0,0,0,.92,.51,.81,graphite);
   body.plate(0,.26,0,.74,.14,.6,c);
   body.box(0,.07,.43,.53,.21,.09,steel);
-  light.box(0,.08,.49,.44,.09,.04,red);
+  // Recessed optics, segmented beacon and cable winches share the hull's two draws.
+  body.plate(0,.08,.477,.51,.16,.046,graphite);
+  for(let i=-4;i<=4;i++)light.box(i*.049,.08,.505,.043,.073,.018,red);
+  body.tube(0,.08,.517,.081,.081,.06,steel,half);
+  body.tube(0,.08,.55,.066,.066,.03,0x06111a,half);
+  light.tube(0,.08,.569,.044,.044,.014,red,half);
+  light.oval(.014,.098,.58,.016,.015,.006,0xffdcc5);
   for(const s of [-1,1]){
     body.plate(s*.341,.176,.297,.259,.31,.427,c,.23,0,-s*.25);
     body.plate(s*.221,.313,-.098,.231,.151,.62,steel,.11);
@@ -25,7 +31,14 @@ export function machine(site:Site){
     body.tube(s*.51,-.31,0,.2,.23,.12,graphite);
     light.tube(s*.51,-.39,0,.18,.14,.035,c);
     body.box(s*.39,.01,.42,.1,.27,.1,c);
+    for(let j=0;j<3;j++)body.box(s*(.13+j*.046),-.047,.419,.023,.076,.028,steel,0,-s*.42);
     if(site==='harbor'){
+      body.tube(s*.64,.61,.295,.115,.115,.15,graphite,half);
+      body.tube(s*.64,.61,.38,.082,.082,.024,steel,half);
+      body.tube(s*.64,.61,.398,.046,.046,.022,graphite,half);
+      for(let j=0;j<5;j++)body.box(s*(.74+j*.071),.66,.305,.036,.13,.022,graphite,0,-s*.39);
+      tool.tube(s*.64,-.57,.385,.069,.069,.134,steel,half);
+      tool.tube(s*.64,-.57,.458,.034,.034,.023,graphite,half);
       body.line([s*.44,.08,0],[s*.78,.68,0],.105,c);
       body.box(s*.47,.66,0,.94,.12,.2,c);
       body.line([s*.76,.59,0],[s*.45,.3,0],.035,steel);
@@ -100,7 +113,7 @@ export function equipment(scene:T.Scene){
     for(const s of [-1,1])plate.box(s*.26,0,0,.25,.1,.35,steel,0,s*.4);
     plate.build(wing);plate.box(0,0,.32,.33,.15,.12,ice);plate.build(wing,true);scene.add(wing);return wing;
   });
-  return (g:WestGate,t:number)=>{
+  return (g:WestGate,t:number,closeup=false)=>{
     const a=g.zone,p=g.player,b=g.partTarget;
     zone.visible=!!a;cargo.visible=a?.site==='harbor';
     if(a){
@@ -109,7 +122,7 @@ export function equipment(scene:T.Scene){
       zone.material.opacity=a.age<1?.22:.42;
       if(cargo.visible)cargo.position.set(a.x,a.age<1?2*(1-a.age):0,a.z);
     }
-    chip.visible=halo.visible=!!b;
+    chip.visible=halo.visible=!!b&&!closeup;
     if(b){chip.position.set(b.x,2.1,b.z+.4);chip.rotation.y=t;halo.position.set(b.x,.065,b.z)}
     locator.visible=g.trace;locator.position.set(g.beacon.x,.08,g.beacon.z);locator.rotation.z=t*.82;
     scan.visible=g.skillTime>0;
@@ -117,7 +130,7 @@ export function equipment(scene:T.Scene){
     scan.material.color.setHex(paint[sites[operators.indexOf(g.operator)]!]);
     const tier=g.research;
     drones.forEach((drone,i)=>{
-      drone.visible=tier>i||g.operator==='lee_jaehoon'&&g.skillTime>0;
+      drone.visible=!closeup&&(tier>i||g.operator==='lee_jaehoon'&&g.skillTime>0);
       const angle=t*2+i*Math.PI;
       drone.position.set(p.x+1.4*Math.cos(angle),1.45,p.z+Math.sin(angle));
       drone.rotation.y=-angle;
