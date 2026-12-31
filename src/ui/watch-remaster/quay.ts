@@ -23,7 +23,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
         varying vec4 proj;
         varying vec3 world;
         uniform sampler2D tDiffuse,rough;
-        uniform float clock,flash,sector;
+        uniform float clock,flash,sector,westGate;
         uniform vec3 tint;
         uniform vec2 player;
         float line(float d,float w){return 1.-smoothstep(w,w+.024,abs(d));}
@@ -65,7 +65,16 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
           col+=vec3(.04,.38,.48)*(.38+flash)*exp(-r*.95);
           col+=vec3(.045,.27,.44)*pow(1.-abs(view.y),3.);
           col*=tint;
-          if(sector==1.) {
+          // Alternating pools of sodium and cold work light along the two gantries.
+          // Fade the specular streaks at steep tactical angles.
+          if(westGate>0.){
+            float row=abs(mod(p.y+5.35,10.7)-5.35);
+            float pool=exp(-.105*(x-10.)*(x-10.)-.25*row*row);
+            float streak=exp(-.53*abs(x-7.+(h-.48)*3.))*pow(facing,.45);
+            vec3 workLight=mix(vec3(.03,.52,.93),vec3(1.,.39,.06),step(0.,p.x));
+            col*=vec3(.71,.77,.83);
+            col+=workLight*(.18*pool+.43*streak)*(.28+.72*wet);
+          }else if(sector==1.) {
             float tracks=line(x-1.2,.055)+line(x-1.5,.04);
             col*=.53+.2*step(.7,fract(z*1.45));
             col+=tracks*vec3(.29,.31,.35);
@@ -100,6 +109,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
     plant:[3,.4,1.13,.64],demolition:[4,2.1,.68,.31],offshore:[5,.57,1.04,1.36]
   } as const;
   const [sector,r,g,b]=palettes[site];
+  uniforms.westGate={value:site==='harbor'&&!outer?1:0};
   uniforms.sector={value:sector};uniforms.tint={value:new T.Vector3(r,g,b)};
   if(outer){
     const hues={rail:[1.14,.82,1.9],solar:[1.8,1.26,.74],wind:[1.6,1.5,1.62],cryo:[.85,1.8,1.9],forge:[2.2,.62,.36],dam:[.44,1.01,1.81]};

@@ -1,3 +1,5 @@
+import {createHarborLens,harborBudget,harborShot} from './HarborLens';
+import {getGraphicsMode} from '../survivors-graphics-settings';
 import {counterFx} from './CounterFx';
 import {districtView} from './DistrictView';
 import {outer,isOuter,type Mission} from '../../engine/watch-route';
@@ -41,7 +43,11 @@ function radial(){
 export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean,site:Site,operator:Operator,mission:Mission=site){
   const district=isOuter(mission)?mission:undefined;
   const compact=canvas.clientWidth<860||matchMedia('(pointer: coarse)').matches;
+  const harbor=mission==='harbor';
+  const quality=getGraphicsMode();
   const gl=new T.WebGLRenderer({canvas,antialias:!compact||devicePixelRatio<1.4,powerPreference:'high-performance'});
+  const lens=harbor&&quality!=='smooth'?createHarborLens(gl,compact):undefined;
+  const budget=harbor?harborBudget(compact,quality):compact?1020000:2100000;
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.09,125);
   scene.background=new T.Color(0x123254);
   scene.fog=new T.FogExp2(0x235273,.026);
@@ -54,9 +60,18 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   scene.add(sun,fill,rim,keyLight);
   const idx=sites.indexOf(site);
   fill.color.setHex([0xffbe8d,0xea9053,0xff7fcd,0x6dfc90,0xff692f,0x61baff][idx]!);
+  if(harbor){
+    scene.fog.color.setHex(0x183d50);
+    sun.color.setHex(0xffb468);
+    sun.position.set(5,4,-6);
+    sun.intensity=3.5;
+    fill.color.setHex(0x77cbff);
+    fill.position.set(-4,1,-2);
+    fill.intensity=2.4;
+  }
   const dock=quay(scene,images[0]!,images[1]!,compact,site,district);
   const crew=new T.Group();scene.add(crew);
-  const suit=officer(crew,operator),worker=officer(crew),halo=radial();
+  const suit=officer(crew,operator,harbor?images[0]:undefined),worker=officer(crew),halo=radial();
   const consoleUnit=new T.Group(),cabinet=new Parts();
   cabinet.box(0,.56,0,.72,1.12,.64,0xe09112);
   cabinet.box(0,1.18,0,.79,.3,.67,0x223248);
@@ -161,12 +176,12 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
-    if(!brief&&dt>.043&&dt<.3)slow++;else slow=Math.max(0,slow-.25);
-    if(!brief&&slow>26&&scale>.75){scale=Math.max(.75,scale*.85);slow=0;lastW=0}
-    if(brief&&scale!==1){scale=1;lastW=0}
+    if((!brief||harbor)&&dt>.043&&dt<.3)slow++;else slow=Math.max(0,slow-.25);
+    if((!brief||harbor)&&slow>26&&scale>.75){scale=Math.max(.75,scale*.85);slow=0;lastW=0}
+    if(brief&&!harbor&&scale!==1){scale=1;lastW=0}
     if(w!==lastW||h!==lastH){
       lastW=w;lastH=h;aspect=w/h;
-      gl.setPixelRatio(scale*Math.min(devicePixelRatio,1.65,Math.sqrt((compact?1020000:2100000)/(w*h))));
+      gl.setPixelRatio(scale*Math.min(devicePixelRatio,1.65,Math.sqrt(budget/(w*h))));
       gl.setSize(w,h,false);camera.aspect=aspect;
     }
     const p=g.player;
@@ -174,7 +189,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     const flash=pulse?Math.max(0,1-(g.time-pulse.time)*2):0;
     const hit=g.effects.find(e=>e.kind==='hit'||e.kind==='strike'||e.kind==='dash');
     const shake=hit&&!reduced?.128*Math.max(0,1-(g.time-hit.time)*4):0;
-    const intro=brief?1:reduced?0:1-T.MathUtils.smoothstep(transition,0,1.4);
+    const intro=brief?1:reduced?0:1-T.MathUtils.smoothstep(transition,0,harbor?(g.shift?1.05:.72):1.4);
     const portrait=aspect<.8;
     const boss=g.boss;
     crane=T.MathUtils.damp(crane,boss?1:0,3,dt);
@@ -186,18 +201,25 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     const sway=reduced?0:Math.sin(t*.26);
     keyLight.intensity=brief?2.15:1.15;
     camera.fov=examining?(portrait?54:43):T.MathUtils.lerp(portrait?65:51,portrait?59:46,intro);
+    const shot=harbor&&intro>0&&!examining?harborShot(t,aspect,reduced):undefined;
+    if(shot)camera.fov=T.MathUtils.lerp(camera.fov,shot.fov,intro);
     camera.updateProjectionMatrix();
+    if(shot){
+      // Horizontal shift only. Keep picking and world-space labels on this frustum.
+      camera.projectionMatrix.elements[8]=-2*shot.offset*intro;
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
     if(examining){
       camera.position.set(p.x,1.35,p.z+(portrait?3.28:3.46));
       camera.lookAt(p.x,1.03,p.z);
     }else{
-      camera.position.set(p.x+T.MathUtils.lerp(sin*rigView.distance,portrait?1.35:1.75+sway*.46,intro)+shake*Math.sin(t*139),
-        T.MathUtils.lerp(rigView.height,portrait?1.6:1.52,intro)+shake*Math.cos(t*182),
-        p.z+T.MathUtils.lerp(cos*rigView.distance,portrait?4.3:3.55,intro));
-      camera.lookAt(p.x-T.MathUtils.lerp(sin*lead,portrait?Math.min(.97,aspect*1.93):2.2,intro),
-        .28+intro*(portrait?.87:1.07),p.z-T.MathUtils.lerp(cos*lead,portrait?.68:1.47,intro));
+      camera.position.set(p.x+T.MathUtils.lerp(sin*rigView.distance,shot?.x??(portrait?1.35:1.75+sway*.46),intro)+shake*Math.sin(t*139),
+        T.MathUtils.lerp(rigView.height,shot?.y??(portrait?1.6:1.52),intro)+shake*Math.cos(t*182),
+        p.z+T.MathUtils.lerp(cos*rigView.distance,shot?.z??(portrait?4.3:3.55),intro));
+      camera.lookAt(p.x-T.MathUtils.lerp(sin*lead,shot?0:portrait?Math.min(.97,aspect*1.93):2.2,intro),
+        .28+intro*(shot?shot.aim-.28:portrait?.87:1.07),p.z-T.MathUtils.lerp(cos*lead,shot?0:portrait?.68:1.47,intro));
     }
-    suit(g,t,dt,brief,undefined,inspect);worker(g,t,dt,brief,g.worker);
+    suit(g,harbor&&reduced&&brief?0:t,dt,brief,undefined,inspect);worker(g,t,dt,brief,g.worker);
     aidCircle.visible=g.showWorker&&g.rescue==='waiting';
     aidCircle.position.set(g.worker.x,.044,g.worker.z);
     panelCircle.visible=consoleUnit.visible=g.showPanel;
@@ -214,8 +236,17 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     field(g,reduced?0:t);
     dock.update(reduced?0:t,p.x,p.z,flash);
     feet.position.set(p.x,.016,p.z);cast.position.set(p.x-.19,.013,p.z+.45);
-    buddy.position.set(p.x-.86,1.65+Math.sin(t*3.5)*.092,p.z+.46);
-    buddy.rotation.set(.084,t*.4,.09*Math.sin(t*3.7));
+    // In the briefing the escort holds behind the shoulder. It takes its
+    // original weapon position as the lens pulls back.
+    if(shot){
+      const drift=reduced?0:Math.sin(t*.74);
+      buddy.position.set(
+        p.x+T.MathUtils.lerp(-.86,-(portrait?.96:1.43)+.12*drift,intro),
+        T.MathUtils.lerp(1.65+Math.sin(t*3.5)*.092,1.79+.12*drift,intro),
+        p.z+T.MathUtils.lerp(.46,-1.61,intro)
+      );
+    }else buddy.position.set(p.x-.86,1.65+Math.sin(t*3.5)*.092,p.z+.46);
+    buddy.rotation.set(.084,harbor&&reduced&&brief?0:t*.4,.09*Math.sin(t*3.7));
     friendGlow.position.copy(buddy.position);
     let index=0;
     for(const o of enemies)o.path.visible=o.tether.visible=o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=false;
@@ -333,11 +364,15 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     });
     sparkGeometry.setDrawRange(0,n/3);sparkGeometry.attributes.position!.needsUpdate=true;
     for(let k=0;k<drops.length;k+=6){
-      const j=k/6,y=12-(j*11.241+t*13)%12,x=(j*3.52%33)-16.5+y*.17,z=(j*2.33341%32)-12;
-      drops[k]=x;drops[k+1]=y;drops[k+2]=z;drops[k+3]=x+.046;drops[k+4]=y+.27;drops[k+5]=z;
+      const j=k/6;
+      const near=harbor&&brief&&j%2===0;
+      const y=near?4-(j*1.553+t*6.5)%4:12-(j*11.241+t*13)%12;
+      const x=near?p.x+(j*2.743%8)-4+y*.23:(j*3.52%33)-16.5+y*.17;
+      const z=near?p.z+(j*1.297%8)-6:(j*2.33341%32)-12;
+      drops[k]=x;drops[k+1]=y;drops[k+2]=z;drops[k+3]=x+(near?.027:.046);drops[k+4]=y+(near?.12:.27);drops[k+5]=z;
     }
     rain.visible=!reduced&&(district?district==='dam':site==='harbor'||site==='offshore');
-    rain.material.opacity=g.hazardActive?.59:.22;rainGeometry.attributes.position!.needsUpdate=true;
+    rain.material.opacity=harbor&&brief?.38:g.hazardActive?.59:.22;rainGeometry.attributes.position!.needsUpdate=true;
     steam.forEach((sprite,i)=>{
       const a=(t*.24+i*.137)%1;
       sprite.position.set((i%2?1:-1)*11.76-a*1.1,.3+a*4,Math.sin(i*7)*8);
@@ -345,7 +380,11 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       sprite.material.color.setHex(site==='plant'?0x72ff70:site==='demolition'?0xf89552:0x98dcf9);
     });
     shiftView(g);counterView(g);
-    gl.render(scene,camera);
+    if(lens&&brief&&scale>.8)lens.draw(scene,camera,shot?.focus??3.4);
+    else{
+      lens?.release();
+      gl.render(scene,camera);
+    }
   }
   return {render,project,get yaw(){return rigView.yaw},dispose(){
     const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();
@@ -358,6 +397,6 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
     dock.deck.dispose();images.forEach(tex=>tex.dispose());halo.dispose();alloy.dispose();
     scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
-    gl.dispose();
+    lens?.dispose();gl.dispose();
   }};
 }
