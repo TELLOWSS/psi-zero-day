@@ -1,3 +1,4 @@
+import {Rewards} from './Locker';
 import {comboWindow} from '../../engine/watch-tactics';
 import {Debrief} from './Tactics';
 import tac from '../../../content/localization/watch-tactics-ko.json';
@@ -61,7 +62,7 @@ export function CounterHud({g}:{g:WestGate}){
 }
 export function CounterReport({g,paused}:{g:WestGate;paused:boolean}){
   const a=g.counter;
-  return <>{!paused&&<Debrief g={g}/>}<div className="wc-report">
+  return <>{!paused&&<><Debrief g={g}/><Rewards g={g}/></>}<div className="wc-report">
     {paused?<>{c.hint}<br/>{c.timing}<br/>{tac.combo} · {comboWindow}{tac.comboRule}</>:<>{c.perfect} {a.count}　{c.chain} ×{a.peak}　{c.bonus} +{Math.round(a.points*g.rules.reward)}</>}
     {paused&&a.chips.map(k=><div key={k.trigger}>{c.triggers[k.trigger]} → {benefit(k,a.linked(k))} {a.linked(k)?c.link:''}</div>)}
   </div></>;

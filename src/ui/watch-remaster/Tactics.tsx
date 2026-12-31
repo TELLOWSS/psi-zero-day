@@ -25,7 +25,7 @@ export function Transmission({g,reply}:{g:WestGate;reply:(choice:Assignment|'pas
           <em>{c.boost}</em>
         </button>
       </div>
-      <div className="wt-kit">{c.unlock}　<b>{kit[0]}</b> · {kit[1]}<br/>{c.reuse}</div>
+      <div className="wt-kit">{c.unlock}　<b>{kit[0]}</b> · {kit[1]}<br/>{c.reuse.replace("{seconds}",String(g.moduleCooldown))}</div>
       <footer>{c.freeze}<button onClick={()=>reply('pass')}>{c.pass}<ArrowRight size={15}/></button></footer>
     </div>
   </section>;

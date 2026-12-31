@@ -1,3 +1,4 @@
+import {technique} from './watch-career';
 import type {Point,WestGate} from './watch-remaster';
 
 // Each circuit connects a combat event to an output. No new inventory or currency.
@@ -79,13 +80,14 @@ export class Counter {
       case 'cool':
         // Don't truncate an in-progress dash. Settle the rebate after movement.
         this.rebate+=value;break;
-      case 'rapid':this.shotUntil=Math.max(this.shotUntil,g.time+value);break;
+      case 'rapid':this.accelerate(g.time+value);break;
     }
     this.proc=c;this.procUntil=g.time+1;
   }
   proc?:Chip;
   procUntil=0;
   private rebate=0;
+  accelerate(until:number){this.shotUntil=Math.max(this.shotUntil,until)}
   speed(time:number){return time<this.shotUntil?1.5:1}
   get armored(){return !!this.ring&&!this.ring.resolved}
   get window(){return .32}
@@ -107,6 +109,7 @@ export class Counter {
     g.charge=100;
     g.cue('perfect',g.player);
     this.fire(g,'evade');
+    technique(g,'guard');
     const r=this.ring;
     if(r&&!r.resolved&&!inGap(r,g.player)&&distance(g.player,r)-r.radius<=this.window*r.speed)r.resolved=true;
   }

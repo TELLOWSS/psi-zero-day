@@ -1,3 +1,6 @@
+import {Locker} from './Locker';
+import {useCareer,keyFor,recordKey} from './careerStore';
+import careerText from '../../../content/localization/watch-career-ko.json';
 import {RadioHud,Transmission} from './Tactics';
 import type {Assignment} from '../../engine/watch-tactics';
 import tac from '../../../content/localization/watch-tactics-ko.json';
@@ -28,23 +31,18 @@ import './watch.css';
 import './operations.css';
 import {Crew,CrewButton} from './Crew';
 import levels from '../../../content/localization/survivors-challenge-ko.json';
-import {readLoadout,type Loadout,type Difficulty,readRecords,saveClear,type Gear} from '../../engine/watch-campaign';
+import {readLoadout,type Loadout,readRecords,saveClear,type Gear} from '../../engine/watch-campaign';
 import {Soundtrack,loadMix,saveMix,type Scene} from './score';
 import {Badges,Draft,MixPanel} from './Operations';
 
-type Mode='radio'|'hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'arrival'|'finish'|'run'|'paused'|'result'|'error';
+type Mode='locker'|'radio'|'hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'arrival'|'finish'|'run'|'paused'|'result'|'error';
 type View=ReturnType<typeof import('./renderer').createView>;
-const recordKey='psi.watch.remaster.west.v1';
 const readBest=()=>{try{return Number(localStorage.getItem(recordKey))||0}catch{return 0}};
 function format(n:number){return String(n).padStart(2,'0')}
 const selectionKey='psi.watch.remaster.crew.v1';
 function loadSelection(){
   try{return readLoadout(JSON.parse(localStorage.getItem(selectionKey)??'{}'))}
   catch{return readLoadout(null)}
-}
-function keyFor(level:Difficulty){
-  const key='psi.watch.remaster.campaign.v2';
-  return level==='standard'?key:key+'.'+level;
 }
 function loadRecords(campaignKey:string){
   try{return readRecords(JSON.parse(localStorage.getItem(campaignKey)??'{}'))}
@@ -62,12 +60,13 @@ function musicFor(mode:Mode,g:WestGate):Scene{
 }
 type Props={muted:boolean;close:()=>void};
 export function WatchRemaster(props:Props){
+  const career=useCareer();
   const [loadout,setLoadout]=useState(loadSelection);
   const [id,setId]=useState<MissionId>(()=>{
     try{return missionId(localStorage.getItem('psi.watch.route'))}catch{return 'harbor'}
   });
   const [enabled,setEnabled]=useState(()=>{try{return localStorage.getItem('psi.watch.remaster.quiet')!=='1'}catch{return true}});
-  return <Mission {...props} key={[id,loadout.operator,loadout.difficulty].join('/')} loadout={loadout}
+  return <Mission {...props} career={career} key={[id,loadout.operator,loadout.difficulty].join('/')} loadout={loadout}
     configure={next=>{
       setLoadout(next);
       try{localStorage.setItem(selectionKey,JSON.stringify(next))}catch{/* session only */}
@@ -78,7 +77,7 @@ export function WatchRemaster(props:Props){
     setEnabled(v);try{localStorage.setItem('psi.watch.remaster.quiet',v?'0':'1')}catch{/* session only */}
   }}/>;
 }
-function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Props&{loadout:Loadout;configure:(next:Loadout)=>void;id:MissionId;select:(id:MissionId)=>void;enabled:boolean;setEnabled:(v:boolean)=>void}){
+function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,configure}:Props&{career:ReturnType<typeof useCareer>;loadout:Loadout;configure:(next:Loadout)=>void;id:MissionId;select:(id:MissionId)=>void;enabled:boolean;setEnabled:(v:boolean)=>void}){
   const site=terrain(id);
   const dialog=useRef<HTMLDialogElement>(null),canvas=useRef<HTMLCanvasElement>(null);
   const campaignKey=keyFor(loadout.difficulty);
@@ -124,7 +123,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
   const [records,setRecords]=useState(()=>loadRecords(campaignKey));
   const latest=useRef(records);
   const allowed=useRef(enabled&&!muted);
-  const [game]=useState(()=>({current:new WestGate(site,1,records,loadout)}));
+  const [game]=useState(()=>({current:new WestGate(site,1,records,loadout,book,false,undefined,id,career.current().pilots[loadout.operator])}));
   const [viewMode,setViewMode]=useState(restoreView);
   const camera=useRef(viewMode);
   const [inspect,setInspect]=useState(false),angle=useRef<number|undefined>(undefined);
@@ -147,6 +146,11 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
   const keys=useRef(new Set<string>()),input=useRef({x:0,z:0,dash:false,pulse:false,skill:false,repair:false});
   const joy=useRef({id:-1,x:0,y:0});
   const reportAt=useRef(0);
+  const previous=useRef<'result'|'brief'>('brief');
+  function leaveLocker(){
+    if(previous.current==='result')switchMode('result');
+    else choose(id);
+  }
   function skipCut(pause=false){
     if(current.current==='arrival'||current.current==='finish')switchMode(afterCut(game.current,pause));
   }
@@ -186,7 +190,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
   function start(finale=false,long=false){
     const retry=current.current==="result"&&game.current.status!=="clear";
     const seed=Math.floor(Math.random()*1000000);
-    game.current=new WestGate(site,seed,records,loadout,book,finale,long?new Shift(seed,starter):undefined,id);unlock();switchMode('run');
+    game.current=new WestGate(site,seed,records,loadout,book,finale,long?new Shift(seed,starter):undefined,id,career.current().pilots[loadout.operator]);unlock();switchMode('run');
     if(allowed.current)audio.current?.radio.begin(retry);
   }
   function pick(item:Gear){
@@ -199,7 +203,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     }
   }
   function choose(target:MissionId){
-    if(id===target){game.current=new WestGate(site,1,latest.current,loadout);switchMode('brief')}
+    if(id===target){game.current=new WestGate(site,1,latest.current,loadout,book,false,undefined,id,career.current().pilots[loadout.operator]);switchMode('brief')}
     else select(target);
   }
   useEffect(()=>{
@@ -316,6 +320,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
         audio.current?.tick(g,before);
         if(!g.choices.length&&g.status==='active')audio.current?.scene(musicFor('run',g),id);
         if(g.status!=='active'){
+          career.finish(g);
           if(g.status==='clear'&&(g.shift||isOuter(id)))saveRun(g);
           if(g.status==='clear'&&g.shift){
             const updated=saveShift(recentLog.current,g);
@@ -421,7 +426,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:g.intense?copy.waveHint:copy.sweep):g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
   const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
   return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode} data-clear={g.status==='clear'} data-shift={!!g.shift}
-    onCancel={e=>{e.preventDefault();if(mode==='radio')reply('pass');else if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival'||mode==='finish')skipCut();else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
+    onCancel={e=>{e.preventDefault();if(mode==='locker')leaveLocker();else if(mode==='radio')reply('pass');else if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival'||mode==='finish')skipCut();else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
     <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
       if((!active&&!inspect)||joy.current.id!==-1)return;
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
@@ -434,13 +439,16 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
       <div role="status"><small>{data.code}　/　{mode==='finish'?lens.eliminated:lens.incoming}</small>
         <strong>{g.shift&&!g.shift.final?shiftText.mid:data.boss}</strong></div>
       <button type="button" onClick={()=>skipCut()}>{lens.skip}<ChevronRight size={16}/></button>
-    </div>:mode==='radio'?null:<header>
+    </div>:mode==='radio'||mode==='locker'?null:<header>
       {active?<div className="wr-hp"><Shield size={18}/><b>{g.player.hp}</b>
         <progress aria-label={copy.health} value={g.player.hp} max={g.maxHP}/>
       </div>:<button type="button" onClick={()=>inspect?examine(false):mode==='menu'||mode==='crew'||mode==='hq'?choose(id):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
       {active&&<time aria-label={copy.clock}>{format(Math.floor(left/60))}:{format(left%60)}</time>}
       <div>
         {active&&<button className="wf-camera" aria-label={lens.camera+' · '+lens[viewMode]} title={lens.cycle} onClick={rotateView}><Camera size={17}/>{lens[viewMode]}</button>}
+        {!inspect&&(mode==='brief'||mode==='result')&&<button className="lc-open" onClick={()=>{
+          previous.current=mode;switchMode('locker');
+        }}>{careerText.locker}</button>}
         {mode==='brief'&&<button className="wf-inspect-button" aria-label={lens.inspect} aria-pressed={inspect} onClick={()=>examine(!inspect)}><Rotate3D size={18}/>{inspect?lens.return:lens.inspect}</button>}
         {!inspect&&(mode==='brief'||mode==='result')&&<button className="wl-open" onClick={()=>switchMode('hq')}>{l.hub} · {book.team.length}/6</button>}
         {!muted&&<button aria-label={copy.mix} aria-expanded={mixOpen} onClick={()=>mixer(!mixOpen)}>
@@ -462,9 +470,10 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     {(mode==='loading'||mode==='error')&&<section className="wr-brief">
       <p role="status">{mode==='error'?copy.failed:copy.loading}</p>
     </section>}
+    {mode==='locker'&&<Locker store={career} loadout={loadout} g={g} back={leaveLocker} apply={configure}/>}
     {mode==='hq'&&<Archive book={book} records={records} level={loadout.difficulty} site={id}
       assign={support=>saveBook({...book,support})} go={choose} launch={()=>start(true)}/>}
-    {failed&&<div className="wl-fail">{l.saveFail}</div>}
+    {(failed||career.failed)&&mode!=='locker'&&<div className="wl-fail">{l.saveFail}</div>}
     {mode==='crew'&&<Crew harbor value={loadout} apply={next=>{
       if(next.operator===loadout.operator&&next.difficulty===loadout.difficulty)choose(id);
       else configure(next);
