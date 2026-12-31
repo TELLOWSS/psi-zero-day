@@ -1,0 +1,6 @@
+{
+ "open":"장비 3D 보기","title":"장비 도감","close":"도감 닫기","prev":"이전 장비","next":"다음 장비",
+ "rotate":"드래그로 회전","reset":"시점 초기화","zoomIn":"확대","zoomOut":"축소","turnLeft":"왼쪽 회전","turnRight":"오른쪽 회전",
+ "weapon":"대응 장비","support":"보조 장비","evolution":"진화 장비","shift":"5분 출동","relay":"2분 작전","final":"최종 진화",
+ "recipe":"조합","max":"최대 레벨","fallback":"장비 이미지","choice":"강화할 장비를 고르세요","watch":"시그널 워치","remaster":"리마스터","keys":"← → 비교　Enter 또는 숫자키로 선택"
+}

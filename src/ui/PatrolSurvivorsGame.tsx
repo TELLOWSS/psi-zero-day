@@ -141,6 +141,7 @@ import { cacheStageFloor } from './survivors-stage-art';
 import { GameManual, gameManualText } from './GameManual';
 import combatText from '../../content/localization/survivors-combat-ko.json';
 import extractionText from '../../content/localization/survivors-extraction-ko.json';
+import kitText from '../../content/localization/watch-gear-ko.json';
 import itemText from '../../content/localization/survivors-items-ko.json';
 import { TACTICAL_ITEMS } from '../engine/survivors-items';
 import { SurvivorsSupplyGuide } from './SurvivorsSupplyGuide';
@@ -1374,6 +1375,12 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       if (e.target instanceof HTMLElement && e.target.closest('button, summary') && (e.code === 'Space' || e.code === 'Enter')) return;
       const engine = engineRef.current;
       if (engine?.state.phase === 'levelup' && !e.repeat) {
+        if (['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.code) && e.target instanceof HTMLElement && e.target.closest('.survivors-perk-card')) {
+          const cards = Array.from(upgradeDialogRef.current?.querySelectorAll<HTMLButtonElement>('.survivors-perk-card') ?? []);
+          const i = cards.findIndex(card=>card===document.activeElement);
+          const delta=e.code==='ArrowLeft'||e.code==='ArrowUp'?-1:1;
+          e.preventDefault();cards[(i+delta+cards.length)%cards.length]?.focus();return;
+        }
         const match = /^(?:Digit|Numpad)([123])$/.exec(e.code);
         const option = match ? engine.state.perkOptions[Number(match[1]) - 1] : undefined;
         if (option) { e.preventDefault(); inputActionsRef.current.select(option.id); return; }
@@ -4484,7 +4491,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
           <div ref={upgradeDialogRef} className="survivors-modal-content survivors-upgrade-dialog" role="dialog" aria-modal="true" aria-labelledby="survivors-upgrade-title">
             <h2 id="survivors-upgrade-title" className="survivors-modal-title is-gold">⚡ 안전 장비 & 역량 강화</h2>
             <p className="survivors-modal-sub">
-              현장 안전 데이터 확보! 보급받을 안전 장비 또는 슈퍼 프로토콜을 선택하세요.
+              {kitText.choice}<span className="kit-keys">　·　{kitText.keys}</span>
             </p>
 
             <div className="survivors-perk-cards">

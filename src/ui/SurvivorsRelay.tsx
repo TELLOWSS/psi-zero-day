@@ -1,3 +1,5 @@
+import {KitButton} from './WatchKit';
+import {fieldKit} from './field-kit';
 import { useMemo, useState } from 'react';
 import type { SurvivorsGameState } from '../domain/patrol-survivors';
 import { WORLD_HEIGHT, WORLD_WIDTH } from '../engine/patrol-survivors-engine';
@@ -13,6 +15,7 @@ export function RelayBrief({stage,listen,label}: {
     <div className="night-switch">
       <b><RadioTower size={16}/>{copy.night}</b>
       <button type="button" onClick={listen}>{label}</button>
+      <KitButton entries={fieldKit}/>
     </div>
     <p>{copy.choice} <span>{copy[relayRoute(stage).id]}</span></p>
       <div className="night-choices">

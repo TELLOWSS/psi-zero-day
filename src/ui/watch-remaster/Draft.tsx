@@ -1,3 +1,5 @@
+import kitText from '../../../content/localization/watch-gear-ko.json';
+import {kitStyle} from '../watch-gear-index';
 import {ChipLabel} from './Counter';
 import {rank} from '../../engine/watch-legacy';
 import l from '../../../content/localization/watch-legacy-ko.json';
@@ -12,17 +14,15 @@ const hues:Record<Gear|Final,string>={
   split:'#69e3ff',boost:'#ffad58',boots:'#86f5b4',shield:'#83aeff',scanner:'#dbaaff',capacitor:'#ffe174',
   storm:'#67e4ff',nova:'#ff97ef',aegis:'#6dffc1',salvo:'#ff995c',stasis:'#7dbeff',repulse:'#ffe37b'
 };
-const slots={split:0,boost:1,scanner:2,capacitor:3,boots:4,shield:5,storm:6,nova:7,aegis:8,salvo:9,stasis:10,repulse:11};
-export function RelayArt({id}:{id:Gear|Final}){
-  const pos=slots[id];
-  return <i aria-hidden="true" className="ls-art rt-gear" style={{backgroundPosition:(pos%3)*50+'% '+Math.floor(pos/3)*100/3+'%'}}/>;
+export function RelayArt({id,pair=false}:{id:Gear|Final;pair?:boolean}){
+  return <i aria-hidden="true" className="ls-art rt-gear kit-art" style={kitStyle((pair?'evo_':'relay_')+id)}/>;
 }
 export function Draft({g,pick}:{g:WestGate;pick:(item:Gear)=>void}){
   const wave=g.wave-1;
   return <section className="ls-draft rt-draft" data-special={!!g.combo}>
     <small><RadioTower size={16}/>{r.relay}　{g.wave}/3　·　{r.freeze}</small>
     <h2>{r.short}　{wave===2&&!g.combo?c.draftTitle[1]:c.draftTitle[wave]}</h2>
-    <p>{g.echoReady?r.echoReady:g.loot.length?g.loot.map(k=>c.gear[k][0]).join(' + ')+'　·　'+r.freeze:r.forge}</p>
+    <p>{g.echoReady?r.echoReady:g.loot.length?g.loot.map(k=>c.gear[k][0]).join(' + ')+'　·　'+r.freeze:r.forge}<span className="kit-keys">　·　{kitText.keys}</span></p>
     <div>{g.choices.map((item,i)=>{
       const items=[...g.loot,item],pair=!g.combo&&evolution(items),final=finalEvolution(items);
       const {path,partner}=partnerFor(item);
@@ -33,7 +33,7 @@ export function Draft({g,pick}:{g:WestGate;pick:(item:Gear)=>void}){
       const hint=pair&&wave===1?c.gear[catalysts[pair]][0]+' / '+c.gear[alternates[pair].item][0]+' → '+c.ultimate:
         final||pair?'＋ '+c.gear[item][0]+' · '+c.gear[item][1]:wave<2?
         '＋ '+c.gear[partner][0]+' → '+c.routeNames[path]:r.noEvolution;
-      return <UpgradeCard chip={<ChipLabel g={g} index={i}/>} key={item} item={item} index={i} slot={id} tone={hues[id]} art={<RelayArt id={id}/>}
+      return <UpgradeCard chip={<ChipLabel g={g} index={i}/>} key={item} item={item} index={i} slot={id} tone={hues[id]} art={<RelayArt id={id} pair={!!pair&&!final}/>}
         tier={tier!} name={title!} effect={effect!} hint={hint!} choose={pick}/>;
     })}</div>
   </section>;

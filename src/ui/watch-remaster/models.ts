@@ -266,6 +266,19 @@ export function drone(heavy=false,friendly=false,variant=0,role:Role='scout'){
     }
     for(let k=0;k<=variant;k++)light.box(.05*k-.025*variant,.25,0,.023,.03,.108,paint);
   }
+  if(friendly){
+    // Stabilised inspection camera, radio mast and high-visibility rescue markings.
+    b.plate(0,-.228,.117,.29,.21,.256,slate);
+    b.tube(0,-.22,.262,.117,.105,.09,ink,Math.PI/2);
+    light.tube(0,-.22,.317,.077,.077,.027,ice,Math.PI/2);
+    b.tube(0,.32,-.196,.019,.036,.281,carbon);
+    light.oval(0,.463,-.196,.033,.041,.033,ice);
+    for(const side of [-1,1]){
+      b.box(side*.278,.201,.022,.071,.042,.245,orange);
+      b.box(side*.278,.226,.022,.075,.012,.055,ivory);
+      b.box(side*.279,-.35,.172,.068,.046,.088,orange);
+    }
+  }
   if(role==='lancer'){
     for(const side of [-1,1]){
       b.box(.24*side,0,.41,.13,.18,.78,orange,0,0,-side*.28);

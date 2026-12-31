@@ -1,3 +1,7 @@
+import {KitButton} from '../WatchKit';
+import kitText from '../../../content/localization/watch-gear-ko.json';
+import {kitStyle} from '../watch-gear-index';
+import {remasterKit} from './kit';
 import {reserveGoal} from '../../engine/watch-sortie';
 import sortie from '../../../content/localization/watch-sortie-ko.json';
 import {ChipLabel,CircuitBook,CounterReport} from './Counter';
@@ -59,6 +63,7 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu,site='har
     <div className="wr-row ls-launch-row">
       <button type="button" className="wr-select" onClick={menu}>{c.mission}</button>
       <button type="button" className="ls-disclosure" aria-expanded={options} aria-controls="ls-launch-options" onClick={()=>setOptions(!options)}>{s.options}</button>
+      <KitButton entries={remasterKit} remaster/>
     </div>
     <div id="ls-launch-options" hidden={!options} className="ls-launch-options">
       {crew}
@@ -75,8 +80,8 @@ export function ShiftBrief({crew,log,start,starter,select,classic,menu,site='har
 }
 const colors={split:'#55f8ff',shield:'#ffc057',boots:'#d6a5ff',boost:'#ff926c',scanner:'#82ffbc',capacitor:'#81bdff'};
 function Item({k,row}:{k:Gear;row:number}){
-  const column=k==='split'||k==='boost'?0:k==='shield'||k==='scanner'?1:2;
-  return <i className="ls-art" aria-hidden="true" style={{backgroundPosition:column*50+'% '+[0,33.3,65.6,100][row]+'%'}}/>;
+  const family=row===3?'legend':row===1?'kit':'shift';
+  return <i className="ls-art kit-art" aria-hidden="true" style={kitStyle(family+'_'+k)}/>;
 }
 type Props={g:WestGate};
 export function ShiftDraft({g,pick,log}:Props&{pick:(k:Gear)=>void;log:Journal}){
@@ -84,7 +89,7 @@ export function ShiftDraft({g,pick,log}:Props&{pick:(k:Gear)=>void;log:Journal})
   return <section className="ls-draft" data-special={a.special}>
     <small><RadioTower size={16}/>{numberOf(g.mission)}　{info(g.mission).name}　/　LV. {a.level}</small>
     <h2>{route.long}　{a.special?s.legend:a.moduleDraft?s.kitTitle:!a.main?s.select:s.upgrade}</h2>
-    <p>{a.special?s.replace:a.moduleDraft?s.kitHint:!a.main?route.lab:a.legend?s.pick:route.nextLegend}</p>
+    <p>{a.special?s.replace:a.moduleDraft?s.kitHint:!a.main?route.lab:a.legend?s.pick:route.nextLegend}<span className="kit-keys">　·　{kitText.keys}</span></p>
     <div>{g.choices.map((k,i)=>{
       const n=a.ranks[k],u=a.special?s.ultimate[k as Weapon]:undefined;
       const kit=a.moduleDraft?s.kit[k as Module]:undefined;
@@ -162,10 +167,10 @@ export function ShiftHud({g,repair}:Props&{repair?:()=>void}){
       <span>LV.{a.level}　{a.goalMet?s.full:a.xp+' / '+a.need}</span>
       <progress aria-label={s.xp} max={a.need||1} value={a.goalMet?1:a.xp}/>
       {field?.complete&&reserve&&<span className="ls-field-support" data-fired={justUsed} title={reserve[1]}>{justUsed?support.active:used===undefined?support.ready:support.used} · {reserve[0]}</span>}
-      {a.main&&<strong>{a.legend?'★ '+s.ultimate[a.legend][0]:s.gear[a.main][0]+' '+a.ranks[a.main]}</strong>}
+      {a.main&&<strong><i className="kit-hud" aria-hidden="true" style={kitStyle(a.legend?'legend_'+a.legend:'shift_'+a.main)}/>{a.legend?'★ '+s.ultimate[a.legend][0]:s.gear[a.main][0]+' '+a.ranks[a.main]}</strong>}
       {a.secondary&&<span>+ {s.gear[a.secondary][0]} {a.ranks[a.secondary]}</span>}
       {h.module&&<span className="ls-weapon" data-signal={rail}>
-        {s.kit[h.module][0]}{h.upgraded?' ★':''} {rail?s[rail]:h.module==='scanner'?h.mines.length+'/4':h.untilShot(g.time).toFixed(1)+s.seconds}
+        <i className="kit-hud" aria-hidden="true" style={kitStyle('kit_'+h.module)}/>{s.kit[h.module][0]}{h.upgraded?' ★':''} {rail?s[rail]:h.module==='scanner'?h.mines.length+'/4':h.untilShot(g.time).toFixed(1)+s.seconds}
       </span>}
       {h.module&&<span>{s.core} {h.available}{h.upgraded?'':'/3'} {h.hotUntil>g.time?' ×2':''}</span>}
       {(a.sorties.reserve||!a.final&&a.sorties.started>0)&&<span>{sortie.reserve} {a.sorties.reserve?'✓ '+sortie.ready:a.sorties.completed+'/'+reserveGoal}</span>}

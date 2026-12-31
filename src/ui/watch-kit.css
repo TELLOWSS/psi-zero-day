@@ -1,0 +1,107 @@
+dialog.kit-catalog{--mint:#80f5dc;position:fixed;inset:0;margin:auto;padding:0;width:min(1020px,95vw);height:min(696px,92dvh);max-width:none;max-height:none;background:#071623;color:#edf7fb;border:1px solid #466774;border-radius:15px;overflow:hidden;box-shadow:0 24px 100px #000b;font:15px/1.45 Pretendard,system-ui,sans-serif;text-align:left;touch-action:auto}
+dialog.kit-catalog[open]{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.kit-catalog::backdrop{background:#010811ce;backdrop-filter:blur(6px)}
+.kit-catalog *{box-sizing:border-box}
+.kit-catalog button{cursor:pointer;color:#d2e3ed;background:transparent;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:7px;min-height:40px;padding:5px 9px;font:inherit;font-weight:700;line-height:1.2}
+.kit-catalog button:disabled{opacity:.38}
+.kit-catalog button:focus-visible{outline:2px solid #ffd28b;outline-offset:-3px}
+.kit-catalog button:enabled:hover{background:#275163;color:#fff}
+.kit-catalog button[aria-pressed=true]{background:#123a42;color:var(--mint);border-color:#57cebb}
+.kit-top{display:flex;align-items:center;gap:18px;border-bottom:1px solid #25424f;padding:10px 20px}
+.kit-top h2{margin:0;font-size:20px;display:flex;gap:9px;align-items:center}
+.kit-top svg,.kit-copy small{color:var(--mint)}
+.kit-top small{color:#a8bacb}
+.kit-top button{margin-left:auto}
+.kit-body{display:grid;grid-template-columns:clamp(262px,30%,326px) minmax(0,1fr);min-height:0}
+.kit-rail{display:grid;grid-template-rows:auto minmax(0,1fr);border-right:1px solid #26424d;min-height:0}
+.kit-groups{display:flex;gap:3px;padding:10px 8px}
+.kit-groups button{font-size:13px;flex:1;padding-inline:1px;white-space:nowrap}
+.kit-list{overflow-y:auto;overscroll-behavior:contain;padding:0 8px 10px;scrollbar-width:thin;scrollbar-color:#507181 transparent;touch-action:pan-y}
+.kit-list button{width:100%;text-align:left;justify-content:flex-start;gap:11px;margin:2px 0;padding:4px;font-size:14px;background:#102232}
+.kit-list i,.kit-screen>i{display:block;width:60px;aspect-ratio:1;flex:none;filter:drop-shadow(1px 4px 3px #0008)}
+.kit-list svg{margin-left:auto;flex:none}
+.kit-stage{display:grid;grid-template-rows:minmax(0,1fr) auto;min-height:0}
+.kit-screen{position:relative;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse,#24516980,#0c2230cc 66%,#081926),linear-gradient(#396380 1px,transparent 1px) center/34px 34px,linear-gradient(90deg,#396380 1px,transparent 1px) center/34px 34px;display:grid;place-items:center}
+.kit-screen:before{content:"";position:absolute;inset:76% 20% 8%;border-radius:50%;border:1px solid #6fe9fd47;box-shadow:0 0 32px #36e6e21c,inset 0 0 20px #58f9ff25;background:radial-gradient(ellipse,#0007,transparent 67%);z-index:-1}
+.kit-screen canvas{position:absolute;inset:4% 0 10%;width:100%;height:86%;cursor:grab;touch-action:none;filter:drop-shadow(0 14px 10px #0005)}
+.kit-screen canvas:active{cursor:grabbing}
+.kit-screen>i{width:min(45%,32vh)}
+.kit-screen small{position:absolute;top:12px;left:14px;color:#bcdae2;display:flex;gap:6px;align-items:center;pointer-events:none;font-weight:600;text-shadow:1px 1px 2px #000}
+.kit-nav{position:absolute;inset:45% 12px auto;display:flex;justify-content:space-between;pointer-events:none}
+.kit-nav button,.kit-zoom{background:#071420da;border:1px solid #40616d;pointer-events:auto}
+.kit-zoom{position:absolute;bottom:9px;display:flex;border-radius:12px}
+.kit-zoom button{min-width:42px;font-size:15px}
+.kit-copy{padding:16px 24px 18px;border-top:1px solid #29404f;max-height:32vh;overflow:auto;word-break:keep-all}
+.kit-copy h3{margin:4px 0;font-size:24px;line-height:1.2}
+.kit-copy p{margin:4px 0 9px;color:#c9dbe6;line-height:1.5}
+.kit-copy strong{display:block;color:#ffce7d;font-size:13px}
+.kit-copy button{display:inline-flex;color:#9be9df;border:1px solid #2c5360;font-size:13px;min-height:34px;margin:7px 6px 0 0}
+.wr .ls-intro .ls-launch-row button.kit-open,.night-switch .kit-open{color:#99efda;border:1px solid #427e82;background:#092330;border-radius:5px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;justify-content:center;white-space:nowrap;padding:6px 12px}
+.night-switch .kit-open{margin-left:4px}
+.wr .ls-intro .ls-launch-row button.kit-open:hover,.night-switch .kit-open:hover{background:#174955}
+.wr .ls-draft button>.ls-art.kit-art,.wr .ls-art.kit-art{aspect-ratio:1;mask-image:none;mix-blend-mode:normal;filter:drop-shadow(0 4px 7px #0007)}
+.wr .ls-draft button>.ls-art.kit-art{width:min(100%,23vh);height:auto;max-width:198px}
+.wr .ls-draft button[data-art]:is(:focus-visible,:hover){border-color:var(--arc);box-shadow:inset 0 0 25px color-mix(in srgb,var(--arc) 16%,transparent)}
+.wr .ls-draft button[data-art]>small{color:var(--arc)}
+.survivors-upgrade-dialog .survivors-perk-option button.survivors-perk-card{border-radius:10px;background:linear-gradient(155deg,#16344b,#0b1d2d 64%);border:1px solid #427089}
+.survivors-upgrade-dialog .survivors-perk-option button.survivors-perk-card.is-evolution{border-color:#bd9bff;background:linear-gradient(150deg,#422958,#101b34)}
+.survivors-upgrade-dialog .survivors-perk-option button.survivors-perk-card:is(:hover,:focus-visible){border-color:#85f7d9;outline:2px solid #85f7d9;outline-offset:1px}
+.survivors-perk-card-icon .survivors-equipment-icon,.survivors-perk-badge .survivors-equipment-icon{filter:drop-shadow(0 3px 4px #0009)}
+.survivors-upgrade-dialog .survivors-perk-card-icon{background:radial-gradient(ellipse,#3868859c,transparent 70%)}
+@media(min-height:630px) and (min-width:950px){
+ .survivors-upgrade-dialog .survivors-perk-card-icon .survivors-equipment-icon{width:82px;height:82px}
+ .survivors-upgrade-dialog .survivors-perk-card .survivors-perk-card-icon{height:86px;width:100%;align-self:center;text-align:center}
+}
+@media(max-width:900px){
+ .night-switch :is(b,button),.night-switch .kit-open{padding-inline:7px;font-size:12px}
+ .wr .ls-intro .ls-launch-row button.kit-open{padding-inline:7px;font-size:12px}
+}
+@media(max-height:530px) and (orientation:landscape){
+ .kit-top{padding:1px 12px}
+ .kit-top h2{font-size:16px}
+ .kit-copy{padding:7px 13px;font-size:13px;max-height:33dvh}
+ .kit-copy h3{font-size:17px;display:inline;margin-left:7px}
+ .kit-copy p{margin:3px 0}
+ .kit-copy strong{display:inline;margin-right:8px}
+ .kit-copy button{min-height:29px;font-size:12px;margin:3px 2px}
+ .kit-list i{width:43px}
+ .kit-groups{padding-block:4px}
+ .kit-screen small{top:4px;font-size:11px}
+ .kit-screen canvas{height:80%;top:1%}
+ .kit-zoom{bottom:2px}
+ .kit-zoom button{min-height:32px}
+ .wr .ls-draft button>.ls-art.kit-art{width:min(100%,17vh)}
+}
+@media(max-width:670px) and (orientation:portrait){
+ .kit-top{padding:6px 12px}
+ .kit-body{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}
+ .kit-groups{padding:6px}
+ .kit-list{display:flex;overflow:auto;touch-action:pan-x;gap:5px;padding-bottom:6px}
+ .kit-list button{width:100px;flex:none;flex-direction:column;text-align:center;gap:2px;font-size:11px;min-height:75px}
+ .kit-list svg{display:none}
+ .kit-list i{width:42px}
+ .kit-copy{font-size:13px;padding:11px 14px}
+ .kit-copy h3{font-size:20px}
+ .kit-screen small{font-size:11px}
+ .wr .ls-intro.wr-brief .ls-launch-row{grid-template-columns:repeat(3,minmax(0,1fr))}
+ .wr .ls-intro.wr-brief .ls-launch-row button{padding-inline:2px;white-space:normal}
+ .wr .ls-intro.wr-brief .ls-launch-row button.kit-open svg{display:none}
+ .night-switch :is(b,button),.night-switch .kit-open{padding-inline:5px;font-size:11px}
+}
+
+.wr .ls-status .kit-hud{display:inline-block;width:24px;height:24px;margin-right:5px;vertical-align:middle}
+@media(max-height:530px){.wr .ls-status .kit-hud{width:16px;height:16px}}
+
+.kit-keys{color:#9bdfd8;font-size:13px}
+.survivors-upgrade-dialog .survivors-perk-option{display:flex;flex-direction:column}
+.survivors-upgrade-dialog .survivors-perk-option .survivors-perk-card{flex:1}
+@media(pointer:coarse),(max-width:900px),(max-height:560px){
+ .kit-keys{display:none}
+}
+@media(max-height:480px) and (orientation:landscape){
+ .survivors-upgrade-dialog .survivors-perk-option .survivors-perk-card{flex-direction:column;gap:4px}
+ .survivors-upgrade-dialog .survivors-perk-option .survivors-perk-card-icon{display:flex;align-self:center;width:100%;height:42px;flex:0 0 42px}
+ .survivors-upgrade-dialog .survivors-perk-card-icon .survivors-equipment-icon{width:42px;height:42px}
+ .survivors-upgrade-dialog .survivors-perk-card-info{width:100%}
+ .survivors-upgrade-dialog .survivors-modal-sub{margin:4px auto 8px}
+}
