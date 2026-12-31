@@ -1,3 +1,4 @@
+import tac from '../../../content/localization/watch-tactics-ko.json';
 import shiftCopy from '../../../content/localization/watch-shift-ko.json';
 import l from '../../../content/localization/watch-legacy-ko.json';
 import {useState} from 'react';
@@ -34,7 +35,8 @@ export function Crew({value,apply,harbor}:{harbor?:boolean;value:Loadout;apply:(
       </div>
       <div className="wr-profile">
         <div aria-live="polite"><h2>{c.crew[id][0]} <small>{c.crew[id][1]}</small></h2>
-          <p>{harbor&&(id==='player'||id==='safety_monitor')?shiftCopy.passive[id]+' / '+shiftCopy.classic+' · '+c.crew[id][2]:c.crew[id][2]}</p><p className="wl-trait">Q · {l.skill[id][0]}　{l.skill[id][1]}</p></div>
+          <p>{harbor&&(id==='player'||id==='safety_monitor')?shiftCopy.passive[id]+' / '+shiftCopy.classic+' · '+c.crew[id][2]:c.crew[id][2]}</p><p className="wl-trait">Q · {l.skill[id][0]}　{l.skill[id][1]}</p>
+          <p className="wt-gear">{tac.gear[id][0]} · {tac.gear[id][1]}</p></div>
         <div className="wr-levels" role="group" aria-label={c.level}>
           {difficulties.map(key=><button key={key} aria-pressed={level===key} onClick={()=>setLevel(key)}>
             {levels[key]}<small>×{challenge[key].reward.toFixed(1)}</small>

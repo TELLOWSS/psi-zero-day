@@ -1,3 +1,4 @@
+import {signature} from './TacticalGear';
 import * as T from 'three';
 import {Parts,amber,ice,red} from './parts';
 import type {Special} from '../../engine/watch-arsenal';
@@ -143,7 +144,9 @@ export function harness(parent:T.Group,id:Operator){
     }
     b.build(node);l.build(node,true);return {node,k};
   });
-  return (g:Pick<WestGate,'charge'|'shift'>,t:number,yaw:number)=>{
+  const deploy=signature(parent,id,paint);
+  return (g:Pick<WestGate,'charge'|'shift'>&Partial<Pick<WestGate,'time'|'tactics'>>,t:number,yaw:number,reduced=false)=>{
+    deploy(g,reduced);
     charge.material.color.setHex(g.charge>=100?ice:brass);charge.scale.setScalar(.28+g.charge*.0072);
     const kit=g.shift?.arsenal;
     for(const {node,k} of mounts){

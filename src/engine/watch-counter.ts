@@ -120,7 +120,7 @@ export class Counter {
       g.drones.filter(d=>d.hp>0).sort((a,b)=>distance(a,g.player)-distance(b,g.player))[0];
     if(target){
       target.hp-=(target.heavy&&g.shift?45:9)*this.chain;
-      target.hit=.3;g.cue('return',target,g.player);
+      target.hit=.3;g.cue('return',target,g.player);g.tactics.reflect(g);
       if(target.heavy)g.weak=Math.max(g.weak,1.8);
     }
   }

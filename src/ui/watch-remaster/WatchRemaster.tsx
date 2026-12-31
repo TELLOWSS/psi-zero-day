@@ -1,3 +1,6 @@
+import {RadioHud,Transmission} from './Tactics';
+import type {Assignment} from '../../engine/watch-tactics';
+import tac from '../../../content/localization/watch-tactics-ko.json';
 import {afterCut,finishMs,reportMs,BossReveals,revealMs} from './BattleDirection';
 import sortie from '../../../content/localization/watch-sortie-ko.json';
 import {pickupRadius,supplyHold} from '../../engine/watch-sortie';
@@ -29,7 +32,7 @@ import {readLoadout,type Loadout,type Difficulty,readRecords,saveClear,type Gear
 import {Soundtrack,loadMix,saveMix,type Scene} from './score';
 import {Badges,Draft,MixPanel} from './Operations';
 
-type Mode='hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'arrival'|'finish'|'run'|'paused'|'result'|'error';
+type Mode='radio'|'hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'arrival'|'finish'|'run'|'paused'|'result'|'error';
 type View=ReturnType<typeof import('./renderer').createView>;
 const recordKey='psi.watch.remaster.west.v1';
 const readBest=()=>{try{return Number(localStorage.getItem(recordKey))||0}catch{return 0}};
@@ -50,7 +53,7 @@ function loadRecords(campaignKey:string){
 function musicFor(mode:Mode,g:WestGate):Scene{
   if(mode==='paused'||mode==='error'||mode==='loading')return 'paused';
   if(mode==='result')return g.status==='clear'?'clear':'loss';
-  if(mode==='draft')return 'draft';
+  if(mode==='draft'||mode==='radio')return 'draft';
   if(mode==='arrival'||mode==='finish')return 'boss';
   if(mode!=='run')return 'brief';
   if(g.boss)return 'boss';
@@ -154,6 +157,14 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     input.current={x:0,z:0,dash:false,pulse:false,skill:false,repair:false};
     current.current=next;setMode(next);audio.current?.scene(musicFor(next,game.current),id);
   }
+  function reply(choice:Assignment|'pass'){
+    if(current.current!=='radio')return;
+    game.current.tactics.respond(game.current,choice);
+    switchMode('run');
+  }
+  function openRadio(){
+    if(current.current==='run'&&game.current.tactics.state==='offer')switchMode('radio');
+  }
   function unlock(force=false){
     if(muted||(!force&&!enabled)||!window.AudioContext)return;
     try{
@@ -226,6 +237,14 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
         return;
       }
       if(current.current==='run'&&e.code==='KeyC'&&!e.repeat){e.preventDefault();rotateView();return}
+      if(current.current==='radio'){
+        if(['1','2','Escape'].includes(e.key)){
+          e.preventDefault();e.stopPropagation();
+          if(!e.repeat)reply(e.key==='1'?'secure':e.key==='2'?'intercept':'pass');
+        }
+        return;
+      }
+      if(current.current==='run'&&e.code==='KeyR'&&!e.repeat){e.preventDefault();openRadio();return}
       if(current.current==='draft'){
         const option=game.current.choices[Number(e.key)-1];
         if(option&&!e.repeat){e.preventDefault();pick(option)}
@@ -291,7 +310,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
         const held=(...codes:string[])=>Number(codes.some(k=>keys.current.has(k)));
         const u=input.current,before=g.time;
         const motion=localDirection(u.x+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),u.z+held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),view.current.yaw);
-        const focus=!reduced&&g.effects.some(e=>e.kind==='perfect'&&g.time-e.time<.15);
+        const focus=!reduced&&g.effects.some(e=>(e.kind==='perfect'||e.kind==='return')&&g.time-e.time<.15);
         g.step(focus?dt*.45:dt,{...motion,dash:u.dash,pulse:u.pulse,skill:u.skill,repair:u.repair});
         u.skill=u.dash=u.pulse=u.repair=false;
         audio.current?.tick(g,before);
@@ -402,7 +421,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
     g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:g.intense?copy.waveHint:copy.sweep):g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
   const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
   return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode} data-clear={g.status==='clear'} data-shift={!!g.shift}
-    onCancel={e=>{e.preventDefault();if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival'||mode==='finish')skipCut();else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
+    onCancel={e=>{e.preventDefault();if(mode==='radio')reply('pass');else if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival'||mode==='finish')skipCut();else if(active)switchMode('paused');else if(mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
     <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
       if((!active&&!inspect)||joy.current.id!==-1)return;
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
@@ -415,7 +434,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
       <div role="status"><small>{data.code}　/　{mode==='finish'?lens.eliminated:lens.incoming}</small>
         <strong>{g.shift&&!g.shift.final?shiftText.mid:data.boss}</strong></div>
       <button type="button" onClick={()=>skipCut()}>{lens.skip}<ChevronRight size={16}/></button>
-    </div>:<header>
+    </div>:mode==='radio'?null:<header>
       {active?<div className="wr-hp"><Shield size={18}/><b>{g.player.hp}</b>
         <progress aria-label={copy.health} value={g.player.hp} max={g.maxHP}/>
       </div>:<button type="button" onClick={()=>inspect?examine(false):mode==='menu'||mode==='crew'||mode==='hq'?choose(id):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
@@ -455,12 +474,13 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
       start={()=>start(false,true)} classic={()=>start()}/>}
     {mode==='menu'&&<RouteBoard id={id} tour={tour} select={choose} short={{...short,...records}} difficulty={loadout.difficulty}
       />}
+    {mode==='radio'&&<Transmission g={g} reply={reply}/>}
     {mode==='draft'&&(g.shift?<ShiftDraft g={g} log={log} pick={pick}/>:<Draft g={g} pick={pick}/>)}
     {active&&<>
       {g.effects.some(e=>e.kind==='hit'&&g.time-e.time<.24)&&<div className="wr-damage"/>}
       {g.shift?<ShiftHud g={g} repair={()=>input.current.repair=true}/>:<div className="wr-order">
         <b>{copy.wave} {g.wave}/3{g.linkWindow>0?' · '+story.fast+' '+g.linkWindow.toFixed(1):''}</b> {warning||(recent?(recent.kind==='aid'?copy.heal:copy.upgrade):order)}
-        {g.boss&&<><strong>{data.boss} {g.broken?l.salvaged:g.shields?'':(g.partSide===1?l.partRight:l.partLeft)+' '+g.part}</strong><progress aria-label={data.boss} max={g.heavyHP} value={g.boss.hp}/></>}
+        {g.boss&&<><strong>{data.boss} {g.secondPhase&&tac.second} {g.broken?l.salvaged:g.shields?'':(g.partSide===1?l.partRight:l.partLeft)+' '+g.part}</strong><progress aria-label={data.boss} max={g.heavyHP} value={g.boss.hp}/></>}
       </div>}
       {g.hazardActive&&<div className={'wr-hazard wr-'+site}/>}
       {!g.shift&&<Badges g={g}/>}
@@ -520,6 +540,7 @@ function Mission({muted,close,id,select,enabled,setEnabled,loadout,configure}:Pr
       })}
       {joy.current.id>=0&&<div className="wr-stick" style={{left:joy.current.x,top:joy.current.y}}>
         <i style={{transform:'translate('+input.current.x*32+'px,'+input.current.z*32+'px)'}}/></div>}
+      <RadioHud g={g} yaw={view.current!.yaw} open={openRadio}/>
       <CounterHud g={g}/>
       <div className="wr-controls">
         <div><b data-field={!!advice}>{blocked>=0?story.unjam:advice??(g.echoReady?story.echo:g.machinery&&g.time>11?linked?story.armed:g.showPanel?story.linkHint:story.machine:g.shift?(g.time<12?shiftText.pre:g.shift.raider?shiftText.defend:g.skillTime>0?l.skill[g.operator][0]:shiftText.tip):g.linkWindow>0?story.speedHint:copy.tutorial)}</b><span>{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
