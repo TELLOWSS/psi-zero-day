@@ -31,7 +31,7 @@ import shiftText from '../../../content/localization/watch-shift-ko.json';
 import l from '../../../content/localization/watch-legacy-ko.json';
 import {Archive,Report} from './Legacy';
 import {readLegacy,settle,type Legacy} from '../../engine/watch-legacy';
-import {useEffect,useRef,useState,type PointerEvent} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState,type PointerEvent} from 'react';
 import {ArrowRight,ArrowLeft,AudioLines,ChevronRight,Cross,Pause,Shield,VolumeX,Zap} from 'lucide-react';
 import {WestGate,gate,type Point} from '../../engine/watch-remaster';
 import copy from '../../../content/localization/watch-remaster-ko.json';
@@ -67,7 +67,13 @@ function musicFor(mode:Mode,g:WestGate):Scene{
   return g.wave>0||g.hazardActive?'threat':'field';
 }
 type Props={muted:boolean;close:()=>void};
+const Raven=lazy(()=>import('./Raven'));
 export function WatchRemaster(props:Props){
+  if(typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('raven')==='1')
+    return <Suspense fallback={null}><Raven {...props}/></Suspense>;
+  return <PublicWatch {...props}/>;
+}
+function PublicWatch(props:Props){
   const career=useCareer();
   const [loadout,setLoadout]=useState(loadSelection);
   const [id,setId]=useState<MissionId>(()=>{
