@@ -1,3 +1,4 @@
+import {yardLight} from './YardLight';
 import {strategyView} from './StrategyView';
 import {attackBeat,driveTool} from './AttackMotion';
 import {portraitShot,wreckShot,type Ending} from './EndingShot';
@@ -53,34 +54,34 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const compact=canvas.clientWidth<860||matchMedia('(pointer: coarse)').matches;
   const harbor=mission==='harbor';
   const quality=getGraphicsMode();
-  const gl=new T.WebGLRenderer({canvas,antialias:!compact||devicePixelRatio<1.4,powerPreference:'high-performance'});
-  const lens=harbor&&quality!=='smooth'?createHarborLens(gl,compact):undefined;
-  const budget=harbor?harborBudget(compact,quality):compact?1020000:2100000;
+  const gl=new T.WebGLRenderer({canvas,antialias:quality==='smooth'&&(!compact||devicePixelRatio<1.4),powerPreference:'high-performance'});
+  const lens=quality!=='smooth'?createHarborLens(gl,compact):undefined;
+  const budget=harborBudget(compact,quality);
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(50,1,.09,125);
   scene.background=new T.Color(0x123254);
   scene.fog=new T.FogExp2(0x235273,.026);
-  scene.add(new T.HemisphereLight(0xb4e5ff,0xffccac,1.31));
-  const sun=new T.DirectionalLight(0xc8efff,2.22),fill=new T.DirectionalLight(0xffbe8d,1.05);
-  sun.position.set(3,8,-5);fill.position.set(-9,3,6);
+  scene.add(new T.HemisphereLight(0xb1cde3,0x908580,.92));
+  const sun=new T.DirectionalLight(0xc8efff,3.05),fill=new T.DirectionalLight(0xffbe8d,.84);
+  sun.position.set(14,23,-17);fill.position.set(-9,3,6);
   const rim=new T.PointLight(ice,4.3,5);
-  const keyLight=new T.DirectionalLight(0xe0edff,1.6);
-  keyLight.position.set(4,4,7);
+  const keyLight=new T.DirectionalLight(0xe6f3ff,1.6);
+  keyLight.position.set(-5.8,4,4);
   scene.add(sun,fill,rim,keyLight);
   const idx=sites.indexOf(site);
   fill.color.setHex([0xffbe8d,0xea9053,0xff7fcd,0x6dfc90,0xff692f,0x61baff][idx]!);
   if(harbor){
     scene.fog.color.setHex(0x183d50);
     sun.color.setHex(0xffb468);
-    sun.position.set(5,4,-6);
-    sun.intensity=4.15;
+    sun.intensity=3.85;
     fill.color.setHex(0x77cbff);
     fill.position.set(-4,1,-2);
-    fill.intensity=1.92;
+    fill.intensity=1.42;
   }
+  const shadowRig=quality==='smooth'?undefined:yardLight(gl,scene,sun,compact);
   const dock=quay(scene,images[0]!,images[1]!,compact,site,district);
   const shafts=harbor&&quality!=='smooth'?berthMist(scene):undefined;
   const crew=new T.Group();scene.add(crew);
-  const suit=officer(crew,operator,harbor?images[0]:undefined,dock.contacts),worker=officer(crew),halo=radial();
+  const suit=officer(crew,operator,images[0],dock.contacts),worker=officer(crew),halo=radial();
   const consoleUnit=new T.Group(),cabinet=new Parts();
   cabinet.box(0,.56,0,.72,1.12,.64,0xe09112);
   cabinet.box(0,1.18,0,.79,.3,.67,0x223248);
@@ -169,7 +170,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     flat(new T.RingGeometry(.93,1,48),0xffb13c,1)
   ]);
   const effects=Array.from({length:16},()=>{
-    const ring=flat(new T.RingGeometry(.957,1,64),ice,.84);
+    const ring=flat(new T.RingGeometry(.981,1,80),ice,.84);
     const beam=new T.Mesh(new T.CylinderGeometry(.036,.026,1,6),new T.MeshBasicMaterial({color:0xcfffff,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));
     scene.add(beam);
     return {ring,beam,flare:glow(ice,2)};
@@ -220,6 +221,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         mask.build(model.group);lights.build(model.group,true);
       }
       finishModels([model.group],alloy);
+      reflectEquipment([model.group],alloy,images[0]!,quality==='smooth');
       arena.add(model.group);chosen=chassisView(model);pool.set(key,chosen);
     }
     if(active===chosen)return;
@@ -231,22 +233,22 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const renderStrategy=strategyView(arena,reduced);
   const updateCombat=combatFx(vfx,reduced);
   function draw(focus?:number){
-    if(lens&&focus!==undefined&&scale>.8)lens.draw(scene,camera,focus);
-    else{lens?.release();gl.render(scene,camera)}
+    if(lens)lens.draw(scene,camera,focus,scale<=.8);
+    else gl.render(scene,camera);
   }
   const rigView=new CameraRig();
   function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number,reveal?:number,cut?:Ending){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
-    if((!brief||harbor)&&dt>.043&&dt<.3)slow++;else slow=Math.max(0,slow-.25);
-    if((!brief||harbor)&&slow>26&&scale>.75){scale=Math.max(.75,scale*.85);slow=0;lastW=0}
-    if(brief&&!harbor&&scale!==1){scale=1;lastW=0}
+    if(dt>.043&&dt<.3)slow++;else slow=Math.max(0,slow-.25);
+    if(slow>26&&scale>.75){scale=Math.max(.75,scale*.85);slow=0;lastW=0}
     if(w!==lastW||h!==lastH){
       lastW=w;lastH=h;aspect=w/h;
       gl.setPixelRatio(scale*Math.min(devicePixelRatio,1.65,Math.sqrt(budget/(w*h))));
       gl.setSize(w,h,false);camera.aspect=aspect;
     }
     const low=scale<=.8||quality==='smooth';
+    shadowRig?.setEnabled(!low);
     const {wind,water}=updateWeather(g,t,dt,brief,low||!!cut||(reveal!==undefined&&reveal<.76));
     if(g.boss||cut?.kind==='finish')commanderView(g);
     arena.visible=!cut;
@@ -291,9 +293,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     const ahead=boss?T.MathUtils.clamp(((p.z-boss.z)*cos+(p.x-boss.x)*sin)*.38,-1.8,3.1):0;
     const lead=mode==='auto'&&!reduced?T.MathUtils.lerp(rigView.lead,ahead,crane):rigView.lead;
     const sway=reduced?0:Math.sin(t*.26);
-    keyLight.intensity=brief?2.15:1.15;
+    keyLight.intensity=brief?1.93:1.48;
     camera.fov=examining?(portrait?54:43):T.MathUtils.lerp(portrait?65:51,portrait?59:46,intro);
-    const shot=harbor&&intro>0&&!examining?harborShot(t,aspect,reduced):undefined;
+    const shot=intro>0&&!examining?harborShot(t,aspect,reduced):undefined;
     if(shot)camera.fov=T.MathUtils.lerp(camera.fov,shot.fov,intro);
     camera.updateProjectionMatrix();
     if(shot){
@@ -316,7 +318,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     renderStrategy(g,t,dt,brief||closeup);
     updateCombat(g,wind,low,reveal);
     const injury=g.effects.find(e=>e.kind==='hit');
-    suit(g,harbor&&reduced&&brief?0:t,dt,brief,undefined,inspect,injury?g.time-injury.time:Infinity,reduced);
+    suit(g,reduced&&brief?0:t,dt,brief,undefined,inspect,injury?g.time-injury.time:Infinity,reduced);
     worker(g,t,dt,brief,g.worker,undefined,Infinity,reduced);
     if(dock.contacts&&(reduced||quality==='smooth'||scale<=.8)){
       for(const contact of dock.contacts)contact.ripple.w=0;
@@ -329,7 +331,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     gas.visible=!g.zone&&g.hazardActive&&site==='plant';
     gas.position.set(g.leak.x,.05,g.leak.z);
     gas.material.opacity=g.hazard>3?.15:.49;
-    rim.position.set(p.x-.89,1.83,p.z-.44);rim.intensity=5+flash*40;
+    rim.position.set(p.x-.89,1.83,p.z-.44);rim.intensity=(brief?2.55:4.6)+flash*23;
     extra?.(g,reduced?0:t);
     guide(g,reduced?0:t);
     callCircle.visible=!!g.shift?.canCall(g);
@@ -343,14 +345,16 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     if(shot){
       const drift=reduced?0:Math.sin(t*.74);
       buddy.position.set(
-        p.x+T.MathUtils.lerp(-.86,-(portrait?.96:1.43)+.12*drift,intro),
-        T.MathUtils.lerp(1.65+Math.sin(t*3.5)*.092,1.79+.12*drift,intro),
-        p.z+T.MathUtils.lerp(.46,-1.61,intro)
+        p.x+T.MathUtils.lerp(-.86,-(portrait?.86:1.03)+.061*drift,intro),
+        T.MathUtils.lerp(1.65+Math.sin(t*3.5)*.092,1.749+.047*drift,intro),
+        p.z+T.MathUtils.lerp(.46,-1.29,intro)
       );
     }else buddy.position.set(p.x-.86,1.65+Math.sin(t*3.5)*.092,p.z+.46);
-    buddy.rotation.set(.084,harbor&&reduced&&brief?0:t*.4,.09*Math.sin(t*3.7));
+    buddy.scale.setScalar(.61-.124*intro);
+    buddy.rotation.set(.084,reduced&&brief?0:t*.4,.09*Math.sin(t*3.7));
     crew.visible=buddy.visible=friendGlow.visible=feet.visible=cast.visible=!closeup;
     friendGlow.position.copy(buddy.position);
+    friendGlow.material.opacity=brief?.37:.79;
     let index=0;
     for(const o of enemies)o.path.visible=o.tether.visible=o.model.visible=o.mark.visible=o.disk.visible=o.lamp.visible=false;
     for(const d of g.drones){
@@ -465,11 +469,11 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         ring.visible=true;ring.material.color.setHex(shock&&g.final==='stasis'?0x64baff:shock&&g.final==='nova'?0xff8fff:c);
         ring.position.set(e.x,.095,e.z);
         ring.scale.setScalar(shock?(g.combo==='nova'?24:8)*Math.min(1,age*2.7):.35+age*(strike?5:3));
-        ring.material.opacity=1-age/.62;
+        ring.material.opacity=(shock?.46:.67)*(1-age/.62);
       }
       flare.visible=age<.32;flare.material.color.setHex(c);
       flare.position.set(e.x,laser?1.16:.69,e.z);
-      flare.scale.setScalar((shock?12:laser?2.7:5)*(1-age/.32));
+      flare.scale.setScalar((shock?8:laser?1.95:3.7)*(1-age/.32));
     });
     sparkGeometry.setDrawRange(0,n/3);sparkGeometry.attributes.position!.needsUpdate=true;
     steam.forEach((sprite,i)=>{
@@ -493,6 +497,6 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
     dock.deck.dispose();images.forEach(tex=>tex.dispose());halo.dispose();alloy.dispose();
     scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
-    lens?.dispose();gl.dispose();
+    shadowRig?.dispose();lens?.dispose();gl.dispose();
   }};
 }

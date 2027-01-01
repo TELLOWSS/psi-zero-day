@@ -15,10 +15,11 @@ export class Parts {
   // Elliptical cloth sections from hem to collar, indexed like the hard parts.
   fabric(rows:readonly [number,number,number,number][],color:number){
     this.workwear=true;
-    const vertices:number[]=[],uv:number[]=[],index:number[]=[],steps=18;
+    const vertices:number[]=[],uv:number[]=[],index:number[]=[],steps=28;
     rows.forEach(([y,w,d,center],i)=>{
       for(let k=0;k<=steps;k++){
-        const a=2*Math.PI*k/steps,fold=1+.025*Math.sin(a*6+i*1.7)+.016*Math.cos(a*3-i);
+        const a=2*Math.PI*k/steps;
+        const fold=1+.034*Math.sin(a*6+i*.83)+.023*Math.cos(a*3-i)+.014*Math.cos(12*a+i*1.1);
         vertices.push(Math.sin(a)*w*fold,y,center+Math.cos(a)*d*fold);
         uv.push(k/steps,i/(rows.length-1));
         if(i&&k){
@@ -50,7 +51,8 @@ export class Parts {
     this.add(new T.CylinderGeometry(top,bottom,h,12),x,y,z,c,tilt,roll);
   }
   oval(x:number,y:number,z:number,w:number,h:number,d:number,c:number){
-    this.add(new T.SphereGeometry(1,16,10).scale(w,h,d),x,y,z,c);
+    const detail=Math.max(w,h,d)>.16?32:16;
+    this.add(new T.SphereGeometry(1,detail,detail/2+2).scale(w,h,d),x,y,z,c);
   }
   line(a:number[],b:number[],width:number,color:number){
     const start=new T.Vector3().fromArray(a), end=new T.Vector3().fromArray(b);
@@ -64,6 +66,7 @@ export class Parts {
     this.parts.forEach(p=>p.dispose());this.parts=[];
     const mesh=new T.Mesh(g,unlit?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshPhongMaterial({vertexColors:true,shininess:26,specular:0x425361,flatShading:true}));
     mesh.userData.workwear=this.workwear;this.workwear=false;
+    mesh.castShadow=mesh.receiveShadow=!unlit;
     parent.add(mesh);
     return mesh;
   }

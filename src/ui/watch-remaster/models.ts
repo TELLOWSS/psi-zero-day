@@ -8,30 +8,33 @@ import {type WestGate, type Point} from '../../engine/watch-remaster';
 
 import {Parts,amber,ice,red} from './parts';
 export {Parts,amber,ice,red};
-const ink=0x101827,slate=0x354460,carbon=0x152333,ivory=0xfff7dd,orange=0xf95c0a,silver=0x92a9b6;
+const ink=0x101827,slate=0x405164,carbon=0x152333,ivory=0xe8e4d3,orange=0xe97529,silver=0x92a9b6;
 const vests:Record<Operator,number>={
-  player:0x3265ee,kang_taesik:orange,yoon_sungho:0xd6a567,
-  lee_jaehoon:0x2795ff,lim_junho:0x80c144,safety_monitor:0xc5eb25
+  player:0x32668a,kang_taesik:orange,yoon_sungho:0xd6a567,
+  lee_jaehoon:0x338ba4,lim_junho:0x80c144,safety_monitor:0xa7c64f
 };
 export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,contacts?:readonly BootContact[],displayKit=false){
   const vest=operator?vests[operator]:0xb0becd;
   const helmet=operator==='kang_taesik'?orange:
-    operator==='lim_junho'||operator==='yoon_sungho'?0xffbc22:ivory;
+    operator==='lim_junho'||operator==='yoon_sungho'?0xdca041:ivory;
   const root=new T.Group(),hips=new T.Group(),body=new T.Group();
   parent.add(root);root.add(hips);hips.add(body);
   const suit=new Parts(), led=new Parts();
   body.scale.set(.736,.98,.73);
   // A fitted shell with a cinched waist, storm collar and reflective webbing.
-  suit.oval(0,.067,0,.224,.137,.15,ink);
+  suit.oval(0,.063,0,.207,.135,.14,slate);
+  // Overlap the hip pivot with a continuous utility belt.
+  suit.tube(0,.121,0,.23,.222,.077,carbon);
+  suit.tube(0,.093,0,.223,.221,.014,ink);
   suit.fabric([[.04,.206,.135,0],[.13,.225,.156,0],[.19,.214,.144,0],
     [.24,.224,.153,0],[.29,.218,.154,0],[.39,.246,.175,.002],
     [.49,.272,.181,0],[.556,.298,.156,0],[.59,.265,.137,0],
     [.623,.166,.118,0],[.652,.134,.112,0]],vest);
   suit.tube(0,.631,0,.139,.169,.093,carbon);
   suit.tube(0,.648,0,.151,.148,.022,slate);
-  suit.plate(0,.165,0,.45,.077,.33,ink);
-  suit.plate(0,.169,.174,.116,.06,.03,silver);
-  suit.box(0,.17,.192,.076,.035,.016,carbon);
+  suit.plate(0,.165,0,.46,.077,.437,ink);
+  suit.plate(0,.154,.225,.116,.06,.03,silver);
+  suit.box(0,.154,.245,.076,.035,.016,carbon);
   suit.plate(0,.42,.171,.026,.403,.029,carbon);
   suit.box(0,.466,.19,.009,.282,.008,silver);
   for(let j=0;j<6;j++)suit.box(0,.244+j*.023,.19,.066,.008,.011,ink);
@@ -44,6 +47,13 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
     suit.box(side*.16,.251,.219,.066,.012,.014,ivory);
     suit.hose([[side*.151,.573,.162],[side*.156,.604,.108],[side*.153,.612,-.056],[side*.134,.533,-.167]],.031,ink);
     suit.plate(side*.059,.39,.194,.076,.15,.048,slate);
+    // Load-bearing webbing, retaining clips and reflective seam tape.
+    suit.plate(side*.113,.559,.176,.089,.05,.028,carbon,0,-side*.15);
+    for(let j=0;j<3;j++)suit.box(side*.113,.543+j*.014,.192,.062,.004,.009,silver);
+    suit.box(side*.11,.59,.172,.056,.014,.011,ivory);
+    suit.plate(side*.172,.144,.199,.077,.067,.038,carbon,0,0,side*.24);
+    suit.box(side*.172,.148,.222,.054,.019,.016,slate,0,0,side*.24);
+    for(let j=0;j<3;j++)suit.box(side*.088,.148+j*.012,.213,.046,.005,.012,slate);
     for(let j=0;j<4;j++)suit.box(side*.059,.351+j*.021,.221,.053,.009,.012,ink);
     suit.box(side*.059,.44,.222,.039,.014,.013,amber);
     suit.plate(side*.215,.163,-.044,.101,.135,.171,carbon);
@@ -61,7 +71,7 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
   body.add(neck);neck.add(head);neck.position.y=.657;head.scale.set(.91,.751,.937);head.position.y=-.643*head.scale.y;
   // Helmet rim, illuminated torch, protective visor, ear defenders and mask.
   shell.oval(0,.763,.013,.175,.203,.171,carbon);
-  shell.oval(0,.78,.098,.172,.105,.129,0x0c3950);
+
   shell.oval(0,.695,.157,.11,.079,.063,ink);
   shell.oval(0,.885,0,.206,.166,.212,helmet);
   for(const side of [-1,1]){
@@ -72,7 +82,7 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
   shell.oval(0,.927,0,.055,.14,.186,helmet);
   shell.box(0,.916,.207,.153,.074,.04,ink);
   lamp.box(0,.916,.229,.115,.046,.01,0xf3ffff);
-  lamp.box(0,.801,.223,.133,.012,.008,ice);
+
   for(const s of [-1,1]){
     shell.oval(.178*s,.759,0,.045,.093,.07,ink);
     shell.box(.215*s,.772,0,.023,.105,.078,vest);
@@ -80,13 +90,22 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
     shell.box(s*.12,.94,-.144,.027,.035,.062,vest);
   }
   const accent=operator?vest:amber;
-  shell.oval(0,.782,.168,.18,.094,.088,0x08334e);
-  lamp.box(0,.798,.256,.246,.013,.009,ice);
+  shell.oval(0,.78,.144,.197,.104,.114,ink);
+  // Recessed side status lamps leave the curved shield uninterrupted.
+  for(const side of [-1,1]){
+    shell.plate(side*.177,.78,.142,.034,.098,.094,carbon,0,-side*.09,side*.45);
+    lamp.box(side*.173,.781,.195,.033,.009,.015,ice,0,0,side*.67);
+    shell.tube(side*.193,.78,.153,.017,.017,.013,silver,0,Math.PI/2);
+    shell.hose([[side*.203,.847,.08],[side*.174,.855,.166],[side*.105,.856,.247],[0,.858,.266]],.009,ink);
+    shell.hose([[side*.19,.74,.126],[side*.151,.717,.202],[side*.091,.705,.24],[0,.702,.246]],.008,carbon);
+    shell.plate(side*.104,.68,.212,.082,.072,.046,carbon,0,-side*.16,side*.27);
+    for(let k=0;k<4;k++)shell.box(side*(.084+k*.013),.682,.24,.006,.041,.009,silver,0,-side*.16);
+  }
   shell.box(0,.672,.218,.11,.079,.031,carbon);
   for(let j=0;j<3;j++)shell.box(0,.654+j*.019,.236,.084,.008,.013,silver);
   for(const side of [-1,1]){
     shell.tube(side*.118,.683,.19,.045,.046,.075,slate,Math.PI/2);
-    lamp.tube(side*.118,.683,.231,.028,.028,.01,amber,Math.PI/2);
+    shell.tube(side*.118,.683,.231,.032,.032,.01,ink,Math.PI/2);
     shell.box(side*.217,.765,0,.034,.067,.099,accent);
     shell.box(side*.215,.847,0,.035,.074,.122,carbon);
     shell.box(side*.21,.87,.004,.042,.026,.15,accent);
@@ -137,27 +156,31 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
   }
   shell.build(head);lamp.build(head,true);
   // Articulated respirator visor catches the dock lights.
-  const visor=new T.Mesh(new T.SphereGeometry(1,24,14),new T.MeshPhongMaterial({
-    color:0x084a68,shininess:70,specular:0xc9faff,emissive:0x011c29
+  const visor=new T.Mesh(new T.SphereGeometry(1,48,28),new T.MeshPhongMaterial({
+    color:0x071825,shininess:110,specular:0x889ea2,emissive:0x021016
   }));
-  visor.position.set(0,.785,.175);visor.scale.set(.179,.081,.082);head.add(visor);
+  visor.position.set(0,.78,.156);visor.scale.set(.192,.092,.117);head.add(visor);
   if(harbor){
-    // Sample the existing harbor panorama in the curved glass. Rain beads
+    // Sample the selected district panorama in the curved glass. Rain beads
     // follow the head in local UV space, reflections track the camera.
     visor.material.onBeforeCompile=shader=>{
       shader.uniforms.port={value:harbor};
+      shader.uniforms.skyTile={value:new T.Vector4(harbor.offset.x,harbor.offset.y,harbor.repeat.x,harbor.repeat.y)};
       shader.vertexShader='varying vec2 glassUv;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n glassUv=uv;');
-      shader.fragmentShader='uniform sampler2D port; varying vec2 glassUv;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
+      shader.fragmentShader='uniform sampler2D port; uniform vec4 skyTile; varying vec2 glassUv;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
         vec3 eye=normalize(vViewPosition);
         vec3 ray=transformDirectionByInverseViewMatrix(reflect(-eye,normal),viewMatrix);
-        vec2 sky=vec2(.5+.43*ray.x,.43+.26*ray.y);
+        vec2 sky=vec2(.5+.36*ray.x,.43+.17*ray.y);
         vec2 cell=glassUv*vec2(128.,62.);
         float seed=fract(sin(dot(floor(cell),vec2(39.77,7.35)))*1345.);
         vec2 delta=fract(cell)-.32-.35*seed;
         float bead=(1.-smoothstep(.08,.21,length(delta)))*step(.63,seed);
-        vec3 dock=texture2D(port,sky+bead*delta).rgb;
-        outgoingLight+=dock*vec3(.34,.58,.68)+vec3(.16,.4,.55)*bead;
+        vec3 dock=texture2D(port,skyTile.xy+skyTile.zw*(sky+bead*delta*.21)).rgb;
+        float edge=pow(1.-abs(dot(normal,eye)),2.);
+        float horizon=exp(-abs(ray.y+.14+ray.x*.07)*32.);
+        outgoingLight=outgoingLight*.65+dock*vec3(.21,.34,.39)+vec3(.07,.13,.14)*bead;
+        outgoingLight+=vec3(.13,.54,.59)*(edge*.56+horizon*.76)+vec3(.074,.16,.185)*smoothstep(.0,.95,ray.y);
         #include <opaque_fragment>`);
     };
   }
@@ -179,6 +202,9 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
     suit.plate(s*.251,.39,-.141,.105,.28,.152,vest,0,s*.09);
     suit.hose([[s*.13,.57,.17],[s*.19,.656,.024],[s*.19,.632,-.182],[s*.15,.523,-.306]],.021,carbon);
     suit.plate(s*.092,.496,.183,.113,.099,.068,vest);
+    suit.plate(s*.092,.506,.218,.094,.054,.012,carbon);
+    suit.box(s*.092,.518,.226,.08,.007,.007,ivory);
+    for(let i=0;i<4;i++)suit.box(s*(.059+i*.021),.497,.228,.011,.014,.006,i===2?amber:silver);
     suit.plate(s*.198,.146,-.134,.133,.105,.129,slate);
   }
   if(!operator){
@@ -207,16 +233,30 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
     for(let j=0;j<3;j++)boot.box(0,.044-j*.026,.067,.088,.009,.016,slate);
     arm.fabric([[-.335,.058,.065,0],[-.257,.067,.07,0],[-.222,.064,.069,.005],
       [-.146,.078,.082,0],[-.058,.091,.104,0],[.026,.096,.104,0],[.086,.067,.074,0],[.096,.009,.01,0]],slate);
-    arm.oval(0,.005,0,.104,.105,.115,vest);
+    arm.oval(0,.005,0,.111,.111,.118,vest);
+    arm.plate(s*.059,.017,0,.13,.154,.225,carbon,0,s*.14);
+    arm.plate(s*.073,.023,0,.132,.135,.223,vest,0,s*.14);
+    arm.plate(s*.077,.077,0,.113,.047,.203,slate,0,s*.15);
+    for(const sign of [-1,1]){
+      arm.tube(s*.116,.044,sign*.074,.009,.009,.027,silver,0,Math.PI/2);
+      arm.plate(s*.088,-.011,sign*.083,.038,.062,.028,ink,0,s*.24);
+    }
+    for(let i=0;i<3;i++)arm.plate(s*.07,-.175-i*.026,0,.034,.016,.105,carbon,0,-s*.14);
+    arm.tube(0,-.293,0,.073,.07,.049,carbon);
+    arm.tube(0,-.275,0,.078,.078,.012,slate);
     arm.tube(0,-.111,0,.117,.113,.044,vest);
     arm.tube(0,-.111,0,.118,.117,.021,ivory);
-    arm.plate(s*.094,-.017,.001,.026,.099,.139,ink);
-    arm.box(s*.109,-.014,.008,.008,.017,.075,ivory);
-    arm.box(s*.11,-.014,.008,.009,.071,.017,ivory);
+    arm.plate(s*.143,-.014,.001,.015,.079,.128,ink);
+    arm.box(s*.155,-.014,.008,.008,.017,.075,ivory);
+    arm.box(s*.155,-.014,.008,.009,.071,.017,ivory);
     arm.oval(0,-.312,0,.066,.066,.069,carbon);
     hand.fabric([[-.267,.047,.048,0],[-.181,.051,.058,0],[-.113,.069,.072,0],
       [-.054,.074,.077,0],[.008,.059,.061,0]],slate);
     hand.plate(0,-.145,-.015,.128,.156,.115,carbon);
+    hand.plate(s*.05,-.137,0,.054,.149,.127,ink,0,-s*.09);
+    hand.plate(s*.062,-.129,0,.046,.117,.102,slate,0,-s*.09);
+    hand.box(s*.084,-.117,0,.007,.012,.077,ivory);
+    hand.box(s*.084,-.145,0,.007,.005,.077,orange);
     hand.tube(0,-.227,0,.062,.061,.052,ink);
     hand.oval(0,-.297,.005,.064,.081,.065,ink);
     for(let j=0;j<4;j++)hand.plate(0,-.26-j*.027,.043,.093,.024,.064,carbon);
@@ -241,7 +281,7 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
     const p=escort?{...escort,yaw:Math.atan2(g.player.x-escort.x,g.player.z-escort.z),moving:g.rescue==='escort'&&g.player.moving}:g.player;
     const fast=!brief&&!escort&&g.dash>g.dodgePeriod-.16;
     root.visible=!escort||(!portrait&&(g.showWorker||g.rescue==='escort'));
-    root.scale.setScalar(escort?.91:brief?1.09:g.shift?1.24:1);
+    root.scale.setScalar(escort?.93:brief?1.09:g.shift?1.24:1.12);
     motion.advance(p.x,p.z,root.scale.x,dt,p.moving,fast,brief);
     const {phase,blend,dash}=motion;
     const consult=!portrait&&brief&&inspect===undefined&&!escort;

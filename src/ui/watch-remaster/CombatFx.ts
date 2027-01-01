@@ -54,7 +54,7 @@ export function combatFx(scene:T.Object3D,reduced:boolean){
     return mesh;
   }
   const emissive=new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,side:T.DoubleSide});
-  const rings=pool(new T.RingGeometry(.943,1,64).rotateX(-Math.PI/2),emissive,16);
+  const rings=pool(new T.RingGeometry(.969,1,72).rotateX(-Math.PI/2),emissive,16);
   const shards=pool(new T.OctahedronGeometry(1),emissive,64);
   const smoke=pool(new T.PlaneGeometry(),new T.ShaderMaterial({vertexShader:plumeVertex,fragmentShader:plumeFragment,
     depthWrite:false,transparent:true}),72);
