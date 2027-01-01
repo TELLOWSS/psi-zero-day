@@ -1,3 +1,4 @@
+import {Strategy} from './watch-strategy';
 import {Trial,type Dispatch} from './watch-trials';
 import {awaken,bonuses,technique,type Pilot,type Payout} from './watch-career';
 import {Tactics} from './watch-tactics';
@@ -12,7 +13,7 @@ import {bossPattern,capacity,maxWarnings,sortie,type Pattern,type Role} from './
 import {challenge,defaultLoadout,finalEvolution,type Loadout,draft,evolution,mastery,patterns,sites,type Gear,type Site,type Records} from './watch-campaign';
 /** All distances in metres, time in seconds. The original campaign owns no part of this run. */
 export interface Point {x:number; z:number}
-export interface Command extends Point {dash:boolean; pulse:boolean;skill?:boolean;repair?:boolean}
+export interface Command extends Point {dash:boolean; pulse:boolean;skill?:boolean;repair?:boolean;call?:boolean}
 export interface Flyer extends Point {id:number; heavy:boolean; hp:number; cooldown:number; hit:number;
   special?:Special;relayGuard?:boolean; role?:Role; aim?:Point; windup?:number; frozen?:number
 }
@@ -38,6 +39,7 @@ const position=(p:Point)=>({x:p.x,z:p.z});
 export class WestGate {
   readonly site:Site;
   readonly trial?:Trial;
+  readonly strategy:Strategy;
   readonly tactics:Tactics;
   payout?:Payout;
   readonly moduleCooldown:number;
@@ -127,7 +129,7 @@ export class WestGate {
         break;
       case 'lee_jaehoon':this.shot=0;break;
     }
-    technique(this,'drive');awaken(this);
+    technique(this,'drive');awaken(this);this.strategy.joint(this);
   }
   private supportCheck(){
     if(!this.support||this.assisted)return;
@@ -188,6 +190,7 @@ export class WestGate {
     this.partSide=seed%2?1:-1;
     this.beacon={x:(seed%2?1:-1)*8,z:seed%3?7:-7};
     this.operator=loadout.operator;
+    this.strategy=new Strategy(seed,this.operator,pilot.partner,pilot.legend);
     this.difficulty=loadout.difficulty;
     this.site=site;this.index=sites.indexOf(site);
     this.tactics=new Tactics(mission,seed,!!shift);
@@ -220,8 +223,9 @@ export class WestGate {
   get hazardActive(){return !this.switched&&this.hazard>0}
   equip(item:Gear){
     if(!this.choices.includes(item)||this.status!=='active')return false;
-    const chip=this.counter.offers(this)[this.choices.indexOf(item)];
+    const index=this.choices.indexOf(item),chip=this.counter.offers(this)[index];
     if(this.shift&&!this.shift.choose(this,item))return false;
+    this.strategy.select(this,index);
     if(chip)this.counter.chips.push(chip);
     if(this.shift)return true;
     this.loot.push(item);this.choices=[];
@@ -354,7 +358,7 @@ export class WestGate {
     this.tactics.combo=0;
     this.hits++;this.player.hp=Math.max(0,this.player.hp-Math.round(amount*this.rules.damage));
     this.immune=.85;
-    this.counter.hit(this);this.cue('hit',this.player);
+    this.counter.hit(this);this.cue('hit',this.player);this.strategy.save(this);
   }
   private relay(dt:number){
     const p=this.player;
@@ -605,6 +609,7 @@ export class WestGate {
     this.helpTime=Math.max(0,this.helpTime-dt);
     this.backup-=dt;
     this.skill=Math.min(100,this.skill+dt*1.4);
+    if(edges&&input.call)this.strategy.call(this);
     if(edges&&input.skill)this.useSkill();
     if(edges&&input.repair)this.shift?.repair(this);
     this.weak=Math.max(0,this.weak-dt);
@@ -621,7 +626,7 @@ export class WestGate {
     const protectedBoss=this.shields?this.boss:undefined;
     const evadeStarted=edges&&input.dash&&!this.dash;
     if(evadeStarted){
-      this.counter.evade(this);
+      this.counter.evade(this);this.strategy.onDash(this);
       this.dash=this.dodgePeriod;this.immune=Math.max(this.combo==='aegis'?.95:.35,this.immune);this.cue('dash',p);
       if(this.combo==='aegis')this.guard=1;
       if(this.operator==='lim_junho'&&this.skillTime>0){
@@ -646,7 +651,7 @@ export class WestGate {
     const pulse=edges&&input.pulse&&this.charge>=100;
     if(pulse){
       this.cue('pulse',p);this.charge=0;
-      this.shift?.sorties.fire(this);
+      this.shift?.sorties.fire(this);this.strategy.onPulse(this);
       this.counter.reflect(this);this.counter.fire(this,'pulse');
       this.machinery?.counter(this);
       const blocked=this.targets[this.jammedChannel];
@@ -687,15 +692,16 @@ export class WestGate {
       if(!waiting&&this.operation.pad)this.ambush(this.operation.pad);
       this.intercept();
     }
+    this.strategy.tick(this,dt);
     this.counter.tick(this,dt);
     this.tactics.coordinate(this,dt,point=>this.warn(point,1.42,1.35,'mortar'));
     for(const d of this.drones){
       if(d.hp<=0){
         this.shift?.defeated(this,d);
-        this.cue('burst',d);this.kills++;this.tactics.kill(this.time);this.counter.fire(this,'hunt');
+        this.cue('burst',d);this.kills++;this.strategy.onKill(this);this.tactics.kill(this.time);this.counter.fire(this,'hunt');
         this.skill=Math.min(100,this.skill+(this.shift ? .7 : 1.5));
         this.charge=Math.min(100,this.charge+(this.shift?1.5:this.difficulty==='extreme'?3:this.difficulty==='hard'?5:9));
-        if(d.heavy){this.counter.reset();this.cue('finish',d);this.strikes=[];this.attackName=undefined;this.weak=0}
+        if(d.heavy){this.strategy.defeated();this.counter.reset();this.cue('finish',d);this.strikes=[];this.attackName=undefined;this.weak=0}
         continue;
       }
       const r=distance(p,d)||.001;
@@ -714,7 +720,7 @@ export class WestGate {
       if(s.delay<=0){
         this.cue('strike',s,s.source==='boss'?this.boss:undefined);
         if(this.boss&&s.source==='boss')this.weak=Math.max(.9,this.weak);
-        if(distance(s,p)<s.radius)this.harm(s.source==='mortar'?9:18);
+        if(this.strategy.impact(this,s,s.radius))this.harm(s.source==='mortar'?9:18);
       }
     }
     this.strikes=this.strikes.filter(s=>s.delay>0);

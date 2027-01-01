@@ -157,7 +157,7 @@ export function ShiftHud({g,repair}:Props&{repair?:()=>void}){
     h.hotUntil-g.time>7.5?s.overdrive:offer&&g.time%12<4?s.call:h.cores.length?s.drops:leader?.special==='splitter'?s.splitter:!a.main?s.collect:a.won?s.evac:g.machinery&&g.time<78?route.pending+' '+Math.ceil(78-g.time)+s.seconds:countdown+s.seconds);
   return <>
     <div className="wr-order ls-order" data-sortie-order={!!sideOrder&&order===sideOrder} data-alert={m?g.time<m.lock?'bait':'leave':warning?'leave':r?'raid':''}>
-      {g.boss&&<b>{a.final?data.boss:s.mid} {g.secondPhase&&tac.second}</b>}{order}
+      {g.boss&&<b>{a.final?data.boss:s.mid} {g.strategy.rage?'Ⅲ':g.secondPhase&&tac.second}</b>}{order}
       {(r||g.boss)&&<progress max={r?a.raiderMax:a.bossMax} value={(r||g.boss)!.hp}/>}
     </div>
     {a.canRepair&&<button className="rt-repair" onClick={repair} title={route.trade}>

@@ -1,3 +1,6 @@
+import strategyText from '../../../content/localization/watch-strategy-ko.json';
+import {Call,Playback,statusHint} from './Strategy';
+import {Replay} from './Replay';
 import {commander,Trials,TrialHud,TrialReport} from './Trials';
 import trialText from '../../../content/localization/watch-trials-ko.json';
 import {deployed,awakened} from '../../engine/watch-career';
@@ -39,7 +42,7 @@ import {readLoadout,type Loadout,readRecords,saveClear,type Gear} from '../../en
 import {Soundtrack,loadMix,saveMix,type Scene} from './score';
 import {Badges,Draft,MixPanel} from './Operations';
 
-type Mode='trials'|'locker'|'radio'|'hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'arrival'|'finish'|'run'|'paused'|'result'|'error';
+type Mode='replay'|'trials'|'locker'|'radio'|'hq'|'crew'|'loading'|'menu'|'draft'|'brief'|'arrival'|'finish'|'run'|'paused'|'result'|'error';
 type View=ReturnType<typeof import('./renderer').createView>;
 const readBest=()=>{try{return Number(localStorage.getItem(recordKey))||0}catch{return 0}};
 function format(n:number){return String(n).padStart(2,'0')}
@@ -53,7 +56,7 @@ function loadRecords(campaignKey:string){
   catch{return {}}
 }
 function musicFor(mode:Mode,g:WestGate):Scene{
-  if(mode==='paused'||mode==='error'||mode==='loading')return 'paused';
+  if(mode==='replay'||mode==='paused'||mode==='error'||mode==='loading')return 'paused';
   if(mode==='result')return g.status==='clear'?'clear':'loss';
   if(mode==='draft'||mode==='radio')return 'draft';
   if(mode==='arrival'||mode==='finish')return 'boss';
@@ -147,8 +150,9 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
   const [,paint]=useState(0);
   const [legacy]=useState(readBest);
   const best=isOuter(id)?short[id]?.best??0:Math.max(records[site]?.best??0,site==='harbor'&&loadout.difficulty==='standard'?legacy:0);
-  const keys=useRef(new Set<string>()),input=useRef({x:0,z:0,dash:false,pulse:false,skill:false,repair:false});
+  const keys=useRef(new Set<string>()),input=useRef({x:0,z:0,dash:false,pulse:false,skill:false,repair:false,call:false});
   const joy=useRef({id:-1,x:0,y:0});
+  const [replay]=useState(()=>({current:new Replay()}));
   const reportAt=useRef(0);
   const previous=useRef<'result'|'brief'>('brief');
   function leaveLocker(){
@@ -162,7 +166,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     if(next==='result')reportAt.current=performance.now();
     if(angle.current!==undefined)examine(false);
     keys.current.clear();joy.current.id=-1;
-    input.current={x:0,z:0,dash:false,pulse:false,skill:false,repair:false};
+    input.current={x:0,z:0,dash:false,pulse:false,skill:false,repair:false,call:false};
     current.current=next;setMode(next);audio.current?.scene(musicFor(next,game.current),id);
   }
   function reply(choice:Assignment|'pass'){
@@ -193,7 +197,8 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
   }
   function start(finale=false,long=false,dispatch?:Dispatch){
     const retry=current.current==="result"&&game.current.status!=="clear";
-    const seed=Math.floor(Math.random()*1000000);
+    replay.current=new Replay();
+    const seed=dispatch?.week??Math.floor(Math.random()*1000000);
     game.current=new WestGate(site,seed,records,loadout,book,finale,long?new Shift(seed,starter):undefined,id,deployed(career.current(),loadout.operator),dispatch);unlock();switchMode('run');
     if(allowed.current)audio.current?.radio.begin(retry);
   }
@@ -232,6 +237,10 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     const lost=()=>switchMode('error');
     function down(e:KeyboardEvent){
       if(openRef.current)return;
+      if(current.current==='replay'){
+        if(e.code==='Escape'){e.preventDefault();if(!e.repeat)switchMode('result')}
+        return;
+      }
       // Repeated native dialog cancellations can become non-cancelable in Chromium.
       if(e.code==='Escape'&&['locker','trials','menu','crew','hq','draft'].includes(current.current)){
         e.preventDefault();e.stopPropagation();
@@ -269,7 +278,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
         e.preventDefault();if(!e.repeat)switchMode('run');return;
       }
       if(current.current!=='run')return;
-      if(['Escape','KeyP','Space','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyF','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
+      if(['Escape','KeyP','Space','ShiftLeft','ShiftRight','KeyQ','KeyE','KeyF','KeyV','KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code)){
         e.preventDefault();e.stopPropagation();
         if(e.repeat)return;
         keys.current.add(e.code);
@@ -277,6 +286,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
         if(e.code==='Space'||e.code.startsWith('Shift'))input.current.dash=true;
         if(e.code==='KeyQ')input.current.skill=true;
         if(e.code==='KeyE')input.current.pulse=true;
+        if(e.code==='KeyV')input.current.call=true;
         if(e.code==='KeyF')input.current.repair=true;
       }
     }
@@ -302,6 +312,13 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
         raf=requestAnimationFrame(frame);
         return;
       }
+      if(m==='replay'){
+        const reel=replay.current,sample=reel.advance(dt);
+        reportDone=false;
+        view.current.render(sample,sample.time,reel.playing?dt:0,false,10,camera.current);
+        if(now-drawAt>33){drawAt=now;paint(n=>n+1)}
+        raf=requestAnimationFrame(frame);return;
+      }
       if(m==='result'){
         const progress=reduced?1:Math.min(1,Math.max(0,(now-reportAt.current)/reportMs));
         if(resized||(!reportDone&&(now-drawAt>=33||progress===1))){
@@ -326,8 +343,9 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
         const u=input.current,before=g.time;
         const motion=localDirection(u.x+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),u.z+held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),view.current.yaw);
         const focus=!reduced&&g.effects.some(e=>(e.kind==='perfect'||e.kind==='return')&&g.time-e.time<.15);
-        g.step(focus?dt*.45:dt,{...motion,dash:u.dash,pulse:u.pulse,skill:u.skill,repair:u.repair});
-        u.skill=u.dash=u.pulse=u.repair=false;
+        g.step(focus?dt*.45:dt,{...motion,dash:u.dash,pulse:u.pulse,skill:u.skill,repair:u.repair,call:u.call});
+        replay.current.record(g);
+        u.call=u.skill=u.dash=u.pulse=u.repair=false;
         audio.current?.tick(g,before);
         if(!g.choices.length&&g.status==='active')audio.current?.scene(musicFor('run',g),id);
         if(g.status!=='active'){
@@ -414,7 +432,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
   const busy=g.showWorker||g.showPanel||warning||g.shift?.mark||g.effects.some(e=>e.kind==='rescue'||e.kind==='switch');
   const ammo=orders?.salvos;
   const fieldHint=pad?bonus+' · '+tip:action?trick[1]:undefined;
-  const advice=g.trial&&g.boss&&g.attackName&&g.time<g.alertUntil?copy.moves[g.attackName]:(busy?sortieMessage(g):undefined)??(job?sortie.hint[job.kind]:fieldHint);
+  const advice=statusHint(g)??(g.trial&&g.boss&&g.attackName&&g.time<g.alertUntil?copy.moves[g.attackName]:(busy?sortieMessage(g):undefined)??(job?sortie.hint[job.kind]:fieldHint));
   const side:{point:Point;label:string;hint?:string}[]=[];
   const route=g.expedition, checkpoint=route?.active;
   const guide=checkpoint&&milestoneState(checkpoint,g.player,g.time);
@@ -437,10 +455,10 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     g.boss&&g.attackName&&g.time<g.alertUntil?copy.moves[g.attackName]:
     g.weak>0&&g.boss?copy.weak:g.hazardActive?copy.sites[site][3]:
     g.rescue==='escort'&&g.objective!=='exit'?copy.escort:
-    g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:g.intense?copy.waveHint:copy.sweep):g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
+    g.objective==='sweep'?(g.wave===1&&g.rescue==='waiting'?copy.rescueHint:g.showPanel?copy.panelHint:g.intense?copy.waveHint:copy.sweep):g.strategy.rage?strategyText.rage:g.secondPhase?copy.phase:copy[g.objective].replace('{time}',String(g.relayTime));
   const recent=g.effects.find(e=>e.kind==='aid'||e.kind==='power');
   return <dialog className="wr" aria-label={copy.entry} ref={dialog} data-mode={mode} data-clear={g.status==='clear'} data-shift={!!g.shift}
-    onCancel={e=>{e.preventDefault();if(mode==='locker')leaveLocker();else if(mode==='radio')reply('pass');else if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival'||mode==='finish')skipCut();else if(active)switchMode('paused');else if(mode==='trials'||mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
+    onCancel={e=>{e.preventDefault();if(mode==='replay')switchMode('result');else if(mode==='locker')leaveLocker();else if(mode==='radio')reply('pass');else if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival'||mode==='finish')skipCut();else if(active)switchMode('paused');else if(mode==='trials'||mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
     <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
       if((!active&&!inspect)||joy.current.id!==-1)return;
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
@@ -448,12 +466,16 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     {!inspect&&<div className="wr-shade"/>}
     {mode==='brief'&&!inspect&&id==='harbor'&&<div className="wr-cinematic-backdrop" aria-hidden="true"/>}
     {inspect&&<div className="wf-inspect"><b>{copy.crew[loadout.operator][0]}</b><small>{lens.drag}</small></div>}
-    {mode==='result'&&<div className="wr-report-label">{data.code}　/　{lens.report}</div>}
+    {mode==='replay'&&<Playback reel={replay.current} close={()=>switchMode('result')} redraw={()=>paint(n=>n+1)}/>}
+    {mode==='result'&&!mixOpen&&(replay.current.duration>0?
+      <button className="wr-report-label ws-play" onClick={()=>{
+        replay.current.seek(0);replay.current.playing=true;switchMode('replay');
+      }}>▶　{strategyText.replay}</button>:<div className="wr-report-label">{data.code}　/　{lens.report}</div>)}
     {mode==='arrival'||mode==='finish'?<div className="wr-arrival">
       <div role="status"><small>{data.code}　/　{mode==='finish'?lens.eliminated:lens.incoming}</small>
         <strong>{g.shift&&!g.shift.final?shiftText.mid:commander(g)}</strong></div>
       <button type="button" onClick={()=>skipCut()}>{lens.skip}<ChevronRight size={16}/></button>
-    </div>:mode==='radio'||mode==='locker'||mode==='trials'?null:<header>
+    </div>:mode==='radio'||mode==='locker'||mode==='trials'||mode==='replay'?null:<header>
       {active?<div className="wr-hp"><Shield size={18}/><b>{g.player.hp}</b>
         <progress aria-label={copy.health} value={g.player.hp} max={g.maxHP}/>
       </div>:<button type="button" onClick={()=>inspect?examine(false):mode==='menu'||mode==='crew'||mode==='hq'?choose(id):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
@@ -484,7 +506,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     {(mode==='loading'||mode==='error')&&<section className="wr-brief">
       <p role="status">{mode==='error'?copy.failed:copy.loading}</p>
     </section>}
-    {mode==='trials'&&<Trials g={g} service={career.profile.service} back={()=>choose(id)}
+    {mode==='trials'&&<Trials g={g} vault={career.profile.vault} service={career.profile.service} back={()=>choose(id)}
       start={d=>start(false,false,d)} equip={value=>career.edit(g.operator,{type:'title',value})}/>}
     {mode==='locker'&&<Locker store={career} loadout={loadout} g={g} back={leaveLocker} apply={configure}/>}
     {mode==='hq'&&<Archive book={book} records={records} level={loadout.difficulty} site={id}
@@ -502,12 +524,14 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     {mode==='radio'&&<Transmission g={g} reply={reply}/>}
     {mode==='draft'&&(g.shift?<ShiftDraft g={g} log={log} pick={pick}/>:<Draft g={g} pick={pick}/>)}
     {active&&<>
+      {g.strategy.rage&&<div className="ws-rage">{strategyText.rage} · {g.time-g.strategy.salvoAt<1.85?strategyText.alert:
+        g.strategy.flanks.some(f=>f.live)?strategyText.turret:copy.weak}</div>}
       {g.effects.some(e=>e.kind==='hit'&&g.time-e.time<.24)&&<div className="wr-damage"/>}
       {seal&&mark&&<div className="wr-marker" data-type="power" style={{left:mark.x+'%',top:mark.y+'%'}}>
         {mark.off&&<ChevronRight style={{transform:'rotate('+mark.angle+'rad)'}}/>}{seal.index+1} · {trialText.seals[seal.action]}</div>}
       {g.trial?<TrialHud g={g}/>:g.shift?<ShiftHud g={g} repair={()=>input.current.repair=true}/>:<div className="wr-order">
         <b>{copy.wave} {g.wave}/3{g.linkWindow>0?' · '+story.fast+' '+g.linkWindow.toFixed(1):''}</b> {warning||(recent?(recent.kind==='aid'?copy.heal:copy.upgrade):order)}
-        {g.boss&&<><strong>{data.boss} {g.secondPhase&&tac.second} {g.broken?l.salvaged:g.shields?'':(g.partSide===1?l.partRight:l.partLeft)+' '+g.part}</strong><progress aria-label={data.boss} max={g.heavyHP} value={g.boss.hp}/></>}
+        {g.boss&&<><strong>{data.boss} {g.strategy.rage?'Ⅲ':g.secondPhase&&tac.second} {g.broken?l.salvaged:g.shields?'':(g.partSide===1?l.partRight:l.partLeft)+' '+g.part}</strong><progress aria-label={data.boss} max={g.heavyHP} value={g.boss.hp}/></>}
       </div>}
       {g.hazardActive&&<div className={'wr-hazard wr-'+site}/>}
       {!g.shift&&!g.trial&&<Badges g={g}/>}
@@ -571,8 +595,9 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
       <CounterHud g={g}/>
       <div className="wr-controls">
         <div><b data-field={!!advice}>{blocked>=0?story.unjam:advice??(g.trial?g.trial.seal?trialText.seals[g.trial.seal.action]:trialText.modes[g.trial.format]:g.echoReady?story.echo:g.machinery&&g.time>11?linked?story.armed:g.showPanel?story.linkHint:story.machine:g.shift?(g.time<12?shiftText.pre:g.shift.raider?shiftText.defend:g.skillTime>0?skill:shiftText.tip):g.linkWindow>0?story.speedHint:copy.tutorial)}</b><span>{title&&trialText.medals[title][0]+' · '}{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
+        <Call g={g} call={()=>input.current.call=true}/>
         <button className="wl-skill" disabled={g.skill<100||g.skillTime>0} title={skill} onClick={()=>input.current.skill=true}>
-          <Shield/>{l.skillLabel}{awakened(g.pilot)&&'⁺'}<small>{g.skill<100?Math.floor(g.skill)+'%':'Q'}</small>
+          <Shield/>{g.strategy.until>g.time?strategyText.joint:l.skillLabel}{awakened(g.pilot)&&'⁺'}<small>{g.skill<100?Math.floor(g.skill)+'%':'Q'}</small>
         </button>
         <button data-perfect={g.counter.danger(g)<=g.counter.window&&!g.dash} disabled={g.dash>0} onPointerDown={e=>{if(e.button===0)input.current.dash=true}} onClick={e=>{if(!e.detail)input.current.dash=true}}>
           <ChevronRight/>{copy.dash}<small>{g.dash>0?g.dash.toFixed(1):'SPACE'}</small>
