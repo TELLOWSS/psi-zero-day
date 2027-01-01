@@ -126,3 +126,5 @@ dialog.rv {
 @media(max-width:720px){.rv-field footer {gap:6px}.rv-field .rv-hint {bottom:99px;font-size:11px}.rv-field header b{font-size:10px}}
 @media(orientation:portrait){.rv-showcase{right:50%;transform:translateX(50%)}}
 @media(max-height:430px){.rv-field .rv-hint {font-size:11px}.rv-sheet section{gap:6px}.rv-sheet p{font-size:11px}}
+.rv-field .rv-hint {max-width:calc(100% - 24px);word-break:keep-all}
+@media(min-width:721px){.rv-field .rv-hint {max-width:42vw}}

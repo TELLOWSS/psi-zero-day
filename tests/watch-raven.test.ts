@@ -183,6 +183,22 @@ it('can beat Nyx with normal controls in every district at entry and maximum lev
         dash:!g.dash&&g.strikes.some(s=>s.delay<.24&&Math.hypot(s.x-p.x,s.z-p.z)<s.radius),
         pulse:ready.draw,skill:ready.skill,awaken:r.blade.spirit===100});
     }
-    expect(g.status).toBe('clear');expect(r.blade.phase).toBe(3);expect(r.save.duel).toBe(1);
+    expect(g.time).toBeGreaterThan(20);expect(g.status).toBe('clear');expect(r.blade.phase).toBe(3);expect(r.save.duel).toBe(1);
   }
+});
+it('relocates Nyx between volleys without moving telegraphed strikes, even at the arena edge',()=>{
+  const r=duel(),g=r.game;
+  r.step(.05,idle);const d=g.boss!;
+  g.player.x=11;g.player.z=9;
+  r.blade.attack(g,d);r.blade.attack(g,d);
+  expect(r.blade.airborne).toBe(true);
+  const start={x:d.x,z:d.z},marks=g.strikes.map(s=>[s.x,s.z]);
+  for(let i=0;i<6;i++){
+    r.step(.15,idle);
+    expect(Math.abs(d.x)).toBeLessThanOrEqual(12);
+    expect(Math.abs(d.z)).toBeLessThanOrEqual(10);
+  }
+  expect(r.blade.airborne).toBe(false);
+  expect(Math.hypot(d.x-start.x,d.z-start.z)).toBeGreaterThan(1);
+  expect(g.strikes.map(s=>[s.x,s.z])).toEqual(marks);
 });

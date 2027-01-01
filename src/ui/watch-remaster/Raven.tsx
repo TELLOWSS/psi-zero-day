@@ -225,7 +225,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
       {g.boss&&<progress className="rv-boss" value={g.boss.hp} max={g.bossCapacity}/>}
       {perf&&<small className="rv-meter">{perf.fps.toFixed(1)} FPS · P95 {perf.p95.toFixed(1)} ms</small>}
       <aside>{(move||blade.shield)&&<span>{move}{move&&blade.shield?'　·　':''}{blade.shield?c.shield:''}</span>}{action}</aside>
-      {g.time<5&&<div className="rv-hint">{c.tip}<span>{c.guide}</span></div>}
+      {g.time<5&&<div className="rv-hint">{blade.duel?c.hunt:c.tip}<span>{c.guide}</span></div>}
       <footer>
         <button className="rv-awake" aria-pressed={awake>0} disabled={blade.spirit<100||!!awake} onClick={()=>{input.awaken=true}}>
           {awake?c.awakened:c.awake}<span>{awake?awake.toFixed(1)+'s':blade.spirit===100?c.ready:blade.spirit+'%'}</span>

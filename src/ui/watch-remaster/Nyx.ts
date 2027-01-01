@@ -41,11 +41,11 @@ export function nyx(root:T.Group){
     const charge=T.MathUtils.clamp((g.alertUntil-g.time)/1.2,0,1);
     const opacity=d.z>g.player.z&&Math.abs(d.x-g.player.x)<1.4?.42:1;
     plates.material.opacity=eye.material.opacity=opacity;
-    hull.position.set(d.x,2.1+.1*Math.sin(t*3)+.23*charge,d.z);
+    hull.position.set(d.x,2.1+.1*Math.sin(t*3)+.23*charge+(b.airborne&&!reduced?.32:0),d.z);
     hull.rotation.set(-.28+(reduced?0:d.hit*.55),Math.atan2(g.player.x-d.x,g.player.z-d.z),0,'YXZ');
     rotor.rotation.z=t*.58+charge*.46;
     vanes.forEach((v,i)=>{
-      v.rotation.x=-.34-.45*charge+.09*Math.sin(t*3+i);
+      v.rotation.x=-.34-.45*charge+.09*Math.sin(t*3+i)-(b.airborne&&!reduced?.48:0);
       v.scale.y=.86+.09*b.phase+(i%2?.12:-.07);
     });
     seal.visible=b.shield;seal.rotation.set(t*.64,-t*.85,.28);

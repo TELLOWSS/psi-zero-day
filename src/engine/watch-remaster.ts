@@ -441,6 +441,7 @@ export class WestGate {
     if(this.site==='tower'&&!this.halted)p.x=bound(p.x+dt*(this.leak.x<0?1.42:-1.42),dock.x);
   }
   private pursue(d:Flyer,dt:number,r:number){
+    if(d.heavy&&this.blade?.duel&&this.blade.fly(this,d))return;
     if(this.tactics.flank(d,dt))return;
     const p=this.player;
     if(d.role==='lancer'){

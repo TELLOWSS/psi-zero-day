@@ -45,6 +45,25 @@ export class Blade {
   shield=false;
   private spawned=false;
   private volley=0;
+  private flight?:{start:number;x:number;z:number;dx:number;dz:number};
+  get airborne(){return !!this.flight}
+  // Reposition diagonally after firing. Already marked zones stay in place.
+  fly(g:WestGate,d:Flyer){
+    const f=this.flight;
+    if(!f)return false;
+    const t=Math.min(1,(g.time-f.start)/.86),u=t*t*(3-2*t);
+    d.x=f.x+f.dx*u;d.z=f.z+f.dz*u;
+    if(t>=1)this.flight=undefined;
+    return true;
+  }
+  private relocate(g:WestGate,d:Flyer){
+    const side=this.volley%4===0?-1:1;
+    const x=g.player.x>0?-7:7,z=g.player.z>0?-5:5;
+    const dx=x-d.x,dz=z-d.z;
+    // Keep the boss reachable from the opposite edge without crossing the walls.
+    const scale=Math.min(1,10/Math.max(.01,Math.hypot(dx,dz)));
+    this.flight={start:g.time,x:d.x,z:d.z,dx:dx*scale,dz:(Math.abs(dz)<1?side*5:dz)*scale};
+  }
   constructor(readonly level:number,readonly duel=false){}
   get limit(){return this.duel?duelLimit:undefined}
   get form(){return ravenForm(this.level)}
@@ -62,10 +81,11 @@ export class Blade {
   // A broken seal cannot reform until the next health threshold.
   attack(g:WestGate,d:Flyer){
     const i=this.volley++%3;
+    if(this.volley%2===0||this.phase===3)this.relocate(g,d);
     const windup=1.35-.13*this.phase;
     g.attackName=(['cross','ring','pincer'] as const)[i];
     g.alertUntil=g.time+windup;
-    d.cooldown=3.55-.37*this.phase;
+    d.cooldown=3.9-.4*this.phase;
     const mark=(x:number,z:number,lag=0)=>{
       const duration=windup+lag;
       g.strikes.push({x:g.player.x+x,z:g.player.z+z,radius:1.85,source:'boss',duration,delay:duration});
@@ -91,7 +111,7 @@ export class Blade {
     const t=g.time,p=g.player;
     if(this.duel&&!this.spawned&&g.boss){
       this.spawned=true;
-      g.boss.hp=g.trial!.capacity=570+27*this.level;
+      g.boss.hp=g.trial!.capacity=2360+155*this.level;
       g.boss.cooldown=1.3;
     }
     if(dash&&g.strikes.some(s=>s.delay<=.32&&Math.hypot(s.x-p.x,s.z-p.z)<=s.radius+.4)){
@@ -133,7 +153,7 @@ export class Blade {
       }
       const base=bladePower(this.level);
       const damage=ultimate?34+this.level*1.65:follow?base*(4.6+this.form*.4):lunge?base*3.4:base*(cross||finisher?2:1);
-      if(this.shield&&(follow||active)){
+      if(this.shield&&(follow||active&&ultimate)){
         this.shield=false;g.weak=2.4;g.cue('break',d);
       }
       d.hp-=damage*(g.weak&&d.heavy?1.25:1)*(active?1.65:1)*(this.shield?.12:1);
@@ -143,7 +163,7 @@ export class Blade {
       }
       d.hit=.17;
       if(ultimate||finisher||lunge)g.cue('burst',d);
-      if(d.heavy&&!g.broken&&--g.part<=0){g.broken=true;g.weak=2.4;g.cue('break',d)}
+      if(!this.duel&&d.heavy&&!g.broken&&--g.part<=0){g.broken=true;g.weak=2.4;g.cue('break',d)}
     }
     if(!ultimate)g.skill=Math.min(100,g.skill+6+(finisher?9:0));
     if(!lunge)g.charge=Math.min(100,g.charge+6);
