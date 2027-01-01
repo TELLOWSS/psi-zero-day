@@ -91,3 +91,36 @@ it('retains the contact on the struck boss and suppresses the effect in reduced 
 it('reverses the spark fan and camera kick together on the return pass',()=>{
   expect(cutSide({attack:10,returning:true})).toBe(-cutSide({attack:10,returning:false}));
 });
+
+it('keeps face, costume and mantle on the same rig through inspection, reels and live play',()=>{
+  const root=new T.Group(),r=new RavenRun('duel','harbor',1,readRaven()),g=r.game;
+  const atlas=new T.Texture();
+  const render=ravenModel(root,{url:'',shape:[[0,.17,.1,0],[.54,.18,.1,0]]},atlas);
+  const mesh=(id:string)=>root.getObjectByName(id) as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>;
+  const face=mesh('raven-head'),hair=mesh('raven-hair'),suit=mesh('raven-bodice'),plates=mesh('raven-mantle');
+  const head=face.parent!;
+  expect(hair.parent).toBe(head);expect(plates.parent?.name).toBe('armR');
+  expect(suit).toBeInstanceOf(T.SkinnedMesh);
+  const objects=[face,hair,suit,plates];
+  for(const item of objects){
+    const g=item.geometry;
+    g.computeBoundingBox();
+    const size=g.boundingBox!.getSize(new T.Vector3());
+    expect(size.z).toBeGreaterThan(.1);
+    const uv=g.getAttribute('uv');
+    expect(uv.array.every(v=>v>=0&&v<=1)).toBe(true);
+  }
+  render(g,.66,.016,true,.42,false);
+  const origin=face.localToWorld(new T.Vector3(0,0,.1));
+  const pivot=head.getWorldPosition(new T.Vector3());
+  render(g,.66,.016,true,.42+Math.PI,false);
+  const other=face.localToWorld(new T.Vector3(0,0,.1));
+  const opposite=head.getWorldPosition(new T.Vector3());
+  expect(origin.sub(pivot).normalize().dot(other.sub(opposite).normalize())).toBeLessThan(-.95);
+  render(g,2,.016,true,0,false,{kind:'eclipse',age:2});
+  render(g,3,.016,true,0,false,{kind:'sword',age:3});
+  render(g,4,.016,false,undefined,true);
+  for(const item of objects)expect(mesh(item.name)).toBe(item);
+  expect(face.material.map).toBe(atlas);expect(plates.material.map).toBe(atlas);
+  expect(hair.geometry.drawRange.count).toBeLessThan(hair.geometry.index!.count);
+});

@@ -11,7 +11,7 @@ export function silverHair(head:T.Object3D,map:T.Texture){
   function lock(rows:Row[],twist:number,seed:number,detail=false){
     const curve=(at:number)=>new T.CatmullRomCurve3(rows.map(row=>new T.Vector3(row[at],row[at+1],row[at+2])));
     const path=curve(0),tex=curve(3),ys=curve(4);
-    const n=detail?4:12,m=detail?28:44,pts:number[]=[],uv:number[]=[],idx:number[]=[],rgb:number[]=[];
+    const n=detail?4:12,m=detail?28:44,fibre:number[]=[],pts:number[]=[],uv:number[]=[],idx:number[]=[],rgb:number[]=[];
     for(let j=0;j<=m;j++){
       const t=j/m,p=path.getPoint(t),{x:w,y:left,z:right}=tex.getPoint(t),py=ys.getPoint(t).z;
       const dir=path.getTangent(t),side=new T.Vector3(-dir.y,dir.x,0).normalize();
@@ -20,6 +20,18 @@ export function silverHair(head:T.Object3D,map:T.Texture){
       for(let i=0;i<=n;i++){
         const f=i/n,k=f*2-1,h=(1-k*k)*(.29+.04*Math.sin(k*9+seed));
         const v=p.clone().addScaledVector(side,w*k).addScaledVector(normal,w*h);
+        // Use one smooth envelope for all the crown roots. Preserve the
+        // asymmetrical part while keeping the card corners below the crown.
+        if(v.y>.082){
+          const envelope=.165-.45*(v.z+.018)**2-3.1*v.x*v.x;
+          v.y-=.88*Math.max(0,v.y-envelope);
+        }
+        // Sweep the lower locks over the unarmoured side even in still
+        // mode. Drape supplies the inertial response on top of the cut.
+        const sweep=T.MathUtils.smoothstep(-v.y,.024,.53);
+        v.x+=sweep*(.117+.046*Math.sin(seed*.71+6*t));
+        v.y+=.036*sweep*Math.cos(5*t+seed*.36);
+        fibre.push(f,t,seed);
         pts.push(v.x,v.y,v.z);uv.push((left+(right-left)*f)/1024,1-py/1536);
         const tone=(.84+.14*Math.cos(seed))*(.81+.19*(1-k*k))*(1-.38*t*t);
         rgb.push(tone,tone,tone*1.09);
@@ -34,57 +46,80 @@ export function silverHair(head:T.Object3D,map:T.Texture){
     const g=new T.BufferGeometry();
     g.setAttribute('position',new T.Float32BufferAttribute(pts,3));
     g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+    g.setAttribute('fibre',new T.Float32BufferAttribute(fibre,3));
     g.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
     g.setIndex(idx);g.computeVertexNormals();strips.push(g);start+=pts.length/3;
   }
-  // Asymmetric part. Leave the eye and cheek clear under head rotation.
+  // Curved scalp fills the roots at grazing angles. Locks on the near
+  // temple tuck behind the ear, leaving room for the metal pin.
   for(const s of [-1,1]){
-    for(let i=0;i<13;i++){
-      const f=i/12,k=Math.sin(4.7*i+s),z=.064-f*.187;
-      const side=s*(.111-.04*f*f),a=s>0?.065:.019;
+    for(let i=0;i<15;i++){
+      const f=i/14,k=Math.sin(4.7*i+s),z=.081-f*.214;
+      const side=s*(.106-.03*f*f),a=s>0?.114:.044;
+      const sweep=s<0?.061:0;
       lock([
-        [-.015,.134-.041*f,z,.02,414,494,24],
-        [side*.37,.145+.005*k-.026*f,z+.014,.027,445,524,41],
-        [side*.78,.114+.008*k,z+.012,.032,496,559,73],
-        [side,.048,z,.032,539,595,126],
-        [side*1.08,-.021,z-.028,.034,562,627,204],
-        [side*1.24,-.116,z-.125,.048,592,675,284],
-        [side*1.53+.014*k,-.248,z-.203,.055,622,716,355],
-        [side*1.82+s*a+.042*k,-.437,z-.218,.06,684,765,420],
-        [side*1.98+s*a+.025*k,-.602+.053*k,z-.249,.046,739,831,530],
-        [side*2.29+s*.09+.067*k,-.851+.153*k,z-.31,.0002,740,793,633]
-      ],s*(.36-2.66*f),i*2.51);
+        [-.013,.133-.03*f,z,.013,414,494,24],
+        [side*.39,.149+.005*k-.017*f,z+.011,.023,445,524,41],
+        [side*.78,.118+.006*k-.015*f,z+.005,.032,496,559,73],
+        [side,.06,z-.012-sweep*.39,.032,539,595,126],
+        [side*1.08,-.012,z-.051-sweep,.036,562,627,204],
+        [side*1.19+.013*k,-.127,z-.141-sweep,.046,592,675,284],
+        [side*1.34+a+.023*k,-.246,z-.225,.052,622,716,355],
+        [side*1.69+s*a*1.21+.049*k,-.397,z-.232,.057,684,765,420],
+        [side*1.72+s*a+.044*k,-.58+.06*k,z-.254,.043,739,831,530],
+        [side*1.39+s*a+.046*k,-.799+.172*k,z-.321,.0001,740,793,633]
+      ],s*(.13-2.38*f),i*2.51);
     }
-    // Long arcs of lighter fringe taper over the temples.
-    for(let i=0;i<7;i++){
-      const f=i/6,k=Math.cos(i*4.6);
+    for(let i=0;i<8;i++){
+      const f=i/7,k=Math.cos(i*4.6),tuck=s<0?.086:0;
       lock([
-        [-.018,.105,.081,.009,420,475,35],
-        [s*.031-.014,.137-.012*f,.085,.017,471,525,41],
-        [s*(.067+.021*f),.102,.093-.031*f,.023,507,572,83],
-        [s*(.083+.035*f),.046,.101-.055*f,.015,532,601,146],
-        [s*(.096+.047*f),-.019,.089-.08*f,.011,566,623,214],
-        [s*(.108+.072*f),-.097,.079-.117*f,.009,603,659,295],
-        [s*(.084+.152*f+.024*k),-.25+.086*k,.147-.24*f,.0001,647,678,371]
-      ],.48*s,i*3.8);
+        [-.018,.114,.081,.008,420,475,35],
+        [s*.031-.014,.136-.004*f,.089,.013,471,525,41],
+        [s*(.066+.018*f),.101,.091-.013*f,.017,507,572,83],
+        [s*(.083+.034*f),.054,.094-.037*f-tuck*.24,.013,532,601,146],
+        [s*(.099+.043*f),-.017,.079-.069*f-tuck,.012,566,623,214],
+        [s*(.098+.087*f),-.107,.07-.125*f-tuck,.009,603,659,295],
+        [s*(.091+.16*f+.023*k),-.24+.081*k,.133-.24*f-tuck*2,.0001,647,678,371]
+      ],.49*s,i*3.8);
     }
-    for(let i=0;i<19;i++){
-      const f=i/19,k=Math.sin(i*8.5);
-      lock([[-.018,.12,.081,.001,440,447,20],[s*.044,.151+.009*k,.075-f*.066,.0012,478,485,64],
-        [s*(.074+.04*f),.081+.016*k,.088-.069*f,.001,537,541,115],
-        [s*(.088+.054*f+.006*k),-.028,.089-.104*f,.001,563,573,201],
-        [s*(.103+.091*f+.01*k),-.118,.064-.188*f,.0007,611,626,307],
-        [s*(.048+.205*f+.023*k),-.29+.097*k,.183-.423*f,.00005,673,681,381]
-      ],.24*s,i,true);
+    // Loose temple strands cross the main sweep, with independent tips.
+    for(let i=0;i<23;i++){
+      const f=i/23,k=Math.sin(i*8.5),x=s*(.086+.006*k);
+      lock([[-.018,.118,.081,.001,440,447,20],[s*.043,.146+.005*k,.08-f*.033,.0012,478,485,64],
+        [s*(.064+.037*f),.086+.012*k,.103-.056*f,.001,537,541,115],
+        [x+s*.018*f,.012,.087-.073*f,.001,563,573,201],
+        [x+s*.016*f,-.065,.066-.052*f,.0007,611,626,307],
+        [s*(.062+.035*f+.011*k),-.132,.089-.058*f,.00065,635,652,339],
+        [s*(.122+.068*k),-.272+.076*k,.118-.181*f,.00004,673,681,381]
+      ],.21*s,i,true);
     }
+  }
+  // A staggered second layer follows the rounded occiput all the way to
+  // the nape. Its staggered roots hide the join under the parting.
+  for(let i=0;i<16;i++){
+    const f=i/15-.5,x=.2*f,k=Math.sin(i*7.37);
+    lock([[x*.37,.161+.004*k,.01,.019,427,495,24],
+      [x*.72,.144-.082*f*f,-.09,.02,452,529,40],
+      [x,.079-.064*f*f,-.163+.139*f*f,.024,519,557,86],
+      [x*1.2,-.018,-.2+.174*f*f,.027,562,625,176],
+      [x*1.23,-.137,-.224+.16*f*f,.04,615,689,277],
+      [x*1.83+.04*k,-.327,-.279,.031,642,711,377],
+      [x*2.32+.051*k,-.562+.065*k,-.362,.0002,707,764,536]],1.46+.17*k,i*4.51);
+  }
+  // Low wisps break up the silhouette around the cheeks and forehead.
+  for(let i=0;i<6;i++){
+    const f=i/5;
+    lock([[-.013,.123,.087,.002,451,458,31],[.024,.118,.107,.003,480,494,50],
+      [.037+.013*f,.066,.127,.001,513,523,96],[.024+.016*f,.022,.123,.0007,539,547,138],
+      [-.012+.026*f,-.019,.129,.00006,561,570,176]],.13,i+78,true);
   }
   // Long displaced forelock on the right side of her part.
   for(let i=0;i<12;i++){
     const f=i/11,k=Math.cos(i*4.61);
-    lock([[-.013,.123,.085,.006,431,467,30],[.028,.132+.009*k,.098,.012,478,528,52],
+    lock([[-.013,.123,.085,.006,431,467,30],[.028,.128+.004*k,.098,.012,478,528,52],
       [.062+.009*f,.091,.113-.01*f,.013,513,550,94],[.083+.03*f,.043+.014*k,.11-.015*f,.011,542,579,153],
-      [.122+.055*f,-.014+.021*k,.072-.024*f,.008,572,623,211],[.181+.059*f,-.078+.05*k,.023-.045*f,.004,601,644,275],
-      [.194+.093*f,-.15+.058*k,-.094,.00006,660,683,377]],.33+k*.45,i+56,i>3);
+      [.122+.065*f,-.009+.021*k,.072-.024*f,.008,572,623,211],[.17+.095*f,-.07+.048*k,.023-.045*f,.004,601,644,275],
+      [.201+.093*f,-.162+.079*k,-.094,.00006,660,683,377]],.33+k*.45,i+56,i>3);
   }
   for(let i=0;i<15;i++){
     const x=i/14-.5,k=Math.cos(i*4.5);
@@ -101,17 +136,48 @@ export function silverHair(head:T.Object3D,map:T.Texture){
       [x*.51+.043*k,-.47,-.334,.004,681,709,421],[x*.58+.038*k,-.719+.049*s,-.38,.002,733,751,556],
       [x*.58+.107*k,-.902+.153*k,-.409,.0001,745,762,628]],x*.91,i,true);
   }
+  // Fans of wind-blown guard hairs over the outer layers.
+  for(let i=0;i<45;i++){
+    const f=i/44,k=Math.sin(i*19.27),w=i%5?.00062:.00114;
+    lock([[.023,.124,.074,w,441,458,32],[.071,.119+.01*k,.067,w,481,490,60],
+      [.127,.027+.022*k,.029-.055*f,w,537,544,116],
+      [.198+.031*k,-.098,-.042-.12*f,w,569,577,231],
+      [.294+.053*k,-.21+.073*k,-.135-.082*f,w,660,671,316],
+      [.364+.047*k,-.36+.109*k,-.192-.16*f,.8*w,684,701,415],
+      [.326+.096*k,-.588+.199*k,-.204-.28*f,.00002,741,753,560]],.39*k,i+131,true);
+  }
   const geo=mergeGeometries(strips);strips.forEach(g=>g.dispose());
   const full=geo.index!.count;geo.setIndex(Array.from(geo.index!.array).concat(coarse));
-  const mat=new T.MeshStandardMaterial({map,emissiveMap:map,emissive:0xa6afc5,vertexColors:true,side:T.DoubleSide,roughness:.72});
+  const mat=new T.MeshStandardMaterial({map,vertexColors:true,side:T.DoubleSide,roughness:.57});
   mat.userData.finished=true;
   mat.onBeforeCompile=shader=>{
-    shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+    shader.vertexShader='attribute vec3 fibre;varying vec3 strand;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nstrand=fibre;');
+    shader.fragmentShader='varying vec3 strand;\n'+shader.fragmentShader.replace('#include <opaque_fragment>',`
       vec3 gaze=normalize(vViewPosition);
       float edge=pow(1.-abs(dot(gaze,normal)),3.);
-      outgoingLight=mix(outgoingLight,diffuseColor.rgb,.35)+edge*vec3(.045,.071,.097);
+      float f=strand.x,t=strand.y,id=strand.z;
+      float band=sin(13.*t+id*.21);
+      float grain=f*92.+id+.95*sin(6.*t+id);
+      float lines=(sin(grain)*.18+sin(grain*2.32)*.14+cos(grain*.41)*.165);
+      float value=dot(diffuseColor.rgb,vec3(.2126,.7152,.0722));
+      vec3 silver=vec3(.908,.928,1.091)*(.021+min(.43,value)*.68);
+      float polish=pow(.5+.5*sin(21.*t+.22*id+.51*f),6.);
+      float shade=(.68+.39*sin(3.14159*f))*(.88+.2*band)*(1.-.36*t*t);
+      float lineFade=1.-smoothstep(1.,6.,fwidth(grain));
+      vec3 lustre=vec3(.86,.93,1.)*(.046*polish+.06*edge);
+      outgoingLight=(silver*shade+lustre)*(1.+lines*lineFade)+outgoingLight*.32;
       #include <opaque_fragment>`);
   };
-  const mesh=new T.Mesh(geo,mat);head.add(mesh);
+  const scalp=new T.SphereGeometry(1,48,36);
+  const p=scalp.getAttribute('position'),uv=scalp.getAttribute('uv');
+  for(let i=0;i<p.count;i++){
+    const u=uv.getX(i),v=uv.getY(i),a=u*2*Math.PI;
+    const b=(1-v)*(2.03-1.36*Math.max(0,Math.sin(a))**2);
+    p.setXYZ(i,-.111*Math.sin(b)*Math.cos(a),.011+.153*Math.cos(b),-.027+.149*Math.sin(b)*Math.sin(a));
+    uv.setXY(i,(411+131*u)/1024,1-(18+78*(1-v))/1536);
+  }
+  scalp.computeVertexNormals();
+  head.add(new T.Mesh(scalp,new T.MeshStandardMaterial({map,color:0x9d9aad,emissive:0x302c36,roughness:.78,side:T.DoubleSide})));
+  const mesh=new T.Mesh(geo,mat);mesh.name='raven-hair';head.add(mesh);
   return {drape:drapeMesh(mesh,.91),detail:(close:boolean)=>geo.setDrawRange(close?0:full,close?full:coarse.length)};
 }

@@ -135,7 +135,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
   const [,paint]=useState(0),[meter]=useState(()=>new URLSearchParams(location.search).get('perf')==='1'?new FrameMeter():undefined);
   const {game:g,blade}=session,trial=g.trial!,perf=meter?.reading;
   const [zoom,setZoom]=useState(false),[style,preview]=useState(blade.form);
-  const [input]=useState(()=>({keys:new Set<string>(),id:-1,x:0,y:0,dx:0,dz:0,angle:-.24,zoom:false,style:blade.form,awaken:false,mode:'auto' as CameraMode,dash:false,pulse:false,skill:false}));
+  const [input]=useState(()=>({keys:new Set<string>(),id:-1,x:0,y:0,dx:0,dz:0,angle:.42,zoom:false,style:blade.form,awaken:false,mode:'auto' as CameraMode,dash:false,pulse:false,skill:false}));
   const [pad]=useState(()=>({mode:initialMode(),rush:false,light:-1,heavy:-1,x:0,y:0,ax:0,az:0,tap:false,release:false,hitX:50,hitY:50,off:false,aimX:50,aimY:50,angle:0}));
   const [mode,setMode]=useState(pad.mode);
   function selectMode(value:BladeMode){
@@ -263,7 +263,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
       if(gone)return;
       face=await new T.TextureLoader().loadAsync(asset.url);
       if(gone){face.dispose();return}
-      face.colorSpace=T.SRGBColorSpace;
+      face.colorSpace=T.SRGBColorSpace;face.anisotropy=4;
       const images=await loadPort(site);
       if(gone){images.forEach(i=>i.dispose());return}
       const portrait=face;

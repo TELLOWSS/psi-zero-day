@@ -34,25 +34,24 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
   material.onBeforeCompile=shader=>{
     if(atlas)shader.uniforms.tailoring={value:atlas};
     shader.uniforms.ravenTier=tier;shader.uniforms.ravenHeat=heat;
-    shader.vertexShader=(limbs?'attribute float pattern;':'')+'varying vec3 cutCoord;\n'+shader.vertexShader.replace(
-      '#include <begin_vertex>','#include <begin_vertex>\ncutCoord='+(limbs?'vec3(uv,pattern)':'position')+';');
+    shader.vertexShader=(limbs?'attribute float pattern;':'')+'varying vec2 cutUV;varying vec3 cutCoord;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\ncutUV=uv;cutCoord='+(limbs?'vec3(uv,pattern)':'position')+';');
     const pattern=limbs?`
       float seam=-1.;
       if(cutCoord.z>1.5)seam=1.;
       else if(cutCoord.z>.5){
-        float h=cutCoord.y+.021*cos(cutCoord.x*6.283);
-        float strap=min(abs(h-.452),abs(h-.531))-.027;
-        seam=min(strap,min(cutCoord.y-.28,.675-cutCoord.y));
+        float h=cutCoord.y+.02*cos(cutCoord.x*6.283);
+        float strap=min(abs(cutCoord.y-.489),abs(cutCoord.y-.602))-.03;
+        seam=min(strap,min(h-.362,.726-h));
       }
     `:`
       float y=cutCoord.y;
       float x=abs(cutCoord.x);
       float bodice=min(y-.343-1.83*x,cutCoord.z-.009);
       float shoulder=min(cutCoord.x-.045,y-.494+.16*cutCoord.x);
-      float side=min(.095-abs(y-.212),x-.083-.41*abs(y-.2));
-      float seam=max(y-.579,max(side,max(bodice,shoulder)));
+      float seam=max(y-.558,max(bodice,shoulder));
     `;
-    shader.fragmentShader=(atlas?'uniform sampler2D tailoring;':'')+'uniform float ravenTier,ravenHeat; varying vec3 cutCoord;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader=(atlas?'uniform sampler2D tailoring;':'')+'uniform float ravenTier,ravenHeat; varying vec2 cutUV;varying vec3 cutCoord;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       ${pattern}
       float edgeWidth=max(.0015,fwidth(seam)*.65);
@@ -66,11 +65,11 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
         diffuseColor.rgb=mix(diffuseColor.rgb,silk,.85*stripe+.13);
         diffuseColor.rgb=mix(diffuseColor.rgb,trim,border*.81);
       }
-      diffuseColor.rgb=mix(diffuseColor.rgb,trim,piping);
+      diffuseColor.rgb=mix(diffuseColor.rgb,trim,piping*(cutCoord.z>.5?.035:.72));
       vec2 weave=cutCoord.xy*vec2(1330.,1770.);
       diffuseColor.rgb*=1.+.13*sin(weave.x)*sin(weave.y)*(1.-smoothstep(1.,4.,length(fwidth(weave))));
       totalEmissiveRadiance+=ravenHeat*vec3(.14,.65,1.)*(piping+.53*border)*(1.-skin);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.302,.257),skin);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.435,.232,.209),skin);
       ${atlas&&limbs?`
         // Cylindrical arm and leg panels use the fabric grain of the original
         // gauntlet. The contact seam darkens where a strap compresses the skin.
@@ -80,31 +79,58 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
         diffuseColor.rgb+=grain*.48*(1.-skin)*(1.-piping);
         diffuseColor.rgb*=1.-.29*skin*exp(-abs(seam)*49.);
         diffuseColor.rgb+=skin*vec3(.018,.011,.01)*cos(a);
+        if(cutCoord.z>1.5){
+          diffuseColor.rgb*=.87+.1*cos(a);
+          float sheen=.5+.5*cos(a-.52);
+          diffuseColor.rgb*=.89+.18*sheen;
+          totalEmissiveRadiance+=vec3(.12,.064,.054)+sheen*vec3(.075,.048,.037);
+        }else if(cutCoord.z>.5){
+          float fy=622.-(cutCoord.y-.934)*249.;
+          vec2 leg=vec2(306.+38.*sin(a),fy)/vec2(640.,960.);
+          vec3 leather=texture2D(tailoring,vec2(leg.x,1.-leg.y)).rgb;
+          diffuseColor.rgb=mix(diffuseColor.rgb,leather,.8*smoothstep(.74,.78,cutCoord.y));
+          totalEmissiveRadiance+=diffuseColor.rgb*.34;
+        }
       `:atlas?`
-        // Register the front panels with the waist, lapels and collar in the portrait.
-        float center=548.-57.*smoothstep(.332,.592,y);
-        float px=center+cutCoord.x*(985.+130.*smoothstep(.29,.42,y));
-        float py=969.-y*931.-max(y-.43,0.)*161.;
-        vec3 leather=texture2D(tailoring,vec2(px/1024.,1.-py/1536.)).rgb;
-        float faceOn=smoothstep(.012,.087,cutCoord.z);
-        float projection=faceOn*smoothstep(.01,.08,y)*(1.-smoothstep(.534,.578,y));
-        float exposed=smoothstep(.134,.26,leather.r)*smoothstep(.046,.125,leather.g);
-        float dyed=smoothstep(.018,.15,leather.r-leather.g*2.);
-        vec3 pigment=leather*(1.-exposed*.34);
-        if(ravenTier>.5) pigment=mix(pigment,trim,dyed*(1.-exposed)*.79);
-        diffuseColor.rgb=mix(diffuseColor.rgb,pigment,projection*.97);
-        totalEmissiveRadiance+=projection*pigment*.28;
-        skin=mix(skin,exposed,projection);
-        float underJaw=smoothstep(.616,.696,y);
-        diffuseColor.rgb*=1.-.34*underJaw;
-        diffuseColor.rgb+=skin*vec3(.013,.005,.003)*sin(x*2100.)*cos(y*1885.)*(1.-smoothstep(.0005,.003,fwidth(y)));
+        // The tailoring UV chart uses the same dart layout as the sculpt.
+        // Blend around the side seams into leather and the back panels.
+        vec3 fabric=texture2D(tailoring,cutUV).rgb;
+        float phi=atan(cutCoord.x,cutCoord.z-.04*exp(-pow(abs(y-.398)/.091,2.)));
+        float chart=smoothstep(-2.12,-1.89,phi)*(1.-smoothstep(1.,1.66,phi));
+        // Continue the far panel around the armhole with matching leather.
+        float sideSeam=smoothstep(.79,1.24,phi);
+        float inset=smoothstep(.464,.489,y);
+        vec3 panel=mix(vec3(.019,.012,.023),vec3(.316,.168,.134),inset);
+        fabric=mix(fabric,panel,sideSeam);
+        float farShoulder=smoothstep(.53,.86,phi)*smoothstep(.459,.54,y);
+        fabric=mix(fabric,vec3(.308,.161,.135),farShoulder);
+        float back=smoothstep(1.48,1.99,abs(phi));
+        fabric=mix(fabric,vec3(.023,.015,.027),back*(1.-smoothstep(.431,.512,y)));
+        chart*=smoothstep(.014,.058,y)*(1.-smoothstep(.56,.613,y));
+        float lacing=abs(phi+1.7+.14*cos(y*12.));
+        fabric=mix(fabric,vec3(.014,.009,.014),smoothstep(1.52,1.83,-phi)*(1.-smoothstep(.4,.51,y)));
+        fabric+=vec3(.064,.006,.012)*(1.-smoothstep(.01,.032,lacing));
+        float exposed=smoothstep(.12,.26,fabric.r)*smoothstep(.055,.124,fabric.g);
+        float dyed=smoothstep(.024,.18,fabric.r-fabric.g*2.);
+        if(ravenTier>.5)fabric=mix(fabric,trim,.72*dyed*(1.-exposed));
+        skin=mix(skin,exposed,chart);
+        diffuseColor.rgb=mix(diffuseColor.rgb,fabric,chart);
+        float underJaw=smoothstep(.601,.699,y);
+        diffuseColor.rgb*=1.-.51*underJaw;
+        float grain=sin(1460.*cutCoord.x)*sin(1924.*cutCoord.y);
+        diffuseColor.rgb*=1.+grain*.1*(1.-skin)*(1.-smoothstep(.0002,.002,fwidth(y)));
+        totalEmissiveRadiance+=chart*diffuseColor.rgb*.56;
       `:''}
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
-      roughnessFactor=mix(.45,.79,skin);
+      roughnessFactor=mix(.59,.9,skin);
     `).replace('#include <metalnessmap_fragment>',`
       #include <metalnessmap_fragment>
-      metalnessFactor*=1.-skin;
+      metalnessFactor*=.62*(1.-skin);
+    `);
+    if(atlas&&!limbs)shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>',`
+      outgoingLight=mix(outgoingLight,diffuseColor.rgb*1.27+totalEmissiveRadiance*.29,.76*chart);
+      #include <opaque_fragment>
     `);
   };
   return (form:number,power=0)=>{tier.value=form;heat.value=power};

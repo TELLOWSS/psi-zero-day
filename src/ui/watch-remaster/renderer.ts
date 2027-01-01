@@ -232,20 +232,25 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const renderStrategy=strategyView(arena,reduced,finish);
   const updateCombat=combatFx(vfx,reduced);
   function draw(focus?:number){
-    if(lens)lens.draw(scene,camera,focus,scale<=.8);
+    if(lens)lens.draw(scene,camera,focus,scale<=.8,wasFitting);
     else gl.render(scene,camera);
   }
   const rigView=new CameraRig();
+  let wasFitting=false;
   function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number,reveal?:number,cut?:Ending,detail=false,clip?:RavenClip){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
-    const step=nextAdaptiveScale(scale,slow,dt);
+    // Never carry the combat resolution drop into the static fitting room.
+    const fitting=!!special&&brief&&inspect!==undefined&&!clip;
+    const step=fitting?{scale:1,slowCount:0,changed:scale!==1}:nextAdaptiveScale(scale,slow,dt);
     scale=step.scale;slow=step.slowCount;
     if(step.changed)lastW=0;
-    if(w!==lastW||h!==lastH){
+    if(w!==lastW||h!==lastH||fitting!==wasFitting){
+      wasFitting=fitting;
       lastW=w;lastH=h;aspect=w/h;
       const maxDpr=compact?1.35:1.65;
-      gl.setPixelRatio(scale*Math.min(devicePixelRatio,maxDpr,Math.sqrt(budget/(w*h))));
+      const limit=fitting&&quality!=='smooth'?Math.max(budget,1520000):budget;
+      gl.setPixelRatio(scale*Math.min(devicePixelRatio,fitting?2:maxDpr,Math.sqrt(limit/(w*h))));
       gl.setSize(w,h,false);camera.aspect=aspect;
     }
     const low=scale<=.8||quality==='smooth';
@@ -256,6 +261,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     wreck.visible=cut?.kind==='finish';
     vfx.visible=cut?.kind!=='report';
     if(special&&clip){
+      keyLight.color.setHex(0xe6f3ff);rim.color.setHex(ice);
       const flare=clip.kind==='eclipse'&&!reduced?transformation(clip.age).flare:0;
       arena.visible=vfx.visible=wreck.visible=false;
       crew.visible=feet.visible=cast.visible=true;
@@ -307,12 +313,18 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     const lead=mode==='auto'&&!reduced&&!special?T.MathUtils.lerp(rigView.lead,ahead,crane):rigView.lead;
     const sway=reduced?0:Math.sin(t*.26);
     keyLight.intensity=brief?1.93:1.48;
+    if(special){
+      keyLight.color.setHex(fitting?0xffe1db:0xe6f3ff);
+      rim.color.setHex(fitting?0xff3455:ice);
+      if(fitting)keyLight.intensity=1.45;
+    }
     camera.fov=examining?(portrait?54:43):T.MathUtils.lerp(portrait?65:51,portrait?59:46,intro);
     const shot=intro>0&&!examining?harborShot(t,aspect,reduced):undefined;
     if(shot)camera.fov=T.MathUtils.lerp(camera.fov,shot.fov,intro);
     const closeFace=examining&&special&&detail;
     const sweep=brief||cut?0:ravenShot(g,mode,reduced);
-    if(closeFace)camera.fov=portrait?38:31;
+    if(closeFace)camera.fov=portrait?34:29;
+    else if(examining&&special)camera.fov=portrait?35:29;
     else camera.fov-=sweep*6;
     if(!brief&&!cut&&!reduced&&mode!=='overhead'&&g.blade){
       const b=g.blade;
@@ -326,8 +338,11 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     }
     if(examining){
       if(closeFace){
-        camera.position.set(p.x,1.94,p.z+(portrait?1.36:1.15));
-        camera.lookAt(p.x,1.86,p.z);
+        camera.position.set(p.x,1.78,p.z+(portrait?1.89:1.41));
+        camera.lookAt(p.x,portrait?1.727:1.86,p.z);
+      }else if(special){
+        camera.position.set(p.x,1.16,p.z+(portrait?4.94:5.57));
+        camera.lookAt(p.x,portrait?.845:1.04,p.z);
       }else{
         camera.position.set(p.x,1.35,p.z+(special?(portrait?3.14:3.46):portrait?3.28:3.46));
         camera.lookAt(p.x,special&&portrait?.86:1.03,p.z);
@@ -373,6 +388,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     gas.position.set(g.leak.x,.05,g.leak.z);
     gas.material.opacity=g.hazard>3?.15:.49;
     rim.position.set(p.x-.89,1.83,p.z-.44);rim.intensity=(brief?2.55:4.6)+flash*23;
+    if(fitting){rim.position.set(p.x-.81,1.94,p.z-.62);rim.intensity=3.45}
     extra?.(g,reduced?0:t);
     guide(g,reduced?0:t);
     callCircle.visible=!!g.shift?.canCall(g);
@@ -528,7 +544,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     });
     shiftView(g);counterView(g);
     const focus=reveal!==undefined&&boss?camera.position.distanceTo(v.set(boss.x,2.14+lift,boss.z)):shot?.focus??3.4;
-    draw(closeFace?camera.position.distanceTo(v.set(p.x,1.93,p.z+.1)):brief||reveal!==undefined?focus:undefined);
+    draw(examining&&special&&!detail?camera.position.z-p.z:closeFace?camera.position.distanceTo(v.set(p.x,1.93,p.z+.1)):brief||reveal!==undefined?focus:undefined);
   }
   return {render,project,get yaw(){return rigView.yaw},dispose(){
     const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();
