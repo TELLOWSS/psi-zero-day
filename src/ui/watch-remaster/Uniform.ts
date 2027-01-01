@@ -18,8 +18,10 @@ export function bindUniform(root:T.Group,panels:Tailoring[],detailed:boolean){
   const rings=detailed?36:18,splits=detailed?4:2;
   const toRoot=root.matrixWorld.clone().invert();
   const base=new T.MeshStandardMaterial({roughness:.9,vertexColors:true});
+  const vertex:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[],ids:number[]=[],weights:number[]=[];
+  const coarse:number[]=[],starts:Record<string,number>={};
   for(const {joint,parent,next,rows,dye} of panels){
-    const vertex:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[],ids:number[]=[],weights:number[]=[];
+    starts[joint.name]=vertex.length/3;
     const rest=new T.Matrix4().multiplyMatrices(toRoot,joint.matrixWorld);
     const point=new T.Vector3(),paint=new T.Color(dye);
     const first=rows[0]![0],last=rows[rows.length-1]![0];
@@ -47,22 +49,33 @@ export function bindUniform(root:T.Group,panels:Tailoring[],detailed:boolean){
         ids.push(bones.indexOf(joint),bones.indexOf(parent),next?bones.indexOf(next):0,0);
         weights.push(1-top-cuff,top,cuff,0);
         if(i&&l){
-          const p=i*(rings+1)+l;
+          const p=vertex.length/3-1;
           index.push(p-rings-2,p-rings-1,p,p-rings-2,p,p-1);
+          if(i%2===0&&l%2===0){
+            const above=p-2*(rings+1);
+            coarse.push(above-2,above,p,above-2,p,p-2);
+          }
         }
       }
     }
-    const geometry=new T.BufferGeometry();
-    geometry.setAttribute('position',new T.Float32BufferAttribute(vertex,3));
-    geometry.setAttribute('color',new T.Float32BufferAttribute(color,3));
-    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-    geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(ids,4));
-    geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
-    geometry.setIndex(index);geometry.computeVertexNormals();
-    const shell=new T.SkinnedMesh(geometry,base);
-    shell.name=joint.name+'-cloth';shell.userData.workwear=true;
-    shell.castShadow=shell.receiveShadow=true;
-    shell.frustumCulled=false;
-    root.add(shell);shell.bind(skeleton,root.matrixWorld);
   }
+  // One draw for the entire garment. The close and field index ranges use
+  // identical vertices, bone weights and normals, so changing camera keeps
+  // the cuffs in place and never allocates geometry mid-fight.
+  const geometry=new T.BufferGeometry();
+  geometry.setAttribute('position',new T.Float32BufferAttribute(vertex,3));
+  geometry.setAttribute('color',new T.Float32BufferAttribute(color,3));
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
+  geometry.setAttribute('skinIndex',new T.Uint16BufferAttribute(ids,4));
+  geometry.setAttribute('skinWeight',new T.Float32BufferAttribute(weights,4));
+  geometry.setIndex(index);geometry.computeVertexNormals();
+  const full=index.length,field=coarse.length;
+  geometry.setIndex(index.concat(coarse));
+  geometry.setDrawRange(0,full);
+  const shell=new T.SkinnedMesh(geometry,base);
+  shell.name='uniform';shell.userData.workwear=true;shell.userData.panels=starts;
+  shell.castShadow=shell.receiveShadow=true;
+  shell.frustumCulled=false;
+  root.add(shell);shell.bind(skeleton,root.matrixWorld);
+  return (close:boolean)=>geometry.setDrawRange(close?0:full,close?full:field);
 }

@@ -14,7 +14,10 @@ it('deforms clothing through a shared weighted skeleton and keeps gloves on the 
   const root=new T.Group(),pose=officer(root,'player'),game=new WestGate();
   const panels:T.SkinnedMesh[]=[];
   root.traverse(o=>{if(o instanceof T.SkinnedMesh)panels.push(o)});
-  expect(panels).toHaveLength(9);
+  expect(panels).toHaveLength(1);
+  const sleeve=panels[0]!,starts=sleeve.userData.panels;
+  expect(Object.keys(starts)).toHaveLength(9);
+  const full=sleeve.geometry.drawRange.count;
   const rig=panels[0]!.skeleton;
   expect(rig.bones).toHaveLength(18);
   expect(rig.getBoneByName('wrist.R')!.parent?.name).toBe('elbow.R');
@@ -29,12 +32,14 @@ it('deforms clothing through a shared weighted skeleton and keeps gloves on the 
     }
     expect(blend).toBeGreaterThan(0);
   }
-  const sleeve=panels.find(m=>m.name==='elbow.R-cloth')!;
-  const wrist=()=>{root.updateMatrixWorld(true);return sleeve.getVertexPosition(0,new T.Vector3())};
+  const wrist=()=>{root.updateMatrixWorld(true);return sleeve.getVertexPosition(starts['elbow.R'],new T.Vector3())};
   const before=wrist();
   game.player.moving=true;
   for(let i=0;i<18;i++){game.player.x+=.07;pose(game,i/60,1/60,false)}
   expect(wrist().distanceTo(before)).toBeGreaterThan(.03);
+  expect(sleeve.geometry.drawRange).toEqual({start:full,count:full/4});
+  pose(game,1,1/60,true);
+  expect(sleeve.geometry.drawRange).toEqual({start:0,count:full});
 });
 
 it('each machine has its own geometry and both mounts articulate and reset',()=>{

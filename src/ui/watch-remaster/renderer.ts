@@ -310,7 +310,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     renderStrategy(g,t,dt,brief||closeup);
     updateCombat(g,wind,low,reveal);
     const injury=g.effects.find(e=>e.kind==='hit');
-    suit(g,reduced&&brief?0:t,dt,brief,undefined,inspect,injury?g.time-injury.time:Infinity,reduced);
+    suit(g,reduced&&brief?0:t,dt,brief,undefined,inspect,injury?g.time-injury.time:Infinity,reduced,undefined,mode==='close'&&!low);
     worker(g,t,dt,brief,g.worker,undefined,Infinity,reduced);
     if(dock.contacts&&(reduced||quality==='smooth'||scale<=.8)){
       for(const contact of dock.contacts)contact.ripple.w=0;

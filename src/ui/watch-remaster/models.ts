@@ -304,12 +304,13 @@ export function officer(parent:T.Object3D,operator?:Operator,harbor?:T.Texture,c
     arm.build(shoulder);hand.build(elbow);palm.build(wrist);
     return {upper,lower,foot,clavicle,shoulder,elbow,wrist,s,contact:contacts?.[s===1?1:0]};
   });
-  bindUniform(root,panels,!!operator);
+  const tailor=bindUniform(root,panels,!!operator);
   const mount=operator?harness(body,operator,displayKit):undefined;
   const motion=new CrewMotion();
   let yaw=.45;
   return (g:Pick<WestGate,'player'|'rescue'|'dash'|'dodgePeriod'|'showWorker'|'shift'|'skillTime'|'charge'>,t:number,dt:number,brief:boolean,escort?:Point,inspect?:number,hitAge=Infinity,reduced=false,
-    portrait?:{clear:boolean;progress:number})=>{
+    portrait?:{clear:boolean;progress:number},close=false)=>{
+    tailor(brief||close||!!portrait||inspect!==undefined);
     const p=escort?{...escort,yaw:Math.atan2(g.player.x-escort.x,g.player.z-escort.z),moving:g.rescue==='escort'&&g.player.moving}:g.player;
     const fast=!brief&&!escort&&g.dash>g.dodgePeriod-.16;
     root.visible=!escort||(!portrait&&(g.showWorker||g.rescue==='escort'));
