@@ -99,3 +99,17 @@ dialog.rv {
   .rv-stage{margin-top:2px}
   .rv-base button,.rv-base button.rv-primary{min-height:38px;padding:5px 9px}
 }
+.rv-field header b {font-variant-numeric:tabular-nums;white-space:nowrap}
+.rv-field time {color:#fff;margin-left:.35em}
+.rv-field time.rv-urgent {color:#ffb380}
+.rv-field .rv-xp {display:block;font-size:.92em;color:#ffbdc9;margin-top:3px}
+.rv-report {display:grid;gap:10px;text-align:left;font-size:13px}
+.rv-report strong {text-align:center;font-size:15px}
+.rv-report b {color:#ff9eb3}
+.rv-report .rv-line span {font-size:12px}
+.rv-sheet {touch-action:pan-y}
+@media (max-height:430px){
+  .rv-sheet {padding:6px}
+  .rv-sheet section {gap:8px;padding:12px 20px}
+  .rv-report {gap:5px}
+}

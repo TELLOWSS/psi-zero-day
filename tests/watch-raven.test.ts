@@ -67,3 +67,42 @@ it('rejects an incorrect passphrase on the actual sealed asset',async()=>{
   expect(bytes.length).toBeGreaterThan(10000);
   await expect(openRaven('invalid-test-input',bytes.buffer)).rejects.toMatchObject({name:'OperationError'});
 });
+it('advertises draw only within reach of a live target and never wastes a charged skill between waves',()=>{
+  const r=sortie(),g=r.game;
+  g.skill=100;
+  const ready=()=>r.blade.getReadiness(g);
+  expect(ready()).toEqual({draw:false,target:false,skill:false});
+  r.step(.05,idle);
+  const b=g.boss!;
+  g.player.x=b.x;g.player.z=b.z+7.01;
+  expect(ready()).toEqual({draw:false,target:true,skill:true});
+  g.player.z=b.z+7;
+  expect(ready().draw).toBe(true);
+  g.charge=99;
+  expect(ready().draw).toBe(false);
+  b.hp=0;
+  r.step(.05,{...idle,skill:true});
+  expect(g.skill).toBe(100);
+  expect(ready().skill).toBe(false);
+});
+it('counts down rush only and stops the clock at zero',()=>{
+  const r=sortie();
+  expect(r.secondsLeft).toBe(540);
+  r.game.time=510.01;
+  expect(r.secondsLeft).toBe(30);
+  r.game.time=539.95;r.step(.1,idle);
+  expect(r.game.status).toBe('timeout');
+  expect(r.secondsLeft).toBe(0);
+  expect(new RavenRun('survival','wind',9,readRaven()).secondsLeft).toBeUndefined();
+});
+it('reports earned levels separately from the deployed stats and fills the last bar at cap',()=>{
+  const r=sortie();
+  expect(r.progress).toEqual({level:1,max:false,goal:40,value:0,remaining:40});
+  r.step(.05,idle);r.game.boss!.hp=0;r.step(.05,idle);
+  expect(r.progress).toEqual({level:2,max:false,goal:50,value:25,remaining:25});
+  expect(r.blade.level).toBe(1);
+  const capped=new RavenRun('rush','harbor',4,readRaven({xp:threshold(levelCap)-1}));
+  capped.step(.05,idle);capped.game.boss!.hp=0;capped.step(.05,idle);
+  expect(capped.gained).toBe(1);
+  expect(capped.progress).toMatchObject({level:levelCap,max:true,remaining:0,value:capped.progress.goal});
+});

@@ -180,9 +180,47 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture){
   glow.box(.024,.747,.013,.011,1.083,.009,trim);
   glow.box(-.024,.747,-.013,.008,1.083,.009,trim);
   hilt.build(blade);glow.build(blade,true);
-  const arc=new T.Mesh(new T.RingGeometry(1.48,1.69,52,1,0,Math.PI*1.3),
-    new T.MeshBasicMaterial({color:0xff1840,side:T.DoubleSide,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
-  actor.add(arc);
+  // Sample the same sweep for the steel and its afterimage, including slow frames.
+  // All positions are local to the fighter so the effect also follows a lunge.
+  const steps=24,rails=[.59,1.16,1.265,1.303];
+  const ribbon=new T.BufferGeometry(),indices:number[]=[],colors:number[]=[];
+  const positions=new T.BufferAttribute(new Float32Array((steps+1)*rails.length*3),3).setUsage(T.DynamicDrawUsage);
+  for(let i=0;i<=steps;i++){
+    const f=(i/steps)**1.4;
+    colors.push(1,0,.01,0, 1,.01,.039,.42*f, 1,.29,.38,f, 1,.84,.87,.98*f);
+    for(let j=1;j<rails.length&&i>0;j++){
+      const k=i*rails.length+j,n=k-rails.length;
+      indices.push(n-1,n,k,n-1,k,k-1);
+    }
+  }
+  ribbon.setIndex(indices);ribbon.setAttribute('position',positions);
+  ribbon.setAttribute('color',new T.Float32BufferAttribute(colors,4));
+  const arc=new T.Mesh(ribbon,new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,
+    transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
+  arc.frustumCulled=false;arc.material.forceSinglePass=true;actor.add(arc);
+  const axis=new T.Vector3(0,1,0),dir=new T.Vector3(),grip=new T.Vector3();
+  const rotation=new T.Quaternion(),orientation=new T.Quaternion(),local=new T.Matrix4();
+  function sweep(u:number,combo:number,reduced:boolean){
+    const hand=limbs[0]!.hand;
+    hand.updateWorldMatrix(true,false);
+    local.copy(actor.matrixWorld).invert().multiply(hand.matrixWorld);
+    grip.copy(blade.position).applyMatrix4(local);
+    orientation.setFromRotationMatrix(local).invert();
+    const sign=combo%2?1:-1,finish=combo===5;
+    for(let i=0;i<=steps;i++){
+      const v=Math.min(1,Math.max(0,(u-.07-(1-i/steps)*.46)/.66));
+      const angle=(v-.5)*sign*(finish?3.95:2.86);
+      dir.set(Math.sin(angle),finish?.08:(.5-v)*(combo<=2?.88:-.72),Math.cos(angle)).normalize();
+      for(let j=0;j<rails.length;j++){
+        const r=rails[j]!;
+        positions.setXYZ(i*rails.length+j,grip.x+dir.x*r,grip.y+dir.y*r,grip.z+dir.z*r);
+      }
+    }
+    const weight=Math.min(T.MathUtils.smoothstep(u,0,.1),1-T.MathUtils.smoothstep(u,.77,1));
+    blade.quaternion.slerp(orientation.multiply(rotation.setFromUnitVectors(axis,dir)),weight);
+    arc.material.opacity=weight*(reduced?.26:finish?1:.83);
+    positions.needsUpdate=true;
+  }
   const petals=Array.from({length:7},(_,i)=>{
     const petal=new T.Mesh(new T.TorusGeometry(1,.012,5,72,4.9),
       new T.MeshBasicMaterial({color:i%2?0xff2546:0xffc4cd,transparent:true,depthWrite:false,blending:T.AdditiveBlending}));
@@ -202,7 +240,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture){
     actor.rotation.y=aim+(!reduced&&spin?tau*ult/.8:0);
     hips.position.y=pelvisHeight(phase,blend,dash);
     const breath=reduced?0:Math.sin(t*1.96);
-    body.rotation.set(.14*blend+.33*dash,.13*blend*Math.sin(tau*phase)+.67*slash-(brief?.11:0),-.03+.032*breath);
+    body.rotation.set(.14*blend+.33*dash,.13*blend*Math.sin(tau*phase)+.62*slash*(b.combo%2?1:-1)-(brief?.11:0),-.03+.032*breath);
     head.rotation.y=brief?.17+.035*breath:0;
     hair.rotation.x=.034*breath+.36*blend+.33*dash;hair.rotation.z=.046*breath+.24*slash;
     coat.rotation.set(.34*blend+.19*dash,.21*slash+.1*breath,0);
@@ -212,10 +250,9 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture){
       arm.rotation.set(.19+.55*leg.swing-(s<0?1.27*slash:.18*slash),0,s*(.16+.33*dash+.32*spin));
       elbow.rotation.x=-.31-.6*blend-.24*slash;hand.rotation.x=-.1;
     }
-    blade.rotation.set((brief?.61:.5)+.51*blend+.66*slash,brief?1.09:0,(brief?2.39:2.16)-(b.combo%2?2.86:-1.66)*slash,'ZXY');
+    blade.rotation.set((brief?.61:.5)+.51*blend,brief?1.09:0,brief?2.39:2.16,'ZXY');
     arc.visible=!brief&&age<.31;
-    arc.position.y=1.1;arc.rotation.set(-1.34,.1+b.combo*.13,-u*2.9);
-    arc.material.opacity=slash*(reduced?.37:.84);arc.scale.setScalar(b.combo===5?1.66:1.23);
+    if(arc.visible)sweep(u,b.combo,reduced);
     petals.forEach((o,i)=>{
       o.visible=!brief&&ult<1&&!reduced;
       if(!o.visible)return;

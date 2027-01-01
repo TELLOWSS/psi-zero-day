@@ -10,5 +10,6 @@
   "save":"격파 즉시 이 기기에 별도 저장 · 레벨 효과는 다음 출동부터 적용","unsaved":"기기 저장 실패 · 이 대기실에서만 성장 유지",
   "skill":"흑월만개","draw":"발도","dash":"회피","combo":"연격","kills":"격파","active":"훈련 중","clear":"작전 성공","down":"전투 종료","timeout":"시간 종료",
   "camera":"시점 변경","rank":"MYTHIC","ready":"준비","blade":"초고주파 장검","info":"레벨마다 공격력 +0.45 · 체력 +3 · 공격 간격 감소",
+  "approach":"접근 필요","waiting":"적 대기","next":"다음 출동","toNext":"다음 레벨까지","timeLeft":"남은 시간",
   "lockTip":"시그널워치 리마스터  /  비공개 개발실","standby":"훈련 대기","xp":"XP","play":"작전 선택"
 }

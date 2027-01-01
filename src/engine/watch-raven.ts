@@ -16,6 +16,12 @@ export function ravenLevel(xp:number){
 }
 export const bladePower=(lv:number)=>5+(lv-1)*.45;
 export const range=2.65;
+const drawReach=7;
+export function ravenProgress(xp:number){
+  const level=ravenLevel(xp),max=level===levelCap;
+  const goal=threshold(level+1)-threshold(level);
+  return {level,max,goal,value:max?goal:xp-threshold(level),remaining:max?0:threshold(level+1)-xp};
+}
 export class Blade {
   combo=0;
   facing=0;
@@ -24,13 +30,19 @@ export class Blade {
   storm=-Infinity;
   next=0;
   constructor(readonly level:number){}
+  getReadiness(g:WestGate){
+    let nearest=Infinity;
+    for(const d of g.drones)if(d.hp>0)nearest=Math.min(nearest,Math.hypot(d.x-g.player.x,d.z-g.player.z));
+    const target=Number.isFinite(nearest);
+    return {target,draw:g.charge>=100&&nearest<=drawReach,skill:g.skill>=100&&target};
+  }
   tick(g:WestGate,dash:boolean,skill:boolean,draw:boolean){
     const t=g.time,p=g.player;
     const targets=g.drones.filter(d=>d.hp>0).map(d=>({d,r:Math.hypot(d.x-p.x,d.z-p.z)})).sort((a,b)=>a.r-b.r);
     const closest=targets[0];
     if(!closest)return;
     const ultimate=skill&&g.skill>=100;
-    const lunge=draw&&g.charge>=100&&closest.r<=7;
+    const lunge=!ultimate&&draw&&g.charge>=100&&closest.r<=drawReach;
     const speed=Math.max(.21,.36-this.level*.004);
     const cross=dash&&closest.r<4.6;
     if(!ultimate&&!lunge&&!cross&&(t<this.next||closest.r>range+(closest.d.heavy?1.1:0)))return;
@@ -73,6 +85,8 @@ export class RavenRun {
   private paid=0;
   private completed=0;
   gained=0;
+  get progress(){return ravenProgress(this.save.xp)}
+  get secondsLeft(){return this.mode==='rush'?Math.max(0,Math.ceil(this.game.limit-this.game.time)):undefined}
   constructor(readonly mode:RavenMode,site:Mission,seed:number,public save:RavenSave){
     const level=ravenLevel(save.xp);
     this.blade=new Blade(level);
