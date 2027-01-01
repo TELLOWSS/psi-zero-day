@@ -464,7 +464,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
     }} onPointerMove={move} onLostPointerCapture={end} onPointerCancel={end} onPointerUp={end}/>
     {!inspect&&<div className="wr-shade"/>}
-    {mode==='brief'&&!inspect&&id==='harbor'&&<div className="wr-cinematic-backdrop" aria-hidden="true"/>}
+    {mode==='brief'&&!inspect&&<div className="wr-cinematic-backdrop" aria-hidden="true"/>}
     {inspect&&<div className="wf-inspect"><b>{copy.crew[loadout.operator][0]}</b><small>{lens.drag}</small></div>}
     {mode==='replay'&&<Playback reel={replay.current} close={()=>switchMode('result')} redraw={()=>paint(n=>n+1)}/>}
     {mode==='result'&&!mixOpen&&(replay.current.duration>0?

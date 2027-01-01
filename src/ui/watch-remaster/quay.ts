@@ -8,7 +8,7 @@ import {Parts,ice,amber} from './models';
 import type {Site} from '../../engine/watch-campaign';
 
 export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:boolean,site:Site,outer?:Outer){
-  const contacts=site==='harbor'&&!outer?[new BootContact(),new BootContact()]:undefined;
+  const contacts=[new BootContact(),new BootContact()];
   const deck=new Reflector(new T.PlaneGeometry(86,78),{
     textureWidth:compact?320:640,textureHeight:compact?256:384,multisample:0,
     shader:{
@@ -60,7 +60,17 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
             vec2 blur=vec2(.0009,.002+.004*(1.-wet));
             ref=.54*ref+.23*(texture2D(tDiffuse,uv-blur).rgb+texture2D(tDiffuse,uv+blur).rgb);
           }
-          vec3 base=tex*tex*vec3(.22,.39,.52);
+          vec3 base=tex*tex*vec3(.19,.315,.39);
+          float grain=texture2D(rough,p/3.7+.12).g;
+          float wear=smoothstep(.21,.52,grain*.55+h*.45);
+          // Slab joints, scuffed edges and the rubber left by twin tires.
+          vec2 joint=abs(fract((p+vec2(.65,.84))/vec2(4.2,5.2))-.5)*vec2(4.2,5.2);
+          float seam=min(joint.x,joint.y);
+          float tracks=abs(abs(p.x+.22*sin(p.y*.38))-1.47);
+          base*=.87+.27*grain;
+          base*=1.-.38*(1.-smoothstep(.075,.23,tracks))*(.35+.65*wear);
+          base*=1.-.69*line(seam,.015);
+          base+=vec3(.037,.048,.055)*line(seam-.048,.008)*wear;
           float x=abs(p.x),z=abs(p.y);
           float lane=max(line(x-2.4,.067),line(x-2.71,.027));
           lane=max(lane,line(x,.061)*step(.52,fract(p.y*.43)));
@@ -72,8 +82,8 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
           bay=max(bay,arrow);
           float drain=line(x-9.5,.18);
           base=mix(base,vec3(.004,.017,.028)*(1.+4.*step(.65,fract(p.y*9.))),drain);
-          base=mix(base,vec3(.56,.29,.042),max(hatch,lane)*smoothstep(.30,.56,h));
-          base=mix(base,vec3(.55,.70,.70),bay*h);
+          base=mix(base,vec3(.46,.25,.066),max(hatch,lane)*smoothstep(.27,.52,h)*wear);
+          base=mix(base,vec3(.51,.60,.59),bay*h*wear);
           vec3 view=normalize(cameraPosition-world);
           float facing=pow(1.-abs(view.y),2.);
           vec3 col=mix(base,ref,clamp(.043+wet*.36+facing*(.23+.43*water),.0,.84));
@@ -81,7 +91,11 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
           col*=1.-.55*smoothstep(9.,13.,x);
           col+=vec3(.68,.19,.025)*exp(-abs(p.x-11.9)*.96)*(.48+.36*cos(p.y*1.26));
           float r=length(p-player);
-          col+=vec3(.04,.38,.48)*(.38+flash)*exp(-r*.95);
+          col+=vec3(.04,.38,.48)*(.32+flash)*exp(-r*.95);
+          // Light scales with moisture and grazes the uneven concrete.
+          vec2 falloff=(p-vec2(2.,-4.))*vec2(.101,.084);
+          col*=.79+.45*exp(-dot(falloff,falloff));
+          col+=vec3(.29,.195,.095)*pow(max(0.,dot(reflect(-view,vec3(0.,1.,0.)),normalize(vec3(.45,.81,-.6)))),9.)*wet*(.28+grain);
           col+=vec3(.045,.27,.44)*pow(1.-abs(view.y),3.);
           col*=tint;
           // Alternating pools of sodium and cold work light along the two gantries.
@@ -117,10 +131,10 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
             apron=vec3(.008,.036,.058)+.093*ref+.04*pow(max(0.,cos(p.x*2.+p.y*10.+clock*2.+h*11.)),5.);
           col=mix(col,apron,smoothstep(.4,2.,edge));
           col*=1.-.6*smoothstep(3.,15.,edge);
-          if(westGate>0.){
-            if(r<1.4)col*=1.-.81*max(sole(p,leftBoot),sole(p,rightBoot));
+          if(r<1.4){
+            col*=1.-.81*max(sole(p,leftBoot),sole(p,rightBoot));
             float wake=splash(p,leftRing)+splash(p,rightRing);
-            col+=vec3(.16,.36,.49)*wake*(.36+wet);
+            col+=vec3(.16,.36,.49)*wake*wet;
           }
           gl_FragColor=vec4(col,1.);
           #include <colorspace_fragment>
@@ -142,7 +156,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
   uniforms.rightBoot={value:contacts?.[1]?.print??zero};
   uniforms.leftRing={value:contacts?.[0]?.ripple??zero};
   uniforms.rightRing={value:contacts?.[1]?.ripple??zero};
-  uniforms.westGate={value:contacts?1:0};
+  uniforms.westGate={value:site==='harbor'&&!outer?1:0};
   uniforms.sector={value:sector};uniforms.tint={value:new T.Vector3(r,g,b)};
   if(outer){
     const hues={rail:[1.14,.82,1.9],solar:[1.8,1.26,.74],wind:[1.6,1.5,1.62],cryo:[.85,1.8,1.9],forge:[2.2,.62,.36],dam:[.44,1.01,1.81]};
@@ -158,7 +172,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
   skyline.position.y=outer?15:site==='harbor'?26:site==='tower'?9:1;
   scene.add(skyline);
   const structure=new Parts(),lit=new Parts();
-  const steel=0x395064,dark=0x172436,rail=0xe48d23,paint=0xa93910;
+  const steel=0x364553,dark=0x172436,rail=0xb78543,paint=0x893e23;
   const lamps:{x:number;y:number;z:number;color:number}[]=[];
   const lamp=(x:number,y:number,z:number,color:number)=>{
     lamps.push({x,y,z,color});lit.box(x,y,z,.49,.125,.19,color);
@@ -183,6 +197,12 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
       structure.box(x-.47*s,4.8,z,1.26,.38,.45,dark);
       lamp(x-.91*s,4.72,z+.22,s>0?amber:ice);
       structure.box(x,8.5,z,1.7,.8,1.11,paint);
+      for(const sign of [-1,1]){
+        structure.box(x,8.5+sign*.37,z,1.78,.083,1.24,steel);
+        structure.box(x+sign*.73,8.49,z,.081,.76,1.18,dark);
+        for(let k=-2;k<=2;k++)structure.box(x+k*.27,8.5,z+sign*.575,.073,.59,.038,steel);
+        structure.line([x+sign*.56,6.6,z],[x+sign*.56,8.21,z-1.79],.16,steel);
+      }
     }
     for(let j=0;j<3;j++){
       structure.box(s*13.3,8.2+j*.42,0,.3,.24,25,paint);
@@ -191,6 +211,15 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
         const x=s*15.7,y=1.36+level*2.78;
         const color=[0xbd4722,0x24677a,0x296298,0xcf8722][(level+j+(s>0?1:0))%4]!;
         structure.box(x,y,z,2.66,2.68,8.07,color);
+        for(let k=-3;k<=3;k++)structure.box(x+k*.34,y+1.34,z,.154,.068,7.99,color);
+        for(const end of [-1,1]){
+          structure.box(x,y,z+end*4.042,2.59,2.56,.09,dark);
+          for(const sign of [-1,1]){
+            structure.box(x+sign*.638,y,z+end*4.1,1.218,2.46,.063,color);
+            for(let j=0;j<4;j++)structure.box(x+sign*.638,y-.84+.54*j,z+end*4.15,1.11,.09,.07,steel);
+            structure.box(x+sign*.31,y,z+end*4.2,.055,2.45,.05,0x819097);
+          }
+        }
         for(let i=0;i<21;i++)structure.box(x-s*1.35,y,z-3.77+i*.37,.125,2.44,.133,color);
         for(const sign of [-1,1]){
           structure.box(x,y+sign*1.315,z,2.9,.125,8.2,steel);
@@ -263,8 +292,23 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
   if(site==='harbor'&&!outer)northBerth(structure,lit,lamp);
   const eyeLine=new T.Vector3();
   for(const batch of [structure.build(scene),lit.build(scene,true)]){
+    const painted=batch.material instanceof T.MeshPhongMaterial;
+    batch.material.customProgramCacheKey=()=>painted?'yard-steel':'yard-lamps';
     batch.material.onBeforeCompile=shader=>{
       shader.uniforms.eyeLine={value:eyeLine};
+      if(painted){
+        shader.uniforms.oxide={value:slabs};
+        shader.fragmentShader='uniform sampler2D oxide;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec3 n=abs(normalize(cross(dFdx(worldPos),dFdy(worldPos))));
+          vec2 panel=n.y>.62?worldPos.xz:(n.x>.62?worldPos.zy:worldPos.xy);
+          float dust=texture2D(oxide,panel*.32).r;
+          float rust=texture2D(oxide,panel*vec2(.79,.107)).g;
+          float film=clamp(.23+.94*dust+.39*rust,.38,1.12);
+          diffuseColor.rgb*=mix(vec3(.67,.51,.46),vec3(.94,.96,1.),smoothstep(.24,.56,rust))*film;
+          diffuseColor.rgb*=.51+.49*smoothstep(.0,1.7,worldPos.y);
+        `);
+      }
       shader.vertexShader='varying vec3 worldPos;\n'+shader.vertexShader.replace('#include <begin_vertex>',
         '#include <begin_vertex>\n worldPos=(modelMatrix*vec4(position,1.)).xyz;');
       shader.fragmentShader='uniform vec3 eyeLine; varying vec3 worldPos;\n'+shader.fragmentShader.replace('#include <clipping_planes_fragment>',`

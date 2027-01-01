@@ -6,7 +6,7 @@ import {sites,operators,type Site} from '../../engine/watch-campaign';
 import type {WestGate} from '../../engine/watch-remaster';
 
 const graphite=0x182639,steel=0x8ba7ba,white=0xf4f3e9;
-const paint={harbor:0xff841c,tunnel:0xffc631,tower:0xab7afe,plant:0x1ee090,demolition:0xed492a,offshore:0x308bff};
+const paint={harbor:0xe18a37,tunnel:0xffc631,tower:0xab7afe,plant:0x1ee090,demolition:0xed492a,offshore:0x308bff};
 const half=Math.PI/2;
 export function machine(site:Site){
   const group=new T.Group(),arm=new T.Group(),body=new Parts(),tool=new Parts(),light=new Parts();
@@ -29,7 +29,17 @@ export function machine(site:Site){
     light.tube(s*.3,.493,-.265,.076,.076,.022,red,.18);
     body.hose([[s*.27,-.043,.39],[s*.476,-.282,.326],[s*.594,-.272,.084],[s*.499,-.104,-.133]],.035,graphite);
     for(let j=0;j<4;j++)body.box(s*.207,.388-j*.009,-.221+j*.091,.174,.037,.038,graphite);
+    // Fastened engine nacelles with louvres, insulated feed and a worn rim.
     body.tube(s*.51,-.14,0,.24,.19,.36,steel);
+    body.tube(s*.51,.044,0,.224,.245,.068,graphite);
+    body.tube(s*.51,.089,0,.206,.221,.055,c);
+    body.tube(s*.51,.12,0,.154,.163,.04,graphite);
+    for(let j=-2;j<=2;j++)body.box(s*.51,.148,j*.049,.268-.021*Math.abs(j),.019,.016,steel);
+    for(let j=0;j<6;j++){
+      const a=j*Math.PI/3;
+      body.tube(s*.51+.18*Math.cos(a),.12,.18*Math.sin(a),.016,.016,.021,steel);
+    }
+    body.hose([[s*.47,.14,-.12],[s*.57,.19,-.24],[s*.55,.13,-.37],[s*.27,.14,-.381]],.024,graphite);
     body.tube(s*.51,-.31,0,.2,.23,.12,graphite);
     light.tube(s*.51,-.39,0,.18,.14,.035,c);
     body.box(s*.39,.01,.42,.1,.27,.1,c);
@@ -42,7 +52,20 @@ export function machine(site:Site){
       tool.tube(s*.64,-.57,.385,.069,.069,.134,steel,half);
       tool.tube(s*.64,-.57,.458,.034,.034,.023,graphite,half);
       body.line([s*.44,.08,0],[s*.78,.68,0],.105,c);
-      body.box(s*.47,.66,0,.94,.12,.2,c);
+      body.plate(s*.47,.66,0,.94,.12,.2,c);
+      body.box(s*.47,.577,0,.96,.048,.218,graphite);
+      body.box(s*.47,.731,-.065,.93,.028,.046,steel);
+      for(let j=0;j<4;j++){
+        const x=s*(.11+.127*j);
+        body.plate(x,.732,.021,.105,.028,.103,graphite);
+        body.box(x,.75,.021,.077,.011,.082,steel);
+        body.box(x,.666,.105,.024,.072,.016,graphite,0,s*.4);
+      }
+      body.plate(s*.902,.649,0,.116,.19,.248,graphite);
+      light.box(s*.902,.743,.023,.067,.022,.113,red);
+      body.hose([[s*.31,.378,-.04],[s*.64,.54,-.139],[s*.64,.667,-.128],[s*.57,.727,-.054]],.017,graphite);
+      tool.box(s*.64,-.58,.406,.12,.149,.028,graphite);
+      for(let j=0;j<3;j++)tool.box(s*.64,-.63+.05*j,.427,.106,.019,.014,steel,0,-s*.36);
       body.line([s*.76,.59,0],[s*.45,.3,0],.035,steel);
       tool.line([s*.64,.61,.29],[s*.64,-.48,.29],.028,steel);
       tool.box(s*.64,-.58,.29,.16,.28,.19,c);

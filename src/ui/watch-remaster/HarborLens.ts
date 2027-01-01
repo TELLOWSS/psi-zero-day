@@ -8,13 +8,13 @@ export function harborShot(time:number,aspect:number,still:boolean){
   const narrow=aspect<=.8?1:0;
   const motion=still?0:Math.sin(time*.34);
   const dolly=still?0:1-Math.exp(-time*.64);
-  const distance=3.19-.46*dolly+.12*motion+.45*narrow;
-  const yaw=-.22+motion*.14+.16*dolly;
+  const distance=2.36-.17*dolly+.059*motion+1.08*narrow;
+  const yaw=-.085+motion*.1+.11*dolly;
   return {
     x:Math.sin(yaw)*distance,z:Math.cos(yaw)*distance,
-    y:1.48+.054*motion,focus:distance,aim:1.36-.61*narrow,
-    offset:.218*(1-narrow)+.016*narrow,
-    fov:37+18*narrow+8*(1-narrow)*(1-T.MathUtils.smoothstep(aspect,.8,1.35))
+    y:1.55+.03*motion,focus:distance,aim:1.545-.738*narrow,
+    offset:.225*(1-narrow)+.016*narrow,
+    fov:36+17*narrow+8*(1-narrow)*(1-T.MathUtils.smoothstep(aspect,.8,1.35))
   };
 }
 
@@ -23,17 +23,18 @@ export function harborBudget(compact:boolean,quality:GraphicsMode){
 }
 
 // A single scene draw. The quarter-size plate carries both the defocused image
-// and the light for the horizontal flare. Never send game HUD or combat through it.
+// and the light for the horizontal flare. During combat only the print and
+// highlight response remain, preserving the full depth of the battlefield.
 export function createHarborLens(gl:T.WebGLRenderer,compact:boolean){
   const frame=new T.WebGLRenderTarget(1,1,{
     colorSpace:T.SRGBColorSpace,depthTexture:new T.DepthTexture(1,1),
-    samples:compact?0:Math.min(2,gl.capabilities.maxSamples)
+    samples:compact?0:Math.min(4,gl.capabilities.maxSamples)
   });
   const plate=new T.WebGLRenderTarget(1,1,{depthBuffer:false,colorSpace:T.SRGBColorSpace});
   const pixel=new T.Vector2();
   const uniforms={
     picture:{value:frame.texture},zMap:{value:frame.depthTexture},soft:{value:plate.texture},
-    px:{value:pixel},clipRange:{value:new T.Vector2()},focus:{value:3}
+    px:{value:pixel},clipRange:{value:new T.Vector2()},focus:{value:3},cinema:{value:1},lite:{value:0}
   };
   const vertexShader=`
     varying vec2 vUv;
@@ -53,50 +54,59 @@ export function createHarborLens(gl:T.WebGLRenderer,compact:boolean){
     varying vec2 vUv;
     uniform sampler2D picture,soft,zMap;
     uniform vec2 px,clipRange;
-    uniform float focus;
+    uniform float focus,cinema,lite;
     vec3 shine(vec3 c){return c*smoothstep(.5,.96,max(c.r,max(c.g,c.b)));}
     void main(){
-      float z=texture2D(zMap,vUv).r;
-      float dist=clipRange.x*clipRange.y/mix(clipRange.y,clipRange.x,z);
-      float coc=smoothstep(focus+.65,focus+6.,dist);
       vec3 c=texture2D(picture,vUv).rgb;
-      vec2 dx=vec2(px.x*5.,0.),dy=vec2(0.,px.y*6.5);
-      vec3 l=texture2D(soft,vUv-dx).rgb,r=texture2D(soft,vUv+dx).rgb;
-      vec3 a=texture2D(soft,vUv-dy).rgb,b=texture2D(soft,vUv+dy).rgb;
-      vec3 glow=(shine(l)+shine(r)+shine(a)+shine(b))*.25;
-      vec3 blur=texture2D(soft,vUv).rgb*.5+(l+r+a+b)*.125;
-      c=mix(c,blur,.73*coc);
-      vec3 streak=shine(texture2D(soft,vUv-3.*dx).rgb)+shine(texture2D(soft,vUv+3.*dx).rgb);
-      c+=.29*glow+.049*streak;
+      if(lite<.5){
+        vec2 dx=vec2(px.x*5.,0.),dy=vec2(0.,px.y*6.);
+        vec3 l=texture2D(soft,vUv-dx).rgb,r=texture2D(soft,vUv+dx).rgb;
+        vec3 a=texture2D(soft,vUv-dy).rgb,b=texture2D(soft,vUv+dy).rgb;
+        vec3 glow=(shine(l)+shine(r)+shine(a)+shine(b))*.25;
+        if(cinema>.5){
+          float z=texture2D(zMap,vUv).r;
+          float dist=clipRange.x*clipRange.y/mix(clipRange.y,clipRange.x,z);
+          float coc=smoothstep(focus+.38,focus+4.,dist);
+          vec3 blur=texture2D(soft,vUv).rgb*.4+(l+r+a+b)*.15;
+          c=mix(c,blur,.91*coc);
+          vec3 streak=shine(texture2D(soft,vUv-3.*dx).rgb)+shine(texture2D(soft,vUv+3.*dx).rgb);
+          c+=.038*streak;
+        }
+        c+=mix(.135,.23,cinema)*glow;
+      }
+      // A common blue-black toe and warm shoulder for both cuts and gameplay.
       float y=dot(c,vec3(.2126,.7152,.0722));
-      c*=mix(vec3(.76,.96,1.),vec3(1.08,.99,.9),smoothstep(.08,.69,y));
-      c=c*(1.29*c+.83)/(c*(1.02*c+.26)+.98);
+      c=mix(vec3(y),c,.83+.12*smoothstep(.23,.82,y));
+      c*=mix(vec3(.77,.95,1.02),vec3(1.08,1.,.91),smoothstep(.045,.57,y));
+      c=c*(1.68*c+.58)/(c*(1.15*c+.25)+1.);
       vec2 edge=vUv-.5;
-      c*=1.-.61*dot(edge,edge);
+      c*=1.-mix(.55,.87,cinema)*dot(edge,edge);
+      float dither=fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711,.00584))))-.5;
+      c+=vec3(.001,.0024,.004)+dither*(.002+.009*sqrt(y));
       gl_FragColor=vec4(c,1.);
       #include <colorspace_fragment>
     }`});
   const quad=new FullScreenQuad(down);
   return {
-    draw(scene:T.Scene,camera:T.PerspectiveCamera,focus:number){
+    draw(scene:T.Scene,camera:T.PerspectiveCamera,focus:number|undefined,lite=false){
       const w=gl.domElement.width,h=gl.domElement.height;
       frame.setSize(w,h);
       plate.setSize(Math.max(1,w>>2),Math.max(1,h>>2));
       pixel.set(1/w,1/h);
       uniforms.clipRange.value.set(camera.near,camera.far);
-      uniforms.focus.value=focus;
+      uniforms.focus.value=focus??0;
+      uniforms.cinema.value=focus===undefined?0:1;
+      uniforms.lite.value=lite?1:0;
       gl.setRenderTarget(frame);
       gl.render(scene,camera);
-      gl.setRenderTarget(plate);
-      quad.material=down;
-      quad.render(gl);
+      if(!lite){
+        gl.setRenderTarget(plate);
+        quad.material=down;
+        quad.render(gl);
+      }
       gl.setRenderTarget(null);
       quad.material=print;
       quad.render(gl);
-    },
-    release(){
-      // The depth and MSAA attachments have no use during the actual sortie.
-      frame.setSize(1,1);plate.setSize(1,1);
     },
     dispose(){
       frame.dispose();plate.dispose();down.dispose();print.dispose();quad.dispose();

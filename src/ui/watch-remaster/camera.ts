@@ -28,8 +28,8 @@ export class CameraRig{
     this.pressure=reduced?.55:Math.max(level,this.pressure-dt*.48);
     const adjust=reduced||brief?1:1-Math.exp(-dt*4.3);
     const h=mode==='overhead'?17.6:mode==='diagonal'?11.8:mode==='close'?4.5+(g.boss?2:0):
-      (g.shift?7:5.8)+6.5*this.pressure;
-    const range=mode==='overhead'?2.1:mode==='close'?5.05:mode==='diagonal'?9.8:7.45;
+      (g.shift?6.1:5.1)+(g.boss?8.4:6.4)*this.pressure;
+    const range=mode==='overhead'?2.1:mode==='close'?5.05:mode==='diagonal'?9.8:g.boss?7.6:6.95;
     const offset=mode==='overhead'?.15:mode==='close'?2.4:mode==='diagonal'?.9:portrait?.85:1.6;
     this.yaw+=((mode==='diagonal'?.62:0)-this.yaw)*adjust;
     this.height+=(h+(portrait?2.4:0)-this.height)*adjust;

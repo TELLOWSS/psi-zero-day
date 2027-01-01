@@ -52,7 +52,7 @@ export function ShiftBrief({trials,crew,log,start,starter,select,classic,menu,si
   const harbor=site==='harbor',data=info(site);
   return <section className="wr-brief ls-intro" data-expedition={!harbor}>
     <small><b>{harbor?s.tag:expedition.campaign+' '+numberOf(site)+'/12'}</b> {data.name}</small>
-    <span className="ls-cinematic-title" aria-hidden="true">SIGNAL<br/>WATCH <em>REMASTER</em></span>
+    <span className="ls-cinematic-title" aria-hidden="true">SIGNAL<br/> WATCH <em>REMASTER</em></span>
     <h1>{harbor?s.title:data.name}</h1>
     {isOuter(site)?<p><b>{data.danger}</b><br/>{data.story}<br/><small>{route.entry}</small></p>:harbor?<p><b>{s.mission}</b><br/>{s.brief}</p>:<p><b>{expedition.plan}</b><br/>{expedition.sites[site].lead}<br/><small>{support.lead} · {support.sites[site][1]}</small></p>}
     {!log.best&&<span className="ls-beginner-tip" data-beginner="true">처음이신가요? 2분 중계전으로 가볍게 시작해 보세요.</span>}

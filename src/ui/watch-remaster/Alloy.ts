@@ -29,6 +29,23 @@ export function finishModels(roots:T.Object3D[],map:T.Texture){
     const m=o.material;
     if(!m.vertexColors||done.has(m))return;
     done.add(m);m.map=map;m.color.setScalar(1.18);
+    if(o.userData.workwear){
+      // Matched ribbing on the ripstop panels. Fade yarns smaller than a pixel.
+      m.onBeforeCompile=shader=>{
+        shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`
+          #include <color_fragment>
+          vec2 thread=vMapUv*vec2(144.,95.);
+          float visibility=1.-smoothstep(.22,.7,max(fwidth(thread.x),fwidth(thread.y)));
+          float weave=sin(thread.x*6.283)*sin(thread.y*6.283);
+          vec2 seam=abs(fract(vMapUv*vec2(18.,12.))-.5);
+          float grid=smoothstep(.4,.48,max(seam.x,seam.y));
+          diffuseColor.rgb*=1.+visibility*(weave*.15-grid*.16);
+        `).replace('#include <opaque_fragment>',`
+          float nap=1.-abs(dot(normal,normalize(vViewPosition)));
+          outgoingLight+=vec3(.036,.052,.063)*nap*nap;
+          #include <opaque_fragment>`);
+      };
+    }
     m.flatShading=false;m.specular.setHex(0x7693ad);m.shininess=59;
   });
 }
@@ -54,7 +71,8 @@ export function reflectEquipment(roots:T.Object3D[],alloy:T.Texture,sky:T.Textur
           vec2 st=tile.xy+tile.zw*(vec2(.5,.49)+bounce.xy*vec2(.45,.31));
           float fresnel=pow(1.-clamp(dot(normal,sight),0.,1.),3.);
           vec3 sheen=texture2D(yard,st).rgb;
-          outgoingLight+=sheen*(.075+.39*fresnel)*specularStrength;
+          outgoingLight+=sheen*(.038+.49*fresnel)*specularStrength;
+          outgoingLight+=vec3(.07,.125,.16)*fresnel*specularStrength;
           #include <opaque_fragment>`);
     };
   });
