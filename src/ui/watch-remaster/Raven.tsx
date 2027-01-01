@@ -1,0 +1,244 @@
+import {useEffect,useRef,useState} from 'react';
+import {ArrowLeft,ArrowRight,ChevronLeft,ChevronRight,LockKeyhole,Pause,Rotate3D,Swords,View,X} from 'lucide-react';
+import c from '../../../content/localization/watch-raven-ko.json';
+import copy from '../../../content/localization/watch-remaster-ko.json';
+import routes from '../../../content/localization/watch-route-ko.json';
+import {RavenRun,readRaven,ravenProgress,bladePower,type RavenSave,type RavenMode} from '../../engine/watch-raven';
+import {missions,isOuter,terrain,type Mission} from '../../engine/watch-route';
+import {localDirection,views,type CameraMode} from './camera';
+import {FrameMeter} from './FrameMeter';
+import {Soundtrack,loadMix} from './score';
+import {openRaven,type RavenAsset} from './RavenAccess';
+import './raven.css';
+
+const saveKey='psi.watch.remaster.raven.v1';
+const locationName=(id:Mission)=>isOuter(id)?routes.outer[id][0]:copy.sites[id][0];
+function load(){
+  try{return readRaven(JSON.parse(localStorage.getItem(saveKey)??'null'))}
+  catch{return readRaven()}
+}
+type Props={close:()=>void;muted:boolean};
+export default function Raven({close,muted}:Props){
+  const modal=useRef<HTMLDialogElement>(null),alive=useRef(false);
+  const [asset,setAsset]=useState<RavenAsset>(),[busy,setBusy]=useState(false),[error,warn]=useState('');
+  const [save,update]=useState(load),[failed,fail]=useState(false);
+  const [site,select]=useState<Mission>('harbor'),[mode,choose]=useState<RavenMode>('survival');
+  const [range,enter]=useState<RavenRun>(),[inspect,show]=useState(false);
+  const runId=useRef(0);
+  const audio=useRef<Soundtrack|null>(null);
+  useEffect(()=>{
+    const dialog=modal.current!;dialog.showModal();alive.current=true;
+    return ()=>{alive.current=false;dialog.close();audio.current?.close();audio.current=null};
+  },[]);
+  useEffect(()=>()=>{if(asset)URL.revokeObjectURL(asset.url)},[asset]);
+  async function unlock(code:string){
+    if(busy)return;
+    setBusy(true);warn('');
+    try{
+      const response=await fetch('/watch-remaster/raven.bin',{credentials:'omit'});
+      if(!response.ok||!crypto.subtle)throw Error();
+      const bytes=await response.arrayBuffer();
+      const result=await openRaven(code,bytes);
+      if(alive.current)setAsset(result);else URL.revokeObjectURL(result.url);
+    }catch(e){if(alive.current)warn(e instanceof DOMException&&e.name==='OperationError'?c.wrong:c.unavailable)}
+    finally{if(alive.current)setBusy(false)}
+  }
+  const {level:lv,max,value:xp,goal}=ravenProgress(save.xp);
+  function record(s:RavenSave){
+    update(s);
+    try{localStorage.setItem(saveKey,JSON.stringify(s));fail(false)}catch{fail(true)}
+  }
+  function start(look:boolean){
+    if(!look&&!muted&&window.AudioContext){
+      try{audio.current??=new Soundtrack(loadMix());audio.current.scene('field',site);audio.current.resume()}catch{/* silent device */}
+    }
+    runId.current++;show(look);enter(new RavenRun(mode,site,Math.floor(Math.random()*1000000),save));
+  }
+  function leave(){audio.current?.mute();enter(undefined)}
+  function lock(){audio.current?.close();audio.current=null;setAsset(undefined);warn('')}
+  return <dialog className="rv" aria-label={c.entry} ref={modal} onCancel={e=>{
+    e.preventDefault();if(range){if(inspect)leave();return}if(asset)lock();else close();
+  }}>
+    {!asset?<div className="rv-gate">
+      <button className="rv-exit" aria-label={c.close} onClick={close}><X/></button>
+      <form onSubmit={e=>{e.preventDefault();const input=e.currentTarget.elements.namedItem('pass') as HTMLInputElement;
+        void unlock(input.value);input.value=''}}>
+        <small>{c.unit}　 /　00</small>
+        <h1><LockKeyhole size={26}/>{c.entry}</h1>
+        <label>{c.access}<input name="pass" type="password" autoComplete="off" required maxLength={96} autoCapitalize="none" spellCheck={false}/></label>
+        {error&&<p role="alert">{error}</p>}
+        <button className="rv-primary" disabled={busy}>{busy?c.verify:c.open}<ArrowRight size={18}/></button>
+        <p>{c.lockTip}</p>
+      </form>
+    </div>:range?<Field key={runId.current} session={range} site={site} asset={asset} inspect={inspect} leave={leave} retry={()=>start(false)} failed={failed} record={record} audio={audio.current}/>:
+    <div className="rv-base">
+      <div className="rv-picture" style={{backgroundImage:'url('+asset.url+')'}}>
+        <button className="rv-lock" onClick={lock}><LockKeyhole size={15}/>{c.lock}</button>
+        <button className="rv-look" onClick={()=>start(true)}><Rotate3D size={18}/>{c.model}</button>
+      </div>
+      <section>
+        <small>{c.dev}　 /　00　·　{c.rank}</small>
+        <h1>{c.code}</h1>
+        <h2>{c.name} <span>{c.career}</span></h2>
+        <div className="rv-line"><b>{c.level}{lv}</b><span>{max?c.max:xp+' / '+goal+' '+c.xp}</span></div>
+        <progress max={goal} value={xp}/>
+        <div className="rv-line"><span>{c.blade}</span><b>{c.power}　{Number(bladePower(lv).toFixed(2))}</b></div>
+        <p>{c.info}</p>
+        <div className="rv-stage">
+          <button aria-label={c.stage+' −'} onClick={()=>select(missions[(missions.indexOf(site)+11)%12]!)}><ChevronLeft/></button>
+          <strong>{String(missions.indexOf(site)+1).padStart(2,'0')}　{locationName(site)}</strong>
+          <button aria-label={c.stage+' +'} onClick={()=>select(missions[(missions.indexOf(site)+1)%12]!)}><ChevronRight/></button>
+        </div>
+        <nav>{(['survival','rush'] as const).map(m=><button key={m} aria-pressed={mode===m} onClick={()=>choose(m)}>
+          {c[m]}<span>{c.record} {save[m]} {m==='rush'?c.boss:c.wave}</span>
+        </button>)}</nav>
+        <p>{mode==='rush'?c.rushTip:c.survivalTip}</p>
+        <button className="rv-primary" onClick={()=>start(false)}><Swords size={19}/>{c.start}<ArrowRight size={18}/></button>
+        <p role="status">{failed?c.unsaved:c.save}</p>
+      </section>
+    </div>}
+  </dialog>;
+}
+
+type Phase='loading'|'run'|'paused'|'result'|'error';
+function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
+  session:RavenRun;site:Mission;asset:RavenAsset;inspect:boolean;leave:()=>void;retry:()=>void;record:(s:RavenSave)=>void;failed:boolean;audio:Soundtrack|null
+}){
+  const canvas=useRef<HTMLCanvasElement>(null);
+  const [phase,change]=useState<Phase>('loading'),current=useRef<Phase>('loading');
+  const [,paint]=useState(0),[meter]=useState(()=>new URLSearchParams(location.search).get('perf')==='1'?new FrameMeter():undefined);
+  const {game:g,blade}=session,trial=g.trial!,perf=meter?.reading;
+  const [input]=useState(()=>({keys:new Set<string>(),id:-1,x:0,y:0,dx:0,dz:0,angle:-.24,mode:'auto' as CameraMode,dash:false,pulse:false,skill:false}));
+  function switchTo(next:Phase){
+    input.id=-1;input.dx=input.dz=0;input.keys.clear();input.dash=input.pulse=input.skill=false;
+    current.current=next;change(next);meter?.pause();
+    if(!inspect){
+      if(next==='run')audio?.resume();else audio?.mute();
+    }
+  }
+  function camera(){input.mode=views[(views.indexOf(input.mode)+1)%views.length]!}
+  useEffect(()=>{
+    const el=canvas.current!,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    let gone=false,raf=0,last=0,draw=0;
+    let view:ReturnType<typeof import('./renderer').createView>|undefined;
+    let face:import('three').Texture|undefined;
+    const pause=()=>{if(!inspect&&current.current==='run')switchTo('paused')};
+    const lost=()=>switchTo('error');
+    function down(e:KeyboardEvent){
+      if(inspect){
+        if(e.code==='ArrowLeft'||e.code==='ArrowRight')input.angle+=e.code==='ArrowLeft'?-.12:.12;
+        return;
+      }
+      if(!['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyQ','Escape','KeyP','KeyC'].includes(e.code))return;
+      e.preventDefault();e.stopPropagation();if(e.repeat)return;
+      if(e.code==='Escape'||e.code==='KeyP'){
+        if(current.current==='paused')switchTo('run');else pause();return;
+      }
+      if(current.current!=='run')return;
+      input.keys.add(e.code);
+      if(e.code==='Space')input.dash=true;
+      if(e.code==='KeyE')input.pulse=true;
+      if(e.code==='KeyQ')input.skill=true;
+      if(e.code==='KeyC')camera();
+    }
+    const up=(e:KeyboardEvent)=>input.keys.delete(e.code);
+    const hide=()=>{if(document.hidden)pause()};
+    const held=(a:string,b:string)=>Number(input.keys.has(a)||input.keys.has(b));
+    function frame(now:number){
+      if(gone||!view)return;
+      const dt=Math.min(.15,(now-last)/1000);last=now;
+      if(current.current==='run'){
+        if(!inspect){
+          meter?.frame(now,el.width,el.height);
+          const before=g.time;
+          const dir=localDirection(input.dx+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),input.dz+held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),view.yaw);
+          if(session.step(dt,{...dir,dash:input.dash,pulse:input.pulse,skill:input.skill}))record(session.save);
+          input.dash=input.pulse=input.skill=false;
+          audio?.tick(g,before);audio?.scene(g.boss?'boss':'field',site);
+          if(g.status!=='active')switchTo('result');
+        }
+        view.render(g,reduced&&inspect?0:now*.001,dt,inspect,4,input.mode,inspect?input.angle:undefined);
+        if(now-draw>65&&!inspect){draw=now;paint(v=>v+1)}
+      }
+      raf=requestAnimationFrame(frame);
+    }
+    async function start(){
+      const [{createView,loadPort},{ravenModel},T]=await Promise.all([import('./renderer'),import('./RavenModel'),import('three')]);
+      if(gone)return;
+      face=await new T.TextureLoader().loadAsync(asset.url);
+      if(gone){face.dispose();return}
+      face.colorSpace=T.SRGBColorSpace;
+      const images=await loadPort(site);
+      if(gone){images.forEach(i=>i.dispose());return}
+      const portrait=face;
+      view=createView(el,images,reduced,terrain(site),'player',site,crew=>ravenModel(crew,asset,portrait));
+      switchTo(document.hidden&&!inspect?'paused':'run');last=performance.now();raf=requestAnimationFrame(frame);
+    }
+    void start().catch(()=>{if(!gone)lost()});
+    window.addEventListener('keydown',down,true);window.addEventListener('keyup',up);
+    window.addEventListener('blur',pause);document.addEventListener('visibilitychange',hide);
+    el.addEventListener('webglcontextlost',lost);
+    return ()=>{
+      gone=true;cancelAnimationFrame(raf);view?.dispose();face?.dispose();
+      window.removeEventListener('keydown',down,true);window.removeEventListener('keyup',up);
+      window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',hide);
+      el.removeEventListener('webglcontextlost',lost);
+    };
+  },[session]);
+  const reset=()=>{input.id=-1;input.dx=input.dz=0};
+  const active=phase==='run';
+  const {level,max,value,goal,remaining}=session.progress;
+  const ready=blade.getReadiness(g);
+  const seconds=session.secondsLeft;
+  const clock=seconds===undefined?'':String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0');
+  const unit=session.mode==='rush'?c.boss:c.wave;
+  return <div className="rv-field" data-phase={phase}>
+    <canvas ref={canvas} onPointerDown={e=>{
+      if(!active||input.id!==-1)return;
+      input.id=e.pointerId;input.x=e.clientX;input.y=e.clientY;e.currentTarget.setPointerCapture(e.pointerId);
+    }} onPointerMove={e=>{
+      if(e.pointerId!==input.id)return;
+      if(inspect){input.angle+=(e.clientX-input.x)*.015;input.x=e.clientX}
+      else{input.dx=(e.clientX-input.x)/45;input.dz=(e.clientY-input.y)/45}
+    }} onPointerUp={e=>{if(e.pointerId===input.id)reset()}} onLostPointerCapture={reset} onPointerCancel={reset}/>
+    {inspect&&active?<><button className="rv-lock" onClick={leave}><ArrowLeft/>{c.back}</button><b className="rv-look">{c.rotate}</b></>:active&&<>
+      <header>
+        <strong>{c.level}{blade.level}　{Math.ceil(g.player.hp)} HP<progress value={g.player.hp} max={g.maxHP}/></strong>
+        <b>{unit} {trial.round}{seconds!==undefined&&<>/12 <time aria-label={c.timeLeft} className={seconds<=30?'rv-urgent':''}>{clock}</time></>}
+          <span className="rv-xp">+{session.gained} {c.xp}{level>blade.level&&<>　{c.next} {c.level}{level}</>}</span>
+        </b>
+        <button aria-label={c.camera} onClick={camera}><View size={19}/></button>
+        <button aria-label={c.pause} onClick={()=>switchTo('paused')}><Pause size={18}/></button>
+      </header>
+      {g.boss&&<progress className="rv-boss" value={g.boss.hp} max={g.bossCapacity}/>}
+      {perf&&<small className="rv-meter">{perf.fps.toFixed(1)} FPS · P95 {perf.p95.toFixed(1)} ms</small>}
+      <aside>{g.time-blade.storm<1?c.skill:g.time-blade.flash<.55?c.draw:g.time-blade.cut<.76?blade.combo+' '+c.combo:''}</aside>
+      {g.time<5&&<div className="rv-hint">{c.tip}<span>{c.guide}</span></div>}
+      <footer>{(['dash','pulse','skill'] as const).map(key=>{
+        const available=key==='dash'?g.dash<=0:key==='pulse'?ready.draw:ready.skill;
+        const energy=key==='pulse'?g.charge:g.skill;
+        const hint=available?c.ready:key==='dash'?g.dash.toFixed(1):energy<100?Math.floor(energy)+'%':ready.target?c.approach:c.waiting;
+        return <button key={key} disabled={!available} onClick={()=>{input[key]=true}}>
+          {key==='pulse'?c.draw:c[key]}<span>{hint}</span>
+        </button>
+      })}</footer>
+    </>}
+    {!active&&<div className="rv-sheet"><section>
+      <small>{c.code}　/　{locationName(site)}</small>
+      <h2>{phase==='result'?c[g.status]:phase==='paused'?c.pause:c[phase]}</h2>
+      {(phase==='result'||phase==='paused')&&<>
+        <div className="rv-report">
+          <strong>{trial.completed} {unit}　·　{g.kills} {c.kills}　·　+{session.gained} {c.xp}</strong>
+          <div className="rv-line"><b>{c.level}{blade.level}{level>blade.level&&<> → {c.level}{level}</>}</b>
+            <span>{max?c.max:c.toNext+' '+remaining+' '+c.xp}</span></div>
+          <progress max={goal} value={value}/>
+          {level>blade.level&&<b>{c.next}　{c.power} {Number(bladePower(level).toFixed(2))}　·　HP +{(level-blade.level)*3}</b>}
+        </div>
+        <p>{failed?c.unsaved:c.save}</p>
+      </>}
+      {phase==='result'&&<button className="rv-primary" onClick={retry}>{c.again}</button>}
+      {phase==='paused'&&<button className="rv-primary" onClick={()=>switchTo('run')}>{c.go}</button>}
+      <button onClick={leave}>{phase==='paused'&&!failed?c.end:c.return}</button>
+    </section></div>}
+  </div>;
+}

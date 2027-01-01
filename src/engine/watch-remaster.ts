@@ -1,3 +1,4 @@
+import type {Blade} from './watch-raven';
 import {Strategy} from './watch-strategy';
 import {Trial,type Dispatch} from './watch-trials';
 import {awaken,bonuses,technique,type Pilot,type Payout} from './watch-career';
@@ -185,7 +186,7 @@ export class WestGate {
     if(a.site==='plant')this.harm(7);
     if(a.site==='demolition')p.z=bound(p.z-force*4*a.dir,dock.z);
   }
-  constructor(site:Site='harbor',seed=1,records:Records={},loadout:Loadout=defaultLoadout,book:Legacy=readLegacy(),finale=false,readonly shift?:Shift,readonly mission:Mission=site, readonly pilot:Pilot={xp:0,tier:0},dispatch?:Dispatch){
+  constructor(site:Site='harbor',seed=1,records:Records={},loadout:Loadout=defaultLoadout,book:Legacy=readLegacy(),finale=false,readonly shift?:Shift,readonly mission:Mission=site, readonly pilot:Pilot={xp:0,tier:0},dispatch?:Dispatch,readonly blade?:Blade){
     this.book=book;this.finale=finale&&finaleOpen(book,records);
     this.partSide=seed%2?1:-1;
     this.beacon={x:(seed%2?1:-1)*8,z:seed%3?7:-7};
@@ -201,9 +202,9 @@ export class WestGate {
     this.moduleCooldown=boost.cooldown;
     if(pilot.set==='shield')this.guard=1;
     this.skill+=boost.focus;
-    this.player.hp=this.maxHP=start.health+boost.hp+(this.operator==='kang_taesik'?30:0);
+    this.player.hp=this.maxHP=start.health+boost.hp+(blade?(blade.level-1)*3:0)+(this.operator==='kang_taesik'?30:0);
     this.charge=Math.min(100,start.charge+boost.pulse);
-    if(this.trial?.seal)this.charge=100;
+    if(this.trial?.seal||blade)this.charge=100;
     this.heavyHP=Math.round((bossHp+this.index*14)*this.rules.boss);
     this.spawn*=this.rules.interval;
     const mirror=this.index>0&&seed%2?-1:1;
@@ -610,7 +611,7 @@ export class WestGate {
     this.backup-=dt;
     this.skill=Math.min(100,this.skill+dt*1.4);
     if(edges&&input.call)this.strategy.call(this);
-    if(edges&&input.skill)this.useSkill();
+    if(!this.blade&&edges&&input.skill)this.useSkill();
     if(edges&&input.repair)this.shift?.repair(this);
     this.weak=Math.max(0,this.weak-dt);
     this.effects=this.effects.filter(e=>this.time-e.time<1);
@@ -648,7 +649,7 @@ export class WestGate {
     if(this.objective==='relay')this.relay(dt);
     const cap=this.shift?.ranks.capacitor??0;
     this.charge=Math.min(100,this.charge+dt*(this.trial?.contract==='whiteout'?.6:1)*(this.loot.includes('capacitor')?7:4+cap*2));
-    const pulse=edges&&input.pulse&&this.charge>=100;
+    const pulse=!this.blade&&edges&&input.pulse&&this.charge>=100;
     if(pulse){
       this.cue('pulse',p);this.charge=0;
       this.shift?.sorties.fire(this);this.strategy.onPulse(this);
@@ -685,7 +686,8 @@ export class WestGate {
       this.crossfire(dt);
       this.shift.tick(this,dt);
       applyExpeditionSupport(this,evadeStarted);
-    }else this.standardCombat(dt,p,protectedBoss);
+    }else if(this.blade)this.blade.tick(this,evadeStarted,!!(edges&&input.skill),edges&&input.pulse);
+    else this.standardCombat(dt,p,protectedBoss);
     if(!this.trial){
       const waiting=!!this.operation.pad;
       this.operation.tick(this,dt);

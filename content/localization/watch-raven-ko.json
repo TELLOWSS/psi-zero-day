@@ -1,0 +1,15 @@
+{
+  "title":"레이븐","name":"서이설","code":"RAVEN","unit":"PSI   /   BLACK DIVISION","career":"기밀 특수대응반  ·  26세",
+  "dev":"개발 전용","entry":"기밀 대기실","access":"접속 비밀번호","open":"인증하고 입장","verify":"인증 중…","wrong":"비밀번호를 다시 확인해 주세요.",
+  "unavailable":"대원 데이터를 불러오지 못했습니다. 연결과 보안 접속을 확인해 주세요.","error":"3D 화면을 시작하지 못했습니다. 브라우저의 하드웨어 가속을 확인해 주세요.",
+  "lock":"잠금","back":"돌아가기","close":"닫기","profile":"대원 정보","model":"3D 전신 보기","rotate":"드래그하여 회전","stage":"출동 현장",
+  "start":"출동","loading":"전장 준비 중…","again":"다시 출동","pause":"일시 정지","go":"계속하기","end":"저장 후 복귀","return":"대기실 복귀",
+  "survival":"무한 생존","rush":"보스 연전","wave":"웨이브","boss":"지휘기","record":"최고","power":"검 공격력","level":"Lv.","max":"최고 레벨",
+  "tip":"적에게 접근하면 자동 5연격 · 드래그로 이동","guide":"이동 WASD · 회피 Space · 발도 E · 흑월만개 Q",
+  "survivalTip":"5웨이브마다 지휘기 출현 · 돌파 시 자동 회복","rushTip":"9분 안에 지휘기 12기 연속 격파",
+  "save":"격파 즉시 이 기기에 별도 저장 · 레벨 효과는 다음 출동부터 적용","unsaved":"기기 저장 실패 · 이 대기실에서만 성장 유지",
+  "skill":"흑월만개","draw":"발도","dash":"회피","combo":"연격","kills":"격파","active":"훈련 중","clear":"작전 성공","down":"전투 종료","timeout":"시간 종료",
+  "camera":"시점 변경","rank":"MYTHIC","ready":"준비","blade":"초고주파 장검","info":"레벨마다 공격력 +0.45 · 체력 +3 · 공격 간격 감소",
+  "approach":"접근 필요","waiting":"적 대기","next":"다음 출동","toNext":"다음 레벨까지","timeLeft":"남은 시간",
+  "lockTip":"시그널워치 리마스터  /  비공개 개발실","standby":"훈련 대기","xp":"XP","play":"작전 선택"
+}

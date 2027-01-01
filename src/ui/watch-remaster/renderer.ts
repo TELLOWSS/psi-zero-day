@@ -50,7 +50,7 @@ function radial(){
   return tex;
 }
 
-export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean,site:Site,operator:Operator,mission:Mission=site){
+export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:boolean,site:Site,operator:Operator,mission:Mission=site,guest?:(crew:T.Group)=>ReturnType<typeof import('./RavenModel').ravenModel>){
   const district=isOuter(mission)?mission:undefined;
   const compact=canvas.clientWidth<860||matchMedia('(pointer: coarse)').matches;
   const harbor=mission==='harbor';
@@ -82,7 +82,8 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   const dock=quay(scene,images[0]!,images[1]!,compact,site,district);
   const shafts=harbor&&quality!=='smooth'?berthMist(scene):undefined;
   const crew=new T.Group();scene.add(crew);
-  const suit=officer(crew,operator,images[0],dock.contacts),worker=officer(crew),halo=radial();
+  const special=guest?.(crew);
+  const suit=special?undefined:officer(crew,operator,images[0],dock.contacts),worker=special?undefined:officer(crew),halo=radial();
   const consoleUnit=new T.Group(),cabinet=new Parts();
   cabinet.box(0,.56,0,.72,1.12,.64,0xe09112);
   cabinet.box(0,1.18,0,.79,.3,.67,0x223248);
@@ -263,8 +264,8 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         keyLight.intensity=portrait.clear?2.27:1.06;
         rim.position.set(-.8,1.68,4.63);rim.intensity=portrait.clear?6:3;
         dock.update(t,0,5,0,water,!low);
-        suit(g,t,dt,true,undefined,undefined,Infinity,reduced,portrait);
-        worker(g,t,dt,true,g.worker,undefined,Infinity,reduced,portrait);
+        suit?.(g,t,dt,true,undefined,undefined,Infinity,reduced,portrait);
+        worker?.(g,t,dt,true,g.worker,undefined,Infinity,reduced,portrait);
         feet.position.set(0,.016,5);cast.position.set(-.19,.013,5.45);
         draw(portraitShot(camera,u));
       }
@@ -296,7 +297,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
     if(examining){
-      camera.position.set(p.x,1.35,p.z+(portrait?3.28:3.46));
+      camera.position.set(p.x,1.35,p.z+(special?(portrait?2.67:3.2):portrait?3.28:3.46));
       camera.lookAt(p.x,1.03,p.z);
     }else{
       camera.position.set(p.x+T.MathUtils.lerp(sin*rigView.distance,shot?.x??(portrait?1.35:1.75+sway*.46),intro)+shake*Math.sin(t*139),
@@ -310,8 +311,9 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     renderStrategy(g,t,dt,brief||closeup);
     updateCombat(g,wind,low,reveal);
     const injury=g.effects.find(e=>e.kind==='hit');
-    suit(g,reduced&&brief?0:t,dt,brief,undefined,inspect,injury?g.time-injury.time:Infinity,reduced,undefined,mode==='close'&&!low);
-    worker(g,t,dt,brief,g.worker,undefined,Infinity,reduced);
+    suit?.(g,reduced&&brief?0:t,dt,brief,undefined,inspect,injury?g.time-injury.time:Infinity,reduced,undefined,mode==='close'&&!low);
+    special?.(g,t,dt,brief,inspect,reduced);
+    worker?.(g,t,dt,brief,g.worker,undefined,Infinity,reduced);
     if(dock.contacts&&(reduced||quality==='smooth'||scale<=.8)){
       for(const contact of dock.contacts)contact.ripple.w=0;
     }
@@ -345,6 +347,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     buddy.scale.setScalar(.61-.124*intro);
     buddy.rotation.set(.084,reduced&&brief?0:t*.4,.09*Math.sin(t*3.7));
     crew.visible=buddy.visible=friendGlow.visible=feet.visible=cast.visible=!closeup;
+    if(special)buddy.visible=friendGlow.visible=false;
     friendGlow.position.copy(buddy.position);
     friendGlow.material.opacity=brief?.37:.79;
     let index=0;
