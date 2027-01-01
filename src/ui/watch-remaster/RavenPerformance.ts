@@ -47,7 +47,7 @@ export function rehearsal(age:number){
 // Yaw, elevation, shoulder extension and trunk twist share the same contact
 // instant. 1–5 are the combo, 6 is the draw, 7 the crescent, 8 the ultimate.
 export function stroke(move:number,u:number){
-  const k=ease(u,.14,.71),s=2*k-1;
+  const k=move===9?ease(u,.31,.75):ease(u,.095,.63),s=2*k-1;
   const weight=ease(u,0,.16)*(1-ease(u,.71,1));
   const drive=ease(u,.12,.41)*(1-ease(u,.48,.94));
   let yaw=0,pitch=0,twist=0,raise=0;
@@ -59,6 +59,11 @@ export function stroke(move:number,u:number){
     case 5:yaw=.43*s;pitch=1.48-2.14*k;twist=.68*s;raise=.92*(1-k);break;
     case 6:yaw=1.87*s;pitch=.12+.31*s;twist=.83*s;break;
     case 7:yaw=-1.84*s;pitch=.21-.36*s;twist=-.75*s;break;
+    case 10:{
+      const split=ease(u,.04,.36)-ease(u,.49,.84),side=2*split-1;
+      yaw=side*1.56;pitch=.18-.61*side;twist=.81*side;raise=.17+.53*split;break;
+    }
+    case 9:yaw=1.76*s;pitch=.27-.76*s;twist=.98*s;raise=.62*(1-k);break;
     case 8:yaw=1.77*s;pitch=.45*Math.cos(k*6.28)+.32;twist=.77*s;raise=.66*(1-k);break;
   }
   const r=Math.cos(pitch);

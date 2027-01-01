@@ -1,4 +1,4 @@
-import type {Blade} from './watch-raven';
+import type {Blade,SwordInput} from './watch-raven';
 import {Strategy} from './watch-strategy';
 import {Trial,type Dispatch} from './watch-trials';
 import {awaken,bonuses,technique,type Pilot,type Payout} from './watch-career';
@@ -14,7 +14,7 @@ import {bossPattern,capacity,maxWarnings,sortie,type Pattern,type Role} from './
 import {challenge,defaultLoadout,finalEvolution,type Loadout,draft,evolution,mastery,patterns,sites,type Gear,type Site,type Records} from './watch-campaign';
 /** All distances in metres, time in seconds. The original campaign owns no part of this run. */
 export interface Point {x:number; z:number}
-export interface Command extends Point {dash:boolean; pulse:boolean;skill?:boolean;repair?:boolean;call?:boolean}
+export interface Command extends Point {sword?:SwordInput;dash:boolean; pulse:boolean;skill?:boolean;repair?:boolean;call?:boolean}
 export interface Flyer extends Point {id:number; heavy:boolean; hp:number; cooldown:number; hit:number;
   special?:Special;relayGuard?:boolean; role?:Role; aim?:Point; windup?:number; frozen?:number
 }
@@ -688,7 +688,7 @@ export class WestGate {
       this.crossfire(dt);
       this.shift.tick(this,dt);
       applyExpeditionSupport(this,evadeStarted);
-    }else if(this.blade)this.blade.tick(this,evadeStarted,!!(edges&&input.skill),edges&&input.pulse);
+    }else if(this.blade)this.blade.tick(this,evadeStarted,!!(edges&&input.skill),edges&&input.pulse,input.sword,edges);
     else this.standardCombat(dt,p,protectedBoss);
     if(!this.trial){
       const waiting=!!this.operation.pad;

@@ -1,7 +1,7 @@
 import * as T from 'three';
 
 type Profile=[number,number,number,number];
-type Tailoring={joint:T.Bone;parent:T.Bone;next?:T.Bone;rows:Profile[];dye:number};
+type Tailoring={joint:T.Bone;parent:T.Bone;next?:T.Bone;rows:Profile[];dye:number;smooth?:boolean};
 export function joint(parent:T.Object3D,name:string,x=0,y=0,z=0){
   const bone=new T.Bone();
   bone.name=name;bone.position.set(x,y,z);parent.add(bone);
@@ -20,7 +20,7 @@ export function bindUniform(root:T.Group,panels:Tailoring[],detailed:boolean){
   const base=new T.MeshStandardMaterial({roughness:.9,vertexColors:true});
   const vertex:number[]=[],uv:number[]=[],color:number[]=[],index:number[]=[],ids:number[]=[],weights:number[]=[];
   const coarse:number[]=[],starts:Record<string,number>={};
-  for(const {joint,parent,next,rows,dye} of panels){
+  for(const {joint,parent,next,rows,dye,smooth} of panels){
     starts[joint.name]=vertex.length/3;
     const rest=new T.Matrix4().multiplyMatrices(toRoot,joint.matrixWorld);
     const point=new T.Vector3(),paint=new T.Color(dye);
@@ -40,7 +40,7 @@ export function bindUniform(root:T.Group,panels:Tailoring[],detailed:boolean){
       for(let l=0;l<=rings;l++){
         const t=l*Math.PI*2/rings,ax=Math.sin(t),az=Math.cos(t);
         const ridge=Math.sin(93*y+2.9*ax+1.2*Math.sin(3*t+17*y));
-        const fold=1+.031*Math.cos(5*t+6*y)+.022*Math.sin(8*t-9*y)+(.024+.068*bunch)*ridge;
+        const fold=smooth?1:1+.031*Math.cos(5*t+6*y)+.022*Math.sin(8*t-9*y)+(.024+.068*bunch)*ridge;
         point.set(w*ax*fold,y,center+depth*az*fold).applyMatrix4(rest);
         vertex.push(point.x,point.y,point.z);
         uv.push(l/rings,(y-first)/(last-first));

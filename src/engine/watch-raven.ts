@@ -1,4 +1,4 @@
-import {WestGate,type Command,type Flyer} from './watch-remaster';
+import {WestGate,dock,type Command,type Flyer} from './watch-remaster';
 import {terrain,type Mission} from './watch-route';
 
 export type RavenMode='rush'|'survival'|'duel';
@@ -29,8 +29,40 @@ export function ravenProgress(xp:number){
   const goal=threshold(level+1)-threshold(level);
   return {level,max,goal,value:max?goal:xp-threshold(level),remaining:max?0:threshold(level+1)-xp};
 }
+export type BladeMode='semi'|'manual'|'auto';
+const rushReach=6.4,rushCooldown=4.5;
+export interface SwordInput {
+  mode?:BladeMode; rush?:boolean;
+  tap?:boolean; held?:boolean; charging?:boolean; release?:boolean;
+  aim?:number;
+}
+export const fullCharge=.58;
+type Swing={rush?:1|2;at:number;heavy:boolean;charge:number;perfect:boolean};
 export class Blade {
+  private pending?:Swing;
+  private queuedUntil=-Infinity;
+  private queuedPerfect=false;
+  private chargingAt?:number;
+  private charged?:{power:number;aim?:number;expires:number};
+  private chain=false;
+  private approach=0;
+  private advanced=0;
+  rushAt=-Infinity;
+  rushRemaining(t:number){return Math.max(0,this.rushAt+rushCooldown-t)}
+  intent=0;
+  heavyAt=-Infinity;
+  contact=-Infinity;
+  impact={x:0,z:0,damage:0,heavy:false,perfect:false,blocked:false};
+  get winding(){return this.chargingAt!==undefined}
+  power(t:number){return this.chargingAt===undefined?0:Math.min(1,(t-this.chargingAt)/fullCharge)}
+  get queued(){return this.queuedUntil>0}
+  timing(t:number){return this.combo>0&&this.combo<5&&this.contact>=this.cut&&t>=this.cut+.55*(this.next-this.cut)&&t<=this.next+.085}
+  clearInput(){
+    this.chain=false;
+    this.chargingAt=undefined;this.charged=undefined;this.queuedUntil=-Infinity;
+  }
   combo=0;
+  strokeIndex=0;
   facing=0;
   cut=-Infinity;
   flash=-Infinity;
@@ -105,9 +137,9 @@ export class Blade {
     let nearest=Infinity;
     for(const d of g.drones)if(d.hp>0)nearest=Math.min(nearest,Math.hypot(d.x-g.player.x,d.z-g.player.z));
     const target=Number.isFinite(nearest);
-    return {target,draw:(g.charge>=100||this.followUntil>g.time)&&nearest<=drawReach,skill:g.skill>=100&&target};
+    return {target,rush:nearest<=rushReach&&!this.rushRemaining(g.time),draw:(g.charge>=100||this.followUntil>g.time)&&nearest<=drawReach,skill:g.skill>=100&&target};
   }
-  tick(g:WestGate,dash:boolean,skill:boolean,draw:boolean){
+  tick(g:WestGate,dash:boolean,skill:boolean,draw:boolean,sword?:SwordInput,edge=true){
     const t=g.time,p=g.player;
     if(this.duel&&!this.spawned&&g.boss){
       this.spawned=true;
@@ -120,15 +152,79 @@ export class Blade {
     }
     const targets=g.drones.filter(d=>d.hp>0).map(d=>({d,r:Math.hypot(d.x-p.x,d.z-p.z)})).sort((a,b)=>a.r-b.r);
     const closest=targets[0];
-    if(!closest)return;
-    const ultimate=skill&&g.skill>=100;
+    const ultimate=skill&&g.skill>=100&&!!closest;
     const link=this.followUntil>t;
-    const lunge=!ultimate&&draw&&(g.charge>=100||link)&&closest.r<=drawReach;
+    const lunge=!ultimate&&draw&&(g.charge>=100||link)&&!!closest&&closest.r<=drawReach;
     const follow=lunge&&link,active=this.awake(t)>0;
     const speed=Math.max(.21,.36-this.level*.004);
-    const cross=dash&&closest.r<4.6;
-    if(!ultimate&&!lunge&&!cross&&(t<this.next||closest.r>range+(closest.d.heavy?1.1:0)))return;
-    const aim=Math.atan2(closest.d.x-p.x,closest.d.z-p.z);
+    const cross=dash&&!!closest&&closest.r<4.6;
+    const targetAim=closest?Math.atan2(closest.d.x-p.x,closest.d.z-p.z):p.yaw;
+    let swing:Swing|undefined;
+    if(edge&&sword?.rush&&!dash&&!ultimate&&!lunge&&closest&&closest.r<=rushReach&&!this.rushRemaining(t)){
+      // Two distinct contact windows. Close the distance over the first
+      // windup, then allow the player to steer or dodge out of the return cut.
+      this.clearInput();
+      this.rushAt=this.cut=t;this.next=t+.48;this.facing=targetAim;
+      this.advanced=0;this.approach=Math.max(0,closest.r-1.32);this.combo=0;
+      this.pending={rush:1,at:t+.1,heavy:false,charge:0,perfect:false};
+      this.chain=sword.mode==='semi';
+      g.immune=Math.max(.17,g.immune);g.cue('dash',p);
+      return;
+    }
+    if(dash||ultimate||lunge){
+      this.clearInput();
+      if(this.pending){this.pending=undefined;this.cut=-Infinity;this.next=t;this.combo=0}
+      if(!cross&&!ultimate&&!lunge)return;
+    }else if(sword||this.pending){
+      // One input edge per frame, even when the engine substeps. Hold repeats
+      // without a timing bonus. Charge can start during the recovery of a cut.
+      if(edge&&sword){
+        this.intent=sword.aim??targetAim;
+        if(sword.charging&&!this.winding){
+          this.chain=false;this.chargingAt=t;this.queuedUntil=-Infinity;
+        }
+        if(sword.release){
+          this.charged={power:this.power(t),aim:sword.aim,expires:Math.max(t,this.next)+.21};
+          this.chargingAt=undefined;
+        }else if(!sword.charging)this.chargingAt=undefined;
+        if(sword.tap&&!this.winding){
+          this.queuedUntil=t+.2;this.queuedPerfect=this.timing(t);
+        }
+      }
+      if(this.queuedUntil<t)this.queuedUntil=-Infinity;
+      if(this.charged&&this.charged.expires<t)this.charged=undefined;
+      if(this.pending){
+        if(this.pending.rush===1){
+          const offset=this.approach*Math.min(1,(t-this.rushAt)*10);
+          const step=offset-this.advanced;
+          this.advanced=offset;
+          p.x=Math.max(-dock.x,Math.min(dock.x,p.x+Math.sin(this.facing)*step));
+          p.z=Math.max(-dock.z,Math.min(dock.z,p.z+Math.cos(this.facing)*step));
+        }
+        if(t<this.pending.at)return;
+        swing=this.pending;
+        this.pending=swing.rush===1?{...swing,at:this.rushAt+.32,rush:2}:undefined;
+      }else{
+        if(!sword||t<this.next||this.winding)return;
+        const heavy=this.charged;
+        const inReach=closest&&closest.r<=range+(closest.d.heavy?1.1:0);
+        if(!inReach||sword.mode!=='semi')this.chain=false;
+        if(!heavy&&!this.queued&&!sword.held&&!this.chain&&!(inReach&&sword.mode==='auto'))return;
+        this.combo=heavy?0:t-this.cut>.94?1:this.combo%5+1;
+        this.strokeIndex=this.combo;
+        this.facing=heavy?.aim??targetAim;
+        this.cut=t;
+        if(heavy)this.heavyAt=t;
+        const duration=heavy?.54:speed;
+        this.next=t+duration;
+        this.pending={at:t+duration*(heavy?.45:.36),heavy:!!heavy,charge:heavy?.power??0,perfect:!heavy&&this.queued&&this.queuedPerfect};
+        this.clearInput();
+        this.chain=!heavy&&sword.mode==='semi'&&this.combo<5;
+        return;
+      }
+    }else if(!closest||t<this.next||closest.r>range+(closest.d.heavy?1.1:0))return;
+    if(!closest){if(swing)this.combo=0;this.chain=false;return}
+    const aim=swing?this.facing:targetAim;
     this.facing=aim;
     if(ultimate){
       this.storm=t;g.skill=0;g.strikes=[];g.immune=Math.max(g.immune,1.2);
@@ -139,32 +235,47 @@ export class Blade {
       const dist=Math.max(0,closest.r-1.25);
       p.x+=Math.sin(aim)*dist;p.z+=Math.cos(aim)*dist;
     }
-    this.combo=follow?0:t-this.cut>.94?1:this.combo%5+1;
+    if(!swing)this.combo=follow?0:t-this.cut>.94?1:this.combo%5+1;
     if(follow){this.crescent=t;this.followUntil=-Infinity}
-    this.cut=t;this.next=t+(ultimate?.85:lunge?.42:speed);
+    if(!swing){this.strokeIndex=this.combo;this.cut=t;this.next=t+(ultimate?.85:lunge?.42:speed)}
     const finisher=this.combo===5;
-    if(finisher&&!ultimate)this.followUntil=t+drawWindow;
-    this.gain(t,follow?22:finisher?16:ultimate?10:5);
+    const power=swing?.charge??0,heavy=!!swing?.heavy,perfect=!!swing?.perfect;
+    let landed=false;
+    const reach=cross?4.6:range+(heavy?.6+power*.88:0);
     for(const {d,r} of targets){
       const offset=Math.atan2(d.x-p.x,d.z-p.z)-aim;
       if(!ultimate){
         if(lunge){if(d!==closest.d&&Math.hypot(d.x-p.x,d.z-p.z)>(follow?4.8:range))continue}
-        else if(r>(cross?4.6:range+(d.heavy?1.1:0))||(!finisher&&!cross&&Math.cos(offset)<.2))continue;
+        else if(r>reach+(d.heavy&&!cross?1.1:0)||(!finisher&&!cross&&Math.cos(offset)<(heavy?-.14:.2)))continue;
       }
       const base=bladePower(this.level);
-      const damage=ultimate?34+this.level*1.65:follow?base*(4.6+this.form*.4):lunge?base*3.4:base*(cross||finisher?2:1);
-      if(this.shield&&(follow||active&&ultimate)){
+      const damage=swing?.rush?base*(swing.rush===1?1.7:2.8):ultimate?34+this.level*1.65:follow?base*(4.6+this.form*.4):lunge?base*3.4:heavy?base*(1.55+4.1*power):base*(cross||finisher?2:1)*(perfect?1.55:1);
+      if(this.shield&&(follow||active&&ultimate||heavy&&power>=1)){
         this.shield=false;g.weak=2.4;g.cue('break',d);
       }
+      const blocked=this.shield,hp=d.hp;
       d.hp-=damage*(g.weak&&d.heavy?1.25:1)*(active?1.65:1)*(this.shield?.12:1);
       if(this.duel&&this.phase<3&&d.hp<=g.bossCapacity*(3-this.phase)/3){
         d.hp=g.bossCapacity*(3-this.phase)/3;
         this.phase++;this.shield=true;g.weak=0;g.cue('guard',d);
       }
+      if(!landed){
+        this.contact=t;
+        this.impact={x:d.x,z:d.z,damage:Math.max(1,Math.round(hp-Math.max(0,d.hp))),heavy:heavy||finisher||ultimate||follow||swing?.rush===2,perfect,blocked};
+      }
+      landed=true;
+      if(!d.heavy&&heavy){
+        d.x=Math.max(-dock.x,Math.min(dock.x,d.x+Math.sin(aim)*(1+power)));
+        d.z=Math.max(-dock.z,Math.min(dock.z,d.z+Math.cos(aim)*(1+power)));
+        d.frozen=Math.max(d.frozen??0,.16+power*.27);
+      }
       d.hit=.17;
       if(ultimate||finisher||lunge)g.cue('burst',d);
       if(!this.duel&&d.heavy&&!g.broken&&--g.part<=0){g.broken=true;g.weak=2.4;g.cue('break',d)}
     }
+    if(!landed){this.combo=0;this.chain=false;return}
+    if(finisher&&!ultimate)this.followUntil=t+drawWindow;
+    this.gain(t,follow?22:finisher?16:ultimate?10:perfect?11:heavy?8+Math.floor(power*7):5);
     if(!ultimate)g.skill=Math.min(100,g.skill+6+(finisher?9:0));
     if(!lunge)g.charge=Math.min(100,g.charge+6);
   }

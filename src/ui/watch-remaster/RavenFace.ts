@@ -12,7 +12,7 @@ export function sculpt(head:T.Object3D,texture:T.Texture){
   for(let j=0;j<=m;j++)for(let i=0;i<=n;i++){
     const u=i/n-.5,h=2*j/m-1,t=2*Math.PI*u-.588*Math.sin(2*Math.PI*u);
     const c=Math.cos(t),front=Math.max(0,c)**2,r=Math.sqrt(Math.max(0,1-h*h));
-    const x=.105*r*Math.sin(t)*(.772+.228*smooth(h,-.98,-.19)),a=Math.abs(x);
+    const x=.105*r*Math.sin(t)*(.732+.268*smooth(h,-.98,-.24)),a=Math.abs(x);
     const px=474+x*1060+h*4,py=203-134*h+41*x;
     const dx=px-(x<0?433:520),dy=py-(x<0?197:202)+(x<0?-1:1)*dx*.14;
     const orbit=gauss(dx,27),lip=gauss(x,.027),nose=gauss(x,.014);
@@ -54,10 +54,15 @@ export function sculpt(head:T.Object3D,texture:T.Texture){
       vec2 p=vec2(vMapUv.x,1.-vMapUv.y)*vec2(1024.,1536.);
       vec2 d=p-(p.x<475.?vec2(433.,197.):vec2(520.,202.));
       float eye=length(d*vec2(1.,1.33));
+      float glint=1.-smoothstep(.32,1.45,length(d+vec2(2.3,2.1)));
+      float margin=smoothstep(5.7,8.4,eye)*(1.-smoothstep(8.5,10.5,eye));
+      float lid=exp(-pow(abs(d.y+.12*abs(d.x)+5.)*.43,2.))*(1.-smoothstep(14.,25.,abs(d.x)));
+      diffuseColor.rgb*=1.-.38*margin-.4*lid;
+      totalEmissiveRadiance+=vec3(.77,.85,1.)*glint+vec3(.088,.027,.009)*exp(-.074*eye);
       float line=abs(p.y-290.5+.0016*pow(abs(p.x-471.),2.));
       float gap=(1.-smoothstep(.3,1.5,line))*(1.-smoothstep(10.,28.,abs(p.x-471.)));
       diffuseColor.rgb*=1.-.91*lipGap*gap;
-      totalEmissiveRadiance+=diffuseColor.rgb*.77+iris*vec3(.22,.87,1.)*
+      totalEmissiveRadiance+=diffuseColor.rgb*.63+iris*vec3(.22,.87,1.)*
         (1.7*(1.-smoothstep(4.,10.,eye))+.34*exp(-eye*.071));
     `);
   };
