@@ -240,3 +240,9 @@ dialog.wr .wr-controls button:disabled:not([data-on=true]){
 @media(max-height:520px) and (orientation:landscape){
   .wr .wr-perf {bottom:max(74px,calc(env(safe-area-inset-bottom) + 66px))}
 }
+dialog.wr header button.wr-raven-event{
+  padding:0 10px;gap:6px;border:1px solid #ff8caaad;color:#fff8fa;
+  background:linear-gradient(105deg,#45162cef,#121725f5);font-size:14px;white-space:nowrap
+}
+.wr-raven-event span{font-size:11px;letter-spacing:.03em;color:#ffb4ca}
+@media(max-width:375px){dialog.wr header button.wr-raven-event{gap:4px;padding:0 6px;font-size:12px}.wr-raven-event svg{display:none}}

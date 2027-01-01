@@ -14,11 +14,11 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
     });
     geometry.setAttribute('pattern',new T.BufferAttribute(ids,1));
   }
-  const tier={value:0};
+  const tier={value:0},heat={value:0};
   material.userData.finished=true;
   material.customProgramCacheKey=()=>limbs?'raven-limbs':'raven-bodice';
   material.onBeforeCompile=shader=>{
-    shader.uniforms.ravenTier=tier;
+    shader.uniforms.ravenTier=tier;shader.uniforms.ravenHeat=heat;
     shader.vertexShader=(limbs?'attribute float pattern;':'')+'varying vec3 cutCoord;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\ncutCoord='+(limbs?'vec3(uv,pattern)':'position')+';');
     const pattern=limbs?`
@@ -37,7 +37,7 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
       float side=min(.095-abs(y-.212),x-.083-.41*abs(y-.2));
       float seam=max(side,max(bodice,shoulder));
     `;
-    shader.fragmentShader='uniform float ravenTier; varying vec3 cutCoord;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader='uniform float ravenTier,ravenHeat; varying vec3 cutCoord;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       ${pattern}
       float edgeWidth=max(.0015,fwidth(seam)*.65);
@@ -52,6 +52,9 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
         diffuseColor.rgb=mix(diffuseColor.rgb,trim,border*.81);
       }
       diffuseColor.rgb=mix(diffuseColor.rgb,trim,piping);
+      vec2 weave=cutCoord.xy*vec2(1330.,1770.);
+      diffuseColor.rgb*=1.+.13*sin(weave.x)*sin(weave.y)*(1.-smoothstep(1.,4.,length(fwidth(weave))));
+      totalEmissiveRadiance+=ravenHeat*vec3(.14,.65,1.)*(piping+.53*border)*(1.-skin);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.372,.279),skin);
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
@@ -61,5 +64,5 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
       metalnessFactor*=1.-skin;
     `);
   };
-  return (form:number)=>{tier.value=form};
+  return (form:number,power=0)=>{tier.value=form;heat.value=power};
 }

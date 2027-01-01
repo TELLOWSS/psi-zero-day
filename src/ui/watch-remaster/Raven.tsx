@@ -1,3 +1,5 @@
+import {eventPack} from './RavenEvent';
+import {Film,type Reel} from './RavenPerformance';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,ArrowRight,ChevronLeft,ChevronRight,LockKeyhole,Pause,Rotate3D,Swords,View,X} from 'lucide-react';
 import c from '../../../content/localization/watch-raven-ko.json';
@@ -8,7 +10,7 @@ import {missions,isOuter,terrain,type Mission} from '../../engine/watch-route';
 import {localDirection,views,type CameraMode} from './camera';
 import {FrameMeter} from './FrameMeter';
 import {Soundtrack,loadMix} from './score';
-import {openRaven,type RavenAsset} from './RavenAccess';
+import {openRaven,readCostume,type RavenAsset} from './RavenAccess';
 import './raven.css';
 
 const saveKey='psi.watch.remaster.raven.v1';
@@ -31,6 +33,19 @@ export default function Raven({close,muted}:Props){
     return ()=>{alive.current=false;dialog.close();audio.current?.close();audio.current=null};
   },[]);
   useEffect(()=>()=>{if(asset)URL.revokeObjectURL(asset.url)},[asset]);
+  const [attempt,retryLoad]=useState(0);
+  useEffect(()=>{
+    if(!eventPack)return;
+    const controller=new AbortController();
+    const {signal}=controller;
+    warn('');
+    void fetch(eventPack,{credentials:'omit',cache:'no-store',signal}).then(async response=>{
+      if(!response.ok)throw Error();
+      const bytes=await response.arrayBuffer();
+      if(!signal.aborted)setAsset(readCostume(bytes));
+    }).catch(()=>{if(!signal.aborted)warn(c.unavailable)});
+    return ()=>controller.abort();
+  },[attempt]);
   async function unlock(code:string){
     if(busy)return;
     setBusy(true);warn('');
@@ -55,11 +70,16 @@ export default function Raven({close,muted}:Props){
     runId.current++;show(look);enter(new RavenRun(mode,site,Math.floor(Math.random()*1000000),save));
   }
   function leave(){audio.current?.mute();enter(undefined)}
-  function lock(){audio.current?.close();audio.current=null;setAsset(undefined);warn('')}
-  return <dialog className="rv" aria-label={c.entry} ref={modal} onCancel={e=>{
+  function lock(){if(eventPack){close();return}audio.current?.close();audio.current=null;setAsset(undefined);warn('')}
+  return <dialog className="rv" aria-label={eventPack?c.title:c.entry} ref={modal} onCancel={e=>{
     e.preventDefault();if(range){if(inspect)leave();return}if(asset)lock();else close();
   }}>
-    {!asset?<div className="rv-gate">
+    {!asset&&eventPack?<div className="rv-sheet"><section>
+      <small>{c.code}　/　{c.event}</small>
+      <p role="status">{error||c.loading}</p>
+      {error&&<button onClick={()=>retryLoad(n=>n+1)}>{c.retry}</button>}
+      <button onClick={close}><ArrowLeft size={16}/>{c.back}</button>
+    </section></div>:!asset?<div className="rv-gate">
       <button className="rv-exit" aria-label={c.close} onClick={close}><X/></button>
       <form onSubmit={e=>{e.preventDefault();const input=e.currentTarget.elements.namedItem('pass') as HTMLInputElement;
         void unlock(input.value);input.value=''}}>
@@ -73,11 +93,11 @@ export default function Raven({close,muted}:Props){
     </div>:range?<Field key={runId.current} session={range} site={site} asset={asset} inspect={inspect} leave={leave} retry={()=>start(false)} failed={failed} record={record} audio={audio.current}/>:
     <div className="rv-base">
       <div className="rv-picture" style={{backgroundImage:'url('+asset.url+')'}}>
-        <button className="rv-lock" onClick={lock}><LockKeyhole size={15}/>{c.lock}</button>
+        <button className="rv-lock" onClick={lock}>{eventPack?<><ArrowLeft size={15}/>{c.back}</>:<><LockKeyhole size={15}/>{c.lock}</>}</button>
         <button className="rv-look" onClick={()=>start(true)}><Rotate3D size={18}/>{c.model}</button>
       </div>
       <section>
-        <small>{c.dev}　 /　00　·　{c.rank}</small>
+        <small>{eventPack?c.event:c.dev}　 /　00　·　{c.rank}</small>
         <h1>{c.code}</h1>
         <h2>{c.name} <span>{c.career}</span></h2>
         <div className="rv-line"><b>{c.level}{lv}</b><span>{max?c.max:xp+' / '+goal+' '+c.xp}</span></div>
@@ -110,6 +130,12 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
   const {game:g,blade}=session,trial=g.trial!,perf=meter?.reading;
   const [zoom,setZoom]=useState(false),[style,preview]=useState(blade.form);
   const [input]=useState(()=>({keys:new Set<string>(),id:-1,x:0,y:0,dx:0,dz:0,angle:-.24,zoom:false,style:blade.form,awaken:false,mode:'auto' as CameraMode,dash:false,pulse:false,skill:false}));
+  const [film]=useState(()=>new Film()),[reel,showReel]=useState<Reel>();
+  function stopFilm(){film.stop();showReel(undefined)}
+  function playFilm(kind:Reel){
+    input.id=-1;input.dx=input.dz=0;
+    film.start(kind);showReel(kind);
+  }
   function switchTo(next:Phase){
     input.id=-1;input.dx=input.dz=0;input.keys.clear();input.awaken=input.dash=input.pulse=input.skill=false;
     current.current=next;change(next);meter?.pause();
@@ -126,6 +152,15 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
     const pause=()=>{if(!inspect&&current.current==='run')switchTo('paused')};
     const lost=()=>switchTo('error');
     function down(e:KeyboardEvent){
+      if(film.current&&current.current==='run'){
+        if(e.code==='Escape'||e.code==='Space'){
+          e.preventDefault();e.stopPropagation();if(!e.repeat)stopFilm();
+        }else if(!inspect&&e.code!=='KeyP'&&e.code!=='Enter'){
+          e.preventDefault();e.stopPropagation();
+          if(/^(Arrow|Key[WASD])/.test(e.code))input.keys.add(e.code);
+        }
+        if(e.code!=='KeyP')return;
+      }
       if(inspect){
         if(e.code==='ArrowLeft'||e.code==='ArrowRight')input.angle+=e.code==='ArrowLeft'?-.12:.12;
         return;
@@ -150,16 +185,21 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
       if(gone||!view)return;
       const dt=Math.min(.15,(now-last)/1000);last=now;
       if(current.current==='run'){
-        if(!inspect){
+        const playing=!!film.current;
+        if(playing&&film.advance(dt))showReel(undefined);
+        if(!playing&&!inspect){
           meter?.frame(now,el.width,el.height);
-          const before=g.time;
+          const before=g.time,awakening=blade.awakenedAt;
           const dir=localDirection(input.dx+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),input.dz+held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),view.yaw);
           if(session.step(dt,{...dir,dash:input.dash,pulse:input.pulse,skill:input.skill,awaken:input.awaken}))record(session.save);
           input.awaken=input.dash=input.pulse=input.skill=false;
           audio?.tick(g,before);audio?.scene(g.boss?'boss':'field',site);
           if(g.status!=='active')switchTo('result');
+          else if(film.trigger(awakening,blade.awakenedAt,reduced||input.mode==='overhead')){
+            showReel('eclipse');meter?.pause();
+          }
         }
-        view.render(g,reduced&&inspect?0:now*.001,dt,inspect,4,input.mode,inspect?input.angle:undefined,undefined,undefined,input.zoom);
+        view.render(g,reduced&&inspect?0:now*.001,dt,inspect,4,input.mode,inspect?input.angle:undefined,undefined,undefined,input.zoom,film.current);
         if(now-draw>65&&!inspect){draw=now;paint(v=>v+1)}
       }
       raf=requestAnimationFrame(frame);
@@ -199,17 +239,24 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
   const move=warning==='cross'||warning==='ring'||warning==='pincer'?c.pattern[warning]:'';
   const action=g.time-blade.storm<1?(awake?c.enhanced:c.skill):g.time-blade.crescent<.65?c.follow:
     g.time-blade.parry<.55?c.riposte:g.time-blade.flash<.55?c.draw:g.time-blade.cut<.76?blade.combo+' '+c.combo:'';
-  return <div className="rv-field" data-phase={phase}>
+  return <div className="rv-field" data-phase={phase} data-clip={reel}>
     <canvas ref={canvas} onPointerDown={e=>{
-      if(!active||input.id!==-1)return;
+      if(!active||film.current||input.id!==-1)return;
       input.id=e.pointerId;input.x=e.clientX;input.y=e.clientY;e.currentTarget.setPointerCapture(e.pointerId);
     }} onPointerMove={e=>{
       if(e.pointerId!==input.id)return;
       if(inspect){input.angle+=(e.clientX-input.x)*.015;input.x=e.clientX}
       else{input.dx=(e.clientX-input.x)/45;input.dz=(e.clientY-input.y)/45}
     }} onPointerUp={e=>{if(e.pointerId===input.id)reset()}} onLostPointerCapture={reset} onPointerCancel={reset}/>
-    {inspect&&active?<><button className="rv-lock" onClick={leave}><ArrowLeft/>{c.back}</button>
+    {active&&reel?<div className="rv-film">
+      <strong>{reel==='eclipse'?c.awakened:c.swordReel}</strong>
+      <button onClick={stopFilm}>{c.skip}<ChevronRight size={16}/></button>
+    </div>:inspect&&active?<><button className="rv-lock" onClick={leave}><ArrowLeft/>{c.back}</button>
       <button className="rv-exit" onClick={()=>{input.zoom=!zoom;setZoom(input.zoom)}}>{zoom?c.full:c.detail}</button>
+      <div className="rv-reels">
+        <button onClick={()=>playFilm('sword')}><Swords size={16}/>{c.swordReel}</button>
+        <button onClick={()=>playFilm('eclipse')}><View size={16}/>{c.eclipseReel}</button>
+      </div>
       <div className="rv-showcase"><small>{style===blade.form?c.rotate:c.preview}　/　{c.swords[style]}</small>
         <nav>{forms.map((lv,i)=><button key={lv} aria-pressed={style===i}
           onClick={()=>{input.style=i;preview(i)}}>{c.forms[i]}<span>{c.level}{lv}</span></button>)}</nav>

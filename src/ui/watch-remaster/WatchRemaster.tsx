@@ -1,3 +1,5 @@
+import {eventPack} from './RavenEvent';
+import eventText from '../../../content/localization/watch-raven-ko.json';
 import {FrameMeter} from './FrameMeter';
 import strategyText from '../../../content/localization/watch-strategy-ko.json';
 import {Call,Playback,statusHint} from './Strategy';
@@ -70,11 +72,19 @@ function musicFor(mode:Mode,g:WestGate):Scene{
 type Props={muted:boolean;close:()=>void};
 const Raven=lazy(()=>import('./Raven'));
 export function WatchRemaster(props:Props){
-  if(typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('raven')==='1')
-    return <Suspense fallback={null}><Raven {...props}/></Suspense>;
-  return <PublicWatch {...props}/>;
+  const [raven,enter]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('raven')==='1');
+  function back(){
+    const url=new URL(location.href);
+    if(url.searchParams.has('raven')){
+      url.searchParams.delete('raven');history.replaceState(history.state,'',url);
+    }
+    if(eventPack)enter(false);else props.close();
+  }
+  if(raven)return <Suspense fallback={null}><Raven {...props} close={back}/></Suspense>;
+  return <PublicWatch {...props} openRaven={eventPack?()=>enter(true):undefined}/>;
 }
-function PublicWatch(props:Props){
+type WatchProps=Props&{openRaven?:(()=>void)};
+function PublicWatch(props:WatchProps){
   const career=useCareer();
   const [loadout,setLoadout]=useState(loadSelection);
   const [id,setId]=useState<MissionId>(()=>{
@@ -92,7 +102,7 @@ function PublicWatch(props:Props){
     setEnabled(v);try{localStorage.setItem('psi.watch.remaster.quiet',v?'0':'1')}catch{/* session only */}
   }}/>;
 }
-function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,configure}:Props&{career:ReturnType<typeof useCareer>;loadout:Loadout;configure:(next:Loadout)=>void;id:MissionId;select:(id:MissionId)=>void;enabled:boolean;setEnabled:(v:boolean)=>void}){
+function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,configure,openRaven}:WatchProps&{career:ReturnType<typeof useCareer>;loadout:Loadout;configure:(next:Loadout)=>void;id:MissionId;select:(id:MissionId)=>void;enabled:boolean;setEnabled:(v:boolean)=>void}){
   const site=terrain(id);
   const dialog=useRef<HTMLDialogElement>(null),canvas=useRef<HTMLCanvasElement>(null);
   const campaignKey=keyFor(loadout.difficulty);
@@ -509,6 +519,9 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
       </div>:<button type="button" onClick={()=>inspect?examine(false):mode==='menu'||mode==='crew'||mode==='hq'?choose(id):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
       {active&&<time aria-label={copy.clock}>{format(Math.floor(left/60))}:{format(left%60)}</time>}
       <div>
+        {openRaven&&!inspect&&(mode==='brief'||mode==='crew')&&<button type="button" className="wr-raven-event" onClick={openRaven}>
+          <span>{eventText.event}</span>{eventText.title}<ChevronRight size={15}/>
+        </button>}
         {active&&<button className="wf-camera" aria-label={lens.camera+' · '+lens[viewMode]} title={lens.cycle} onClick={rotateView}><Camera size={17}/><span className="wf-camera-label">{lens[viewMode]}</span></button>}
         {!inspect&&mode==='result'&&<button className="lc-open" onClick={()=>{
           previous.current=mode;switchMode('locker');
