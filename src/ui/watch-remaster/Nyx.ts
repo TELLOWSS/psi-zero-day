@@ -1,3 +1,4 @@
+import {cutSide} from './RavenImpact';
 import * as T from 'three';
 import {Parts} from './parts';
 import type {WestGate} from '../../engine/watch-remaster';
@@ -98,6 +99,14 @@ export function nyx(root:T.Group){
     plates.material.opacity=eye.material.opacity=opacity;
     hull.position.set(d.x,1.83+.1*Math.sin(t*3)+.23*charge+(b.airborne&&!reduced?.32:0),d.z);
     hull.rotation.set(-.11+(reduced?0:d.hit*.85),Math.atan2(g.player.x-d.x,g.player.z-d.z),0,'YXZ');
+    const elapsed=g.time-b.contact;
+    if(!reduced&&b.impact.boss&&elapsed>=0&&elapsed<.24){
+      const hit=b.impact,u=elapsed/.24;
+      const kick=Math.sin(Math.PI*u)*(1-u)*(hit.blocked?.047:hit.heavy?.32:.145);
+      hull.position.x+=Math.sin(hit.heading)*kick;
+      hull.position.z+=Math.cos(hit.heading)*kick;
+      hull.rotation.z+=cutSide(hit)*kick*.67;
+    }
     rotor.rotation.z=t*.58+charge*.46;
     vanes.forEach((v,i)=>{
       v.rotation.x=-.34-.45*charge+.09*Math.sin(t*3+i)-(b.airborne&&!reduced?.48:0);

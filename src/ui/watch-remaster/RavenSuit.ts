@@ -12,6 +12,20 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
       const kind=id.startsWith('thigh')?1:id==='armL'?2:0;
       ids.fill(kind,start,entries[i+1]?.[1]??ids.length);
     });
+    // Smooth the inward half of the exposed deltoid into the collarbone.
+    // Average the split UV seam as well, so there is no frontal light stripe.
+    const n=geometry.getAttribute('normal'),uv=geometry.getAttribute('uv');
+    const v=new T.Vector3(),soft=new T.Vector3();
+    for(let i=0;i<ids.length;i++){
+      if(ids[i]!==2)continue;
+      const a=uv.getX(i)*2*Math.PI,h=uv.getY(i);
+      const strength=T.MathUtils.smoothstep(h,.62,.86)*(1-T.MathUtils.smoothstep(Math.sin(a),-.72,.34));
+      v.fromBufferAttribute(n,i);
+      if(uv.getX(i)===0||uv.getX(i)===1)v.x=0;
+      soft.set(.19,v.y*.55+.21,Math.cos(a)).normalize();
+      v.lerp(soft,.83*strength).normalize();
+      n.setXYZ(i,v.x,v.y,v.z);
+    }
     geometry.setAttribute('pattern',new T.BufferAttribute(ids,1));
   }
   const tier={value:0},heat={value:0};
@@ -36,7 +50,7 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
       float bodice=min(y-.343-1.83*x,cutCoord.z-.009);
       float shoulder=min(cutCoord.x-.045,y-.494+.16*cutCoord.x);
       float side=min(.095-abs(y-.212),x-.083-.41*abs(y-.2));
-      float seam=max(side,max(bodice,shoulder));
+      float seam=max(y-.579,max(side,max(bodice,shoulder)));
     `;
     shader.fragmentShader=(atlas?'uniform sampler2D tailoring;':'')+'uniform float ravenTier,ravenHeat; varying vec3 cutCoord;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
@@ -73,7 +87,7 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
         float py=969.-y*931.-max(y-.43,0.)*161.;
         vec3 leather=texture2D(tailoring,vec2(px/1024.,1.-py/1536.)).rgb;
         float faceOn=smoothstep(.012,.087,cutCoord.z);
-        float projection=faceOn*smoothstep(.01,.08,y)*(1.-smoothstep(.554,.59,y));
+        float projection=faceOn*smoothstep(.01,.08,y)*(1.-smoothstep(.534,.578,y));
         float exposed=smoothstep(.134,.26,leather.r)*smoothstep(.046,.125,leather.g);
         float dyed=smoothstep(.018,.15,leather.r-leather.g*2.);
         vec3 pigment=leather*(1.-exposed*.34);
@@ -81,6 +95,9 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
         diffuseColor.rgb=mix(diffuseColor.rgb,pigment,projection*.97);
         totalEmissiveRadiance+=projection*pigment*.28;
         skin=mix(skin,exposed,projection);
+        float underJaw=smoothstep(.616,.696,y);
+        diffuseColor.rgb*=1.-.34*underJaw;
+        diffuseColor.rgb+=skin*vec3(.013,.005,.003)*sin(x*2100.)*cos(y*1885.)*(1.-smoothstep(.0005,.003,fwidth(y)));
       `:''}
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>

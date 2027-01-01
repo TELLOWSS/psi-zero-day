@@ -111,7 +111,7 @@ export class Blade {
   intent=0;
   heavyAt=-Infinity;
   contact=-Infinity;
-  impact={x:0,z:0,damage:0,heavy:false,perfect:false,blocked:false};
+  impact={x:0,z:0,boss:false,heading:0,attack:0,returning:false,damage:0,heavy:false,perfect:false,blocked:false};
   get winding(){return this.chargingAt!==undefined}
   power(t:number){return this.chargingAt===undefined?0:Math.min(1,(t-this.chargingAt)/fullCharge)}
   get queued(){return this.queuedUntil>0}
@@ -337,7 +337,10 @@ export class Blade {
       }
       if(!landed){
         this.contact=this.lastHit=t;this.hits++;
-        this.impact={x:d.x,z:d.z,damage:Math.max(1,Math.round(hp-Math.max(0,d.hp))),heavy:counter||heavy||finisher||ultimate||follow||swing?.rush===2,perfect:perfect||counter,blocked};
+        // Snapshot the first point of contact before knockback or retargeting.
+        const attack=counter?11:ultimate?8:follow?7:lunge?6:swing?.rush?10:heavy?9:this.strokeIndex;
+        this.impact={x:d.x,z:d.z,boss:!!d.heavy,heading:aim+offset,attack,returning:swing?.rush===2,
+          damage:Math.max(1,Math.round(hp-Math.max(0,d.hp))),heavy:counter||heavy||finisher||ultimate||follow||swing?.rush===2,perfect:perfect||counter,blocked};
       }
       landed=true;
       if(!d.heavy&&heavy){

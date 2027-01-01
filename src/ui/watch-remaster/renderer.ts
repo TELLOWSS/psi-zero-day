@@ -1,3 +1,4 @@
+import {cutSide} from './RavenImpact';
 import type {RavenClip} from './RavenPerformance';
 import {filmShot} from './RavenEclipse';
 import {transformation} from './RavenPerformance';
@@ -342,6 +343,15 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       const side=Math.sin((g.time-Math.max(g.blade!.storm,g.blade!.crescent))*6)*1.4;
       camera.position.lerp(v.set(p.x+sin*4.6+cos*side,portrait?4.7:3.2,p.z+cos*4.6-sin*side),sweep);
       camera.lookAt(p.x-sin*lead*(1-sweep),.28+.9*sweep,p.z-cos*lead*(1-sweep));
+    }
+    if(!brief&&!cut&&!reduced&&mode!=='overhead'&&g.blade&&reveal===undefined){
+      const b=g.blade,u=(g.time-b.contact)/.185;
+      if(u>=0&&u<1){
+        const hit=b.impact;
+        const kick=Math.sin(Math.PI*u)*(1-u)*(hit.blocked?.027:hit.heavy?.14:hit.perfect?.095:.051);
+        camera.translateX(kick*Math.cos(hit.heading-rigView.yaw)*cutSide(hit));
+        camera.translateY(kick*(hit.attack===5?1.2:hit.attack===4?-.73:.43));
+      }
     }
     const lift=reveal===undefined?0:revealBoss(g,reveal);
     const closeup=reveal!==undefined&&reveal<.76;

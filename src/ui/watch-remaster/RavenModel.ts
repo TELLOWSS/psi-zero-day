@@ -1,3 +1,4 @@
+import {swordRig,torsoSkin} from './RavenRig';
 import {bladeEffects} from './RavenImpact';
 import {sculpt} from './RavenFace';
 import {eclipseRig} from './RavenEclipse';
@@ -28,6 +29,9 @@ function surface(n:number,m:number,point:(u:number,v:number)=>number[]){
   g.setIndex(indices);g.computeVertexNormals();return g;
 }
 function tailored(parent:T.Object3D,rows:Profile[],pigment:number,chest=false){
+  if(chest)rows=[...rows.filter(([y])=>y<.57),
+    [.56,.183,.099,.002],[.579,.147,.084,-.002],[.594,.095,.076,-.004],
+    [.611,.071,.064,-.005],[.638,.055,.055,-.006],[.674,.052,.054,-.009],[.714,.059,.062,-.015]];
   const path=new T.CatmullRomCurve3(rows.map(([y,w,d])=>new T.Vector3(y,w,d)));
   const axis=new T.CatmullRomCurve3(rows.map(([y,,,z])=>new T.Vector3(y,0,z)));
   const geometry=surface(chest?100:64,rows.length*5,(u,v)=>{
@@ -36,7 +40,12 @@ function tailored(parent:T.Object3D,rows:Profile[],pigment:number,chest=false){
     const fit=chest?Math.exp(-(((y-.395)/.081)**2))*front**2:0;
     const panel=Math.abs(Math.abs(t)-(.48+.2*Math.cos(10*y)))<.045;
     const z=axis.getPoint(v).z+d*Math.cos(t)+fit*(.012-.037*Math.exp(-((x/.041)**2)));
-    return [x,y,z+(panel?.001:0)];
+    if(!chest)return [x,y,z+(panel?.001:0)];
+    const collarbone=.006*Math.exp(-(((y-.56+.093*Math.abs(x))/.009)**2))*(1-Math.exp(-((x/.032)**2)));
+    const hollow=.007*Math.exp(-((x/.027)**2)-(((y-.568)/.021)**2));
+    const tendon=.0035*Math.exp(-(((Math.abs(x)-.033-.14*(y-.602))/.007)**2)-(((y-.628)/.049)**2));
+    const scapula=.009*Math.exp(-(((Math.abs(x)-.084)/.052)**2)-(((y-.47)/.078)**2));
+    return [x,y,z+front*(collarbone+tendon-hollow)-Math.max(0,-Math.cos(t))*scapula];
   });
   const mat=new T.MeshStandardMaterial({color:pigment,roughness:.52,metalness:.23});
   const shell=new T.Mesh(geometry,mat);shell.castShadow=true;parent.add(shell);
@@ -70,16 +79,16 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
   const enemy=duel?nyx(opponent):undefined;
   const actor=new T.Group();root.add(actor);
   const fan=eclipseRig(actor),impact=bladeEffects(root);
-  const hips=joint(actor,'pelvis',0,.93),body=joint(hips,'spine'),neck=joint(body,'neck',0,.59),head=joint(neck,'head',0,.187);
+  const hips=joint(actor,'pelvis',0,.93),lumbar=joint(hips,'lumbar',0,.161);
+  const ribs=joint(lumbar,'ribs',0,.18),body=joint(ribs,'spine',0,-.341);
+  const neck=joint(body,'neck',0,.59),head=joint(neck,'head',0,.187);
+  const fit=torsoSkin(hips,lumbar,ribs,neck);
   head.scale.setScalar(.934);
   const hair=portrait(head,texture),coat=new T.Group();hips.add(coat);head.position.y=.194;
   const panels:Parameters<typeof bindUniform>[1]=[],armor=new Parts(),belt=new Parts();
-  const bodice=finishSuit(tailored(body,data.shape,0x20212d,true),false,texture);
+  const bodice=finishSuit(fit(tailored(body,data.shape,0x20212d,true)),false,texture);
   tailored(hips,[[-.139,.089,.068,0],[-.11,.17,.11,-.009],[-.052,.192,.131,-.015],[0,.18,.129,0],[.063,.156,.113,0]],dark);
-  const skin=new T.MeshStandardMaterial({color:0xd79f90,roughness:.79});
-  const throat=new T.Mesh(new T.CylinderGeometry(.049,.073,.151,36),skin);
-  throat.position.set(0,.631,0);body.add(throat);
-  armor.tube(0,.648,0,.061,.064,.026,ink);
+  armor.tube(0,.648,-.004,.057,.059,.021,ink);
   const collar=surface(54,12,(u,v)=>{
     const a=(.106+.773*u)*tau;
     return [(.104-.023*v)*Math.sin(a),.526+v*(.09-.052*Math.cos(a)),(.091-.006*v)*Math.cos(a)-.01];
@@ -150,7 +159,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     panels.push(
       {joint:thigh,parent:hips,next:shin,smooth:true,dye:dark,rows:[[-.45,.054,.056,.005],[-.36,.063,.067,.008],[-.27,.076,.084,0],[-.16,.092,.105,-.003],[-.085,.096,.103,-.008],[.018,.081,.083,0]]},
       {joint:shin,parent:thigh,next:ankle,dye:ink,rows:[[-.44,.042,.043,0],[-.35,.045,.054,0],[-.17,.064,.074,-.012],[-.065,.058,.066,0],[.018,.053,.054,0]]},
-      {joint:arm,parent:clavicle,next:elbow,smooth:s>0,dye:dark,rows:[[-.31,.041,.044,0],[-.18,.049,.053,0],[-.081,.057,.06,0],[-.025,.068,.072,0],[.009,.069,.075,0],[.039,.055,.059,0],[.057,.036,.036,0],[.066,.001,.001,0]]},
+      {joint:arm,parent:clavicle,next:elbow,smooth:s>0,dye:dark,rows:[[-.31,.041,.044,0],[-.235,.043,.045,.002],[-.177,.05,.054,.005],[-.118,.049,.053,.001],[-.079,.052,.059,-.003],[-.042,.061,.065,-.004],[-.011,.066,.069,-.003],[.013,.064,.068,0],[.034,.054,.057,0],[.05,.036,.038,0],[.059,.001,.001,0]]},
       {joint:elbow,parent:arm,next:hand,dye:ink,rows:[[-.264,.03,.034,0],[-.2,.034,.036,0],[-.061,.049,.048,0],[.014,.041,.046,0]]}
     );
     for(const y of [-.247,-.206]){
@@ -224,7 +233,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     armor.hose([[s*.078,.409,.206],[s*.07,.333,.15],[s*.048,.233,.099],[s*.06,.097,.107]],.003,red);
     armor.hose([[s*.156,.502,-.055],[s*.063,.421,-.103],[0,.354,-.118],[s*.112,.157,-.061]],.005,red);
     leg.build(thigh);boots.build(ankle);guard.build(shin);glove.build(hand);pauldron.build(arm);
-    return {s,thigh,shin,ankle,arm,elbow,hand};
+    return {s,thigh,shin,ankle,clavicle,arm,elbow,hand};
   });
   armor.hose([[-.176,.524,.041],[-.156,.512,.085],[-.129,.496,.114],[-.102,.474,.153]],.017,ink);
   for(let i=0;i<2;i++){
@@ -232,7 +241,8 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     armor.plate(x,y,z,.032,.029,.009,metal,.53,.51,-.51);
     armor.plate(x-.003,y+.002,z+.005,.021,.018,.009,ink,.53,.51,-.51);
   }
-  armor.build(body);belt.build(hips);
+  fit(armor.build(body));belt.build(hips);
+  const solve=swordRig(actor,limbs);
   const dress=bindUniform(actor,panels,true);
   const uniform=finishSuit(actor.getObjectByName('uniform') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>,true,texture);
   const blade=new T.Group(),hilt=new Parts(),glow=new Parts();
@@ -305,7 +315,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     local.copy(actor.matrixWorld).invert().multiply(hand.matrixWorld);
     grip.copy(blade.position).applyMatrix4(local);
     orientation.setFromRotationMatrix(local).invert();
-    const finish=combo===5;
+    const finish=combo===5||combo===9;
     for(let i=0;i<=steps;i++){
       const v=Math.max(0,u-(1-i/steps)*(combo===10?.19:.39)),path=stroke(combo,v);
       dir.set(path.x,path.y,path.z);
@@ -325,6 +335,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     actor.add(petal);return petal;
   });
   const motion=new CrewMotion();
+  const facing=new T.Quaternion(),vertical=new T.Vector3(0,1,0);
   return (g:WestGate,t:number,dt:number,brief:boolean,inspect:number|undefined,reduced:boolean,clip?:RavenClip)=>{
     const p=g.player,b=g.blade!,age=g.time-b.cut,ult=g.time-b.storm;
     const movie=clip?.kind==='eclipse'?clip.age:undefined;
@@ -332,7 +343,11 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     const demo=clip?.kind==='sword'?rehearsal(clip.age):undefined;
     const charging=!brief&&b.winding&&g.time>=b.next;
     const move=charging?9:demo?.move??(brief||!Number.isFinite(age)?0:b.rushAt===b.cut?10:b.heavyAt===b.cut?9:b.storm===b.cut?8:b.crescent===b.cut?7:b.flash===b.cut?6:b.strokeIndex);
-    const u=charging?.145:demo?.u??(move?Math.min(1,move===9?.145+.855*age/(b.next-b.cut):age/Math.max(.21,b.next-b.cut)):1);
+    // Instant skills register on the input frame. Start on the contact
+    // pose, then play the follow-through without skipping the spin.
+    const start=move===9?.145:move>=6&&move<=8?.36:0;
+    const elapsed=move?Math.min(1,age/Math.max(.21,b.next-b.cut)):1;
+    const u=charging?.145:demo?.u??(start+(1-start)*elapsed);
     const pose=stroke(move,u),slash=pose.weight;
     const fast=!brief&&(g.dash>g.dodgePeriod-.16||g.time-b.flash<.22||g.time-b.rushAt<.15);
     opponent.visible=!brief;if(!brief)enemy?.(g,reduced);
@@ -357,34 +372,47 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     const watch=target&&!p.moving?Math.atan2(target.x-p.x,target.z-p.z):p.yaw;
     const aim=brief?inspect??-.27:charging?b.intent:move&&u<1?b.facing:watch;
     actor.position.set(clip?0:p.x,0,clip?5:p.z);
-    actor.rotation.y=aim+(!reduced&&(move===7||move===8)?tau*u:0);
+    const spin=!reduced&&(move===7||move===8)&&u<1;
+    facing.setFromAxisAngle(vertical,aim+(spin?tau*(demo?u:elapsed):0));
+    if(brief||spin||slash||charging||reduced)actor.quaternion.copy(facing);
+    else actor.quaternion.slerp(facing,1-Math.exp(-dt*18));
     const idle=(1-blend)*(1-slash)*(1-guard),stance=brief?0:idle;
     const rest=brief&&!clip?idle:0;
-    hips.position.x=.024*rest-.033*stance;
+    const load=pose.drive*(move===3||move===5||move===9?1:.64);
+    const coil=pose.twist*slash;
+    hips.position.x=.024*rest-.033*stance+.042*coil;
+    hips.position.z=.075*load-.019*stance;
     hips.position.y=pelvisHeight(phase,blend,dash)-pose.sink-.045*guard-.046*stance;
-    hips.rotation.y=pose.twist*.26+.26*stance+.155*rest;
+    hips.rotation.set(0,pose.twist*.29+.26*stance+.155*rest,.034*coil-.037*rest);
     const breath=reduced?0:Math.sin(t*1.96);
-    body.rotation.set(.14*blend+.33*dash+.21*pose.drive-.16*hurt+.085*stance,.13*blend*Math.sin(tau*phase)+pose.twist*.74+.32*stance-.31*rest,-.023+.019*breath+.072*rest);
-    head.rotation.set(.19*(1-(trans?.open??1))+.016*breath-.118*pose.drive-.17*hurt+.05*rest-.06*stance,
-      (brief?.13+.035*breath:0)-pose.twist*.68-.54*stance,.024*breath-.067*rest+.13*hurt);
+    const lean=.14*blend+.33*dash+.235*pose.drive-.16*hurt+.085*stance;
+    const yaw=.13*blend*Math.sin(tau*phase)+pose.twist*.71+.32*stance-.31*rest;
+    lumbar.rotation.set(.4*lean,.43*yaw,.035*rest-.029*coil);
+    ribs.rotation.set(.6*lean+.012*breath,.57*yaw,-.023+.015*breath+.066*rest-.072*coil);
+    const look=(brief?.13+.035*breath:0)-pose.twist*.68-.54*stance;
+    neck.rotation.set(-.041*pose.drive,.27*look,.012*breath);
+    head.rotation.set(.19*(1-(trans?.open??1))+.016*breath-.104*pose.drive-.17*hurt+.05*rest-.06*stance,
+      .73*look,.017*breath-.067*rest+.13*hurt);
     const wind=.21*rest+.13*Math.sin(t*2.3)+.052*Math.sin(t*5.3)+.59*(trans?.flare??0);
     locks.step(p.x,p.z,actor.rotation.y,dt,wind,reduced);
     silk.step(p.x,p.z,actor.rotation.y,dt,wind*.6,reduced);
     hair.detail(brief||!!target&&Math.hypot(p.x-target.x,p.z-target.z)<4);hair.drape(locks);outer(silk);
     for(let i=0;i<4;i++)inner[i]=jacket.morphTargetInfluences![i]!;
     coat.rotation.set(.07*blend+.12*dash,.11*slash+.035*breath,0);
-    for(const {s,thigh,shin,ankle,arm,elbow,hand} of limbs){
+    for(const {s,thigh,shin,ankle,clavicle,arm,elbow,hand} of limbs){
       const leg=legPose(phase,blend,hips.position.y,s,.149*stance+.055*rest);
       thigh.rotation.set(leg.hip+s*.21*pose.drive,0,s*(.049+.116*stance+.21*pose.drive+.129*reveal));
       shin.rotation.x=leg.knee;ankle.rotation.x=leg.ankle-s*.21*pose.drive;
       const right=s<0;
+      const raise=slash*Math.max(0,pose.y);
+      clavicle.rotation.set(0,-s*(.19*load+.09*blend*leg.swing),s*(.24*raise+.018*breath));
       arm.rotation.set(.19+.55*leg.swing+(right?-.36:.03)*stance+(right?.045:-.23)*rest-(right?pose.reach+1.03*guard:-.46*slash+.93*guard),
         right?-.51*pose.twist-.37*stance:.31*slash+.28*stance,s*(.13+.33*dash+.25*stance+(right?pose.spread:.77*slash)+(right?.67:.35)*reveal));
       elbow.rotation.x=-.31-.6*blend-(right?.48:.83)*stance-(right?pose.bend:.55*slash)-1.02*guard;hand.rotation.x=-.1;
     }
+    solve(move,u,pose,(1-blend)*(1-dash)*(brief&&!demo?0:1),brief?0:1);
     blade.rotation.set((brief?.61:.5)+.51*blend,brief?1.09:.46*stance,brief?2.39:2.16-.56*stance,'ZXY');
     arc.visible=slash>0&&!charging;
-    if(slash>0)sweep(u,move,reduced);
     if(stance>.001){
       const gripHand=limbs[0]!.hand;
       gripHand.updateWorldMatrix(true,false);
@@ -393,6 +421,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
       dir.set(-.79,-.31+.059*breath,.54).normalize();
       blade.quaternion.slerp(orientation.multiply(rotation.setFromUnitVectors(axis,dir)),stance);
     }
+    if(slash>0)sweep(u,move,reduced);
     if(trans){
       const hand=limbs[0]!.hand;
       hand.updateWorldMatrix(true,false);
