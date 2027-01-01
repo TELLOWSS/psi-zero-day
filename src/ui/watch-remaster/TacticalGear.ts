@@ -6,7 +6,7 @@ import type {WestGate} from '../../engine/watch-remaster';
 const steel=0x738ca6,ink=0x132239,ceramic=0xd4dfec;
 
 // Each deployed pack is two batches regardless of the number of cells.
-export function signature(parent:T.Group,id:Operator,paint:number){
+export function signature(parent:T.Object3D,id:Operator,paint:number){
   const node=new T.Group(),b=new Parts(),l=new Parts();
   node.position.set(0,.46,-.37);parent.add(node);node.visible=false;
   for(const s of [-1,1]){

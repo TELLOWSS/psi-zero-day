@@ -190,7 +190,7 @@ export class WestGate {
     this.partSide=seed%2?1:-1;
     this.beacon={x:(seed%2?1:-1)*8,z:seed%3?7:-7};
     this.operator=loadout.operator;
-    this.strategy=new Strategy(seed,this.operator,pilot.partner,pilot.legend);
+    this.strategy=new Strategy(seed,this.operator,pilot.partner,pilot.legend,mission);
     this.difficulty=loadout.difficulty;
     this.site=site;this.index=sites.indexOf(site);
     this.tactics=new Tactics(mission,seed,!!shift);

@@ -1,3 +1,4 @@
+import {headworks,paving} from './GroundPlan';
 import {BootContact} from './BootContact';
 import {northBerth} from './HarborDepth';
 import {buildDistrict} from './DistrictView';
@@ -26,7 +27,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
         varying vec4 proj;
         varying vec3 world;
         uniform sampler2D tDiffuse,rough;
-        uniform float clock,flash,sector,westGate,water,soften;
+        uniform float clock,flash,district,sector,westGate,water,soften;
         uniform vec3 tint;
         uniform vec4 leftBoot,rightBoot,leftRing,rightRing;
         float sole(vec2 p,vec4 boot){
@@ -72,15 +73,10 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
           base*=1.-.69*line(seam,.015);
           base+=vec3(.037,.048,.055)*line(seam-.048,.008)*wear;
           float x=abs(p.x),z=abs(p.y);
-          float lane=max(line(x-2.4,.067),line(x-2.71,.027));
-          lane=max(lane,line(x,.061)*step(.52,fract(p.y*.43)));
+          float lane=0.,bay=0.,drain=0.;
+          ${paving[outer??site]}
           lane=max(lane,max(line(x-12.4,.12),line(z-10.4,.12)));
           float hatch=max(step(11.7,x),step(9.7,z))*step(.44,fract((x+z)*1.33));
-          float bay=step(3.1,x)*max(line(z-8.,.035),line(z-3.4,.035));
-          // Worn guidance chevrons and slotted storm drains.
-          float arrow=step(x,.87)*line(mod(p.y+1.-x*.55,4.)-2.,.106);
-          bay=max(bay,arrow);
-          float drain=line(x-9.5,.18);
           base=mix(base,vec3(.004,.017,.028)*(1.+4.*step(.65,fract(p.y*9.))),drain);
           base=mix(base,vec3(.46,.25,.066),max(hatch,lane)*smoothstep(.27,.52,h)*wear);
           base=mix(base,vec3(.51,.60,.59),bay*h*wear);
@@ -110,13 +106,13 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
             vec2 delta=vec2(x-5.45,p.y+8.35);
             col+=vec3(.34,.167,.042)*exp(-dot(delta*vec2(.32,.135),delta))*(.33+wet);
             col+=workLight*(.18*pool+.43*streak)*(.28+.72*wet);
-          }else if(sector==1.) {
+          }else if(sector==1.&&district<.5) {
             float tracks=line(x-1.2,.055)+line(x-1.5,.04);
             col*=.53+.2*step(.7,fract(z*1.45));
             col+=tracks*vec3(.29,.31,.35);
           }else if(sector==2.) {
             col*=.86+.28*step(.9,fract(p.x*.18));
-          }else if(sector==3.){
+          }else if(sector==3.&&district<.5){
             col+=vec3(.07,.31,.17)*line(x-3.3,.048)*step(.38,fract(z*.93));
           }else if(sector==4.){
             col=mix(col,base*vec3(2.1,.83,.64),.45);
@@ -157,6 +153,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
   uniforms.leftRing={value:contacts?.[0]?.ripple??zero};
   uniforms.rightRing={value:contacts?.[1]?.ripple??zero};
   uniforms.westGate={value:site==='harbor'&&!outer?1:0};
+  uniforms.district={value:outer?1:0};
   uniforms.sector={value:sector};uniforms.tint={value:new T.Vector3(r,g,b)};
   if(outer){
     const hues={rail:[1.14,.82,1.9],solar:[1.8,1.26,.74],wind:[1.6,1.5,1.62],cryo:[.85,1.8,1.9],forge:[2.2,.62,.36],dam:[.44,1.01,1.81]};
@@ -290,6 +287,7 @@ export function quay(scene:T.Scene,harbor:T.Texture,slabs:T.Texture,compact:bool
     if(i<3)structure.line([12.7*s,.77,z],[12.7*s,.77,z+3.2],.042,steel);
   }
   if(site==='harbor'&&!outer)northBerth(structure,lit,lamp);
+  else headworks(structure,lit,outer??site);
   const eyeLine=new T.Vector3();
   for(const batch of [structure.build(scene),lit.build(scene,true)]){
     const painted=batch.material instanceof T.MeshPhongMaterial;

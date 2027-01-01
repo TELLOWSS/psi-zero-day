@@ -3,7 +3,6 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 // Batch painted parts by articulation, not by paint colour.
 export class Parts {
-  private workwear=false;
   private parts:T.BufferGeometry[]=[];
   private add(g:T.BufferGeometry,x:number,y:number,z:number,color:number,tilt=0,roll=0,turn=0){
     g.rotateX(tilt).rotateZ(roll).rotateY(turn).translate(x,y,z);
@@ -12,33 +11,14 @@ export class Parts {
     g.setAttribute('color',new T.BufferAttribute(rgb,3));
     this.parts.push(g);
   }
-  // Elliptical cloth sections from hem to collar, indexed like the hard parts.
-  fabric(rows:readonly [number,number,number,number][],color:number){
-    this.workwear=true;
-    const vertices:number[]=[],uv:number[]=[],index:number[]=[],steps=28;
-    rows.forEach(([y,w,d,center],i)=>{
-      for(let k=0;k<=steps;k++){
-        const a=2*Math.PI*k/steps;
-        const fold=1+.034*Math.sin(a*6+i*.83)+.023*Math.cos(a*3-i)+.014*Math.cos(12*a+i*1.1);
-        vertices.push(Math.sin(a)*w*fold,y,center+Math.cos(a)*d*fold);
-        uv.push(k/steps,i/(rows.length-1));
-        if(i&&k){
-          const p=i*(steps+1)+k;
-          index.push(p-steps-2,p-steps-1,p,p-steps-2,p,p-1);
-        }
-      }
-    });
-    const geometry=new T.BufferGeometry();
-    geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
-    geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2));
-    geometry.setIndex(index);geometry.computeVertexNormals();
-    this.add(geometry,0,0,0,color);
-  }
   // RoundedBoxGeometry is non-indexed. Keep all batches compatible with indexed primitives.
   plate(x:number,y:number,z:number,w:number,h:number,d:number,c:number,tilt=0,roll=0,turn=0){
     const shell=new RoundedBoxGeometry(w,h,d,1,Math.min(w,h,d)*.26);
     shell.setIndex(Array.from({length:shell.getAttribute('position').count},(_,i)=>i));
     this.add(shell,x,y,z,c,tilt,roll,turn);
+  }
+  rim(x:number,y:number,z:number,radius:number,width:number,color:number){
+    this.add(new T.TorusGeometry(radius,width,8,40),x,y,z,color);
   }
   hose(points:number[][],size:number,c:number){
     const curve=new T.CatmullRomCurve3(points.map(p=>new T.Vector3().fromArray(p)));
@@ -65,7 +45,6 @@ export class Parts {
     const g=mergeGeometries(this.parts);
     this.parts.forEach(p=>p.dispose());this.parts=[];
     const mesh=new T.Mesh(g,unlit?new T.MeshBasicMaterial({vertexColors:true}):new T.MeshPhongMaterial({vertexColors:true,shininess:26,specular:0x425361,flatShading:true}));
-    mesh.userData.workwear=this.workwear;this.workwear=false;
     mesh.castShadow=mesh.receiveShadow=!unlit;
     parent.add(mesh);
     return mesh;

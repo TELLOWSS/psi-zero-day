@@ -1,3 +1,4 @@
+import {loadSurfaces,surfacePass} from './Alloy';
 import * as T from 'three';
 import {officer} from './models';
 import {release} from './Rig';
@@ -19,6 +20,11 @@ export function fitting(el:HTMLCanvasElement){
   ring.rotation.x=-Math.PI/2;ring.position.y=-.015;scene.add(ring);
   let frame=0,angle=-.45,last=0,model:ReturnType<typeof officer>|undefined,example:WestGate|undefined;
   let dirty=true;
+  let closed=false,maps:T.Texture[]=[];
+  void loadSurfaces(new T.TextureLoader()).then(textures=>{
+    if(closed){textures.forEach(t=>t.dispose());return}
+    maps=textures;surfacePass(maps)(body);dirty=true;
+  });
   function resize(){
     const w=Math.max(1,el.clientWidth),h=Math.max(1,el.clientHeight);
     gl.setPixelRatio(Math.min(2,devicePixelRatio));gl.setSize(w,h,false);
@@ -35,13 +41,13 @@ export function fitting(el:HTMLCanvasElement){
   const observer=new ResizeObserver(resize);observer.observe(el);resize();draw(0);
   return {
     display(id:Operator,p:Pilot){
-      if(example?.operator!==id){release(body);model=officer(body,id,undefined,undefined,true)}
+      if(example?.operator!==id){release(body);model=officer(body,id,undefined,undefined,true);if(maps.length)surfacePass(maps)(body)}
       example=new WestGate('harbor',1,{}, {operator:id,difficulty:'standard'},undefined,false,undefined,'harbor',p);
       body.position.set(-example.player.x,0,-example.player.z);
       dirty=true;
     },
     rotate(delta:number){angle+=delta;dirty=true},
     turn(back:boolean){angle=back?Math.PI-.38:-.45;dirty=true},
-    dispose(){cancelAnimationFrame(frame);observer.disconnect();release(scene);gl.dispose()}
+    dispose(){closed=true;maps.forEach(t=>t.dispose());cancelAnimationFrame(frame);observer.disconnect();release(scene);gl.dispose()}
   };
 }

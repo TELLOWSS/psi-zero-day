@@ -12,9 +12,9 @@ export function bossShot(camera:T.PerspectiveCamera){
     const lift=1.7*(1-T.MathUtils.smoothstep(progress,0,.45));
     const heading=Math.atan2(g.player.x-b.x,g.player.z-b.z);
     const angle=heading+.86-.61*push;
-    const distance=(6.1-1.55*push)*(g.shift?(g.shift.final?1.14:.8):1);
+    const distance=(7.2-1.66*push)*(g.shift?(g.shift.final?1.14:.8):1);
     camera.position.set(b.x+distance*Math.sin(angle),1.04+push*.55+lift,b.z+distance*Math.cos(angle));
-    camera.lookAt(b.x,2.02+lift,b.z);
+    camera.lookAt(b.x,2.41+lift,b.z);
     camera.position.lerp(normal,back);
     camera.quaternion.slerp(orientation,back);
     const fov=2*Math.atan(.58/Math.min(1,camera.aspect))*180/Math.PI;

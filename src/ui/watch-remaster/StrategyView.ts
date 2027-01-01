@@ -40,7 +40,7 @@ function barricade(root:T.Group){
     pieces.scale.setScalar(reduced?1:Math.min(1,.48+age*1.2));
   };
 }
-export function strategyView(parent:T.Group,reduced:boolean){
+export function strategyView(parent:T.Group,reduced:boolean,finish:(root:T.Object3D)=>void){
   const root=new T.Group(),crew=new T.Group(),partner=new T.Group();
   parent.add(root);root.add(crew);crew.add(partner);
   const covers=walls.map(()=>barricade(root)),link=ring(crew,.87,0x62ff9c);
@@ -70,7 +70,7 @@ export function strategyView(parent:T.Group,reduced:boolean){
       if(!model){
         const body=new T.Group();partner.add(body);
         model={body,pose:officer(body,s.squadmate)};
-        units.set(s.squadmate,model);
+        finish(body);units.set(s.squadmate,model);
       }
       for(const unit of units.values())unit.body.visible=unit===model;
       const joint=g.time-s.jointAt<1.5;

@@ -76,7 +76,7 @@ export function chassis(type:Special|'armor'|'lancer'|'mortar'|'carrier'){
   b.build(root);l.build(root,true);return root;
 }
 
-export function harness(parent:T.Group,id:Operator,displayKit=false){
+export function harness(parent:T.Object3D,id:Operator,displayKit=false){
   const b=new Parts(),l=new Parts();
   const paint={player:0x237ff9,yoon_sungho:0xfaab19,kang_taesik:0xff4712,lim_junho:0x4ee387,
     safety_monitor:0xdfff25,lee_jaehoon:0x60d8ff}[id];
