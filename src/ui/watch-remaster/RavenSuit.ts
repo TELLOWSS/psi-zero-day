@@ -2,7 +2,7 @@ import * as T from 'three';
 
 // Cut the pattern in rest space, before animation. The insert boundaries
 // stay attached to each sleeve and thigh when the skeleton bends.
-export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,limbs=false){
+export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,limbs=false,atlas?:T.Texture){
   const {geometry,material}=mesh;
   if(limbs){
     const panel=mesh.userData.panels as Record<string,number>;
@@ -18,6 +18,7 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
   material.userData.finished=true;
   material.customProgramCacheKey=()=>limbs?'raven-limbs':'raven-bodice';
   material.onBeforeCompile=shader=>{
+    if(atlas)shader.uniforms.tailoring={value:atlas};
     shader.uniforms.ravenTier=tier;shader.uniforms.ravenHeat=heat;
     shader.vertexShader=(limbs?'attribute float pattern;':'')+'varying vec3 cutCoord;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>','#include <begin_vertex>\ncutCoord='+(limbs?'vec3(uv,pattern)':'position')+';');
@@ -37,7 +38,7 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
       float side=min(.095-abs(y-.212),x-.083-.41*abs(y-.2));
       float seam=max(side,max(bodice,shoulder));
     `;
-    shader.fragmentShader='uniform float ravenTier,ravenHeat; varying vec3 cutCoord;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+    shader.fragmentShader=(atlas?'uniform sampler2D tailoring;':'')+'uniform float ravenTier,ravenHeat; varying vec3 cutCoord;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
       #include <color_fragment>
       ${pattern}
       float edgeWidth=max(.0015,fwidth(seam)*.65);
@@ -55,7 +56,23 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
       vec2 weave=cutCoord.xy*vec2(1330.,1770.);
       diffuseColor.rgb*=1.+.13*sin(weave.x)*sin(weave.y)*(1.-smoothstep(1.,4.,length(fwidth(weave))));
       totalEmissiveRadiance+=ravenHeat*vec3(.14,.65,1.)*(piping+.53*border)*(1.-skin);
-      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.68,.372,.279),skin);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.302,.257),skin);
+      ${atlas?`
+        // Register the front panels with the waist, lapels and collar in the portrait.
+        float center=534.-49.*smoothstep(.39,.61,y);
+        float px=center+cutCoord.x*(1080.+144.*smoothstep(.29,.42,y));
+        float py=968.-y*919.-max(y-.43,0.)*110.;
+        vec3 leather=texture2D(tailoring,vec2(px/1024.,1.-py/1536.)).rgb;
+        float faceOn=smoothstep(.012,.087,cutCoord.z);
+        float projection=faceOn*smoothstep(.01,.08,y)*(1.-smoothstep(.554,.59,y));
+        float exposed=smoothstep(.134,.26,leather.r)*smoothstep(.046,.125,leather.g);
+        float dyed=smoothstep(.018,.15,leather.r-leather.g*2.);
+        vec3 pigment=leather*(1.-exposed*.34);
+        if(ravenTier>.5) pigment=mix(pigment,trim,dyed*(1.-exposed)*.79);
+        diffuseColor.rgb=mix(diffuseColor.rgb,pigment,projection*.97);
+        totalEmissiveRadiance+=projection*pigment*.32;
+        skin=mix(skin,exposed,projection);
+      `:''}
     `).replace('#include <roughnessmap_fragment>',`
       #include <roughnessmap_fragment>
       roughnessFactor=mix(.45,.79,skin);

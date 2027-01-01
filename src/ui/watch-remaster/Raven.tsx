@@ -1,11 +1,11 @@
 import {eventPack} from './RavenEvent';
 import {Film,type Reel} from './RavenPerformance';
-import {useEffect,useRef,useState} from 'react';
+import {type PointerEvent,useEffect,useRef,useState} from 'react';
 import {ArrowLeft,ArrowRight,ChevronLeft,ChevronRight,LockKeyhole,Pause,Rotate3D,Swords,View,X} from 'lucide-react';
 import c from '../../../content/localization/watch-raven-ko.json';
 import copy from '../../../content/localization/watch-remaster-ko.json';
 import routes from '../../../content/localization/watch-route-ko.json';
-import {RavenRun,readRaven,ravenProgress,bladePower,forms,ravenForm,type RavenSave,type RavenMode} from '../../engine/watch-raven';
+import {RavenRun,readRaven,ravenProgress,bladePower,forms,ravenForm,type RavenSave,type RavenMode,type BladeMode} from '../../engine/watch-raven';
 import {missions,isOuter,terrain,type Mission} from '../../engine/watch-route';
 import {localDirection,views,type CameraMode} from './camera';
 import {FrameMeter} from './FrameMeter';
@@ -14,6 +14,11 @@ import {openRaven,readCostume,type RavenAsset} from './RavenAccess';
 import './raven.css';
 
 const saveKey='psi.watch.remaster.raven.v1';
+const controlKey=saveKey+'.controls';
+const modes:BladeMode[]=['semi','manual','auto'];
+function initialMode():BladeMode{
+  try{return modes.find(mode=>mode===localStorage.getItem(controlKey))??'semi'}catch{return 'semi'}
+}
 const locationName=(id:Mission)=>isOuter(id)?routes.outer[id][0]:copy.sites[id][0];
 function load(){
   try{return readRaven(JSON.parse(localStorage.getItem(saveKey)??'null'))}
@@ -130,6 +135,28 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
   const {game:g,blade}=session,trial=g.trial!,perf=meter?.reading;
   const [zoom,setZoom]=useState(false),[style,preview]=useState(blade.form);
   const [input]=useState(()=>({keys:new Set<string>(),id:-1,x:0,y:0,dx:0,dz:0,angle:-.24,zoom:false,style:blade.form,awaken:false,mode:'auto' as CameraMode,dash:false,pulse:false,skill:false}));
+  const [pad]=useState(()=>({mode:initialMode(),rush:false,light:-1,heavy:-1,x:0,y:0,ax:0,az:0,tap:false,release:false,hitX:50,hitY:50}));
+  const [mode,setMode]=useState(pad.mode);
+  function selectMode(value:BladeMode){
+    clearSword();input.keys.delete('KeyJ');input.keys.delete('KeyK');
+    pad.mode=value;setMode(value);
+    try{localStorage.setItem(controlKey,value)}catch{/* keep this sortie's choice */}
+  }
+  const stick=useRef<HTMLDivElement>(null);
+  function clearSword(){
+    pad.light=pad.heavy=-1;pad.ax=pad.az=0;pad.rush=pad.tap=pad.release=false;
+    blade.clearInput();
+  }
+  function startStrike(e:PointerEvent<HTMLButtonElement>,which:'light'|'heavy'){
+    if(pad[which]!==-1||film.current||e.button!==0)return;
+    e.currentTarget.setPointerCapture(e.pointerId);pad[which]=e.pointerId;
+    if(which==='light')pad.tap=true;
+    else{pad.x=e.clientX;pad.y=e.clientY;pad.ax=pad.az=0}
+  }
+  function finishStrike(e:PointerEvent<HTMLButtonElement>){
+    if(e.pointerId===pad.light)pad.light=-1;
+    if(e.pointerId===pad.heavy){pad.heavy=-1;pad.release=e.type==='pointerup'}
+  }
   const [film]=useState(()=>new Film()),[reel,showReel]=useState<Reel>();
   function stopFilm(){film.stop();showReel(undefined)}
   function playFilm(kind:Reel){
@@ -138,6 +165,8 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
   }
   function switchTo(next:Phase){
     input.id=-1;input.dx=input.dz=0;input.keys.clear();input.awaken=input.dash=input.pulse=input.skill=false;
+    clearSword();
+    if(stick.current)stick.current.hidden=true;
     current.current=next;change(next);meter?.pause();
     if(!inspect){
       if(next==='run')audio?.resume();else audio?.mute();
@@ -146,7 +175,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
   function camera(){input.mode=views[(views.indexOf(input.mode)+1)%views.length]!}
   useEffect(()=>{
     const el=canvas.current!,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
-    let gone=false,raf=0,last=0,draw=0;
+    let gone=false,raf=0,last=0,draw=0,stop=0;
     let view:ReturnType<typeof import('./renderer').createView>|undefined;
     let face:import('three').Texture|undefined;
     const pause=()=>{if(!inspect&&current.current==='run')switchTo('paused')};
@@ -165,20 +194,25 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
         if(e.code==='ArrowLeft'||e.code==='ArrowRight')input.angle+=e.code==='ArrowLeft'?-.12:.12;
         return;
       }
-      if(!['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyQ','KeyR','Escape','KeyP','KeyC'].includes(e.code))return;
+      if(!['KeyW','KeyA','KeyS','KeyD','ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space','KeyE','KeyQ','KeyR','KeyJ','KeyK','KeyL','Escape','KeyP','KeyC'].includes(e.code))return;
       e.preventDefault();e.stopPropagation();if(e.repeat)return;
       if(e.code==='Escape'||e.code==='KeyP'){
         if(current.current==='paused')switchTo('run');else pause();return;
       }
       if(current.current!=='run')return;
       input.keys.add(e.code);
+      if(e.code==='KeyJ')pad.tap=true;
+      if(e.code==='KeyL')pad.rush=true;
+      if(e.code==='KeyK')pad.ax=pad.az=0;
       if(e.code==='Space')input.dash=true;
       if(e.code==='KeyE')input.pulse=true;
       if(e.code==='KeyQ')input.skill=true;
       if(e.code==='KeyR')input.awaken=true;
       if(e.code==='KeyC')camera();
     }
-    const up=(e:KeyboardEvent)=>input.keys.delete(e.code);
+    const up=(e:KeyboardEvent)=>{
+      if(input.keys.delete(e.code)&&e.code==='KeyK'&&!film.current)pad.release=true;
+    };
     const hide=()=>{if(document.hidden)pause()};
     const held=(a:string,b:string)=>Number(input.keys.has(a)||input.keys.has(b));
     function frame(now:number){
@@ -187,20 +221,33 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
       if(current.current==='run'){
         const playing=!!film.current;
         if(playing&&film.advance(dt))showReel(undefined);
-        if(!playing&&!inspect){
+        const freeze=Math.min(dt,stop);stop-=freeze;
+        if(!playing&&!inspect&&dt>freeze){
           meter?.frame(now,el.width,el.height);
           const before=g.time,awakening=blade.awakenedAt;
           const dir=localDirection(input.dx+held('KeyD','ArrowRight')-held('KeyA','ArrowLeft'),input.dz+held('KeyS','ArrowDown')-held('KeyW','ArrowUp'),view.yaw);
-          if(session.step(dt,{...dir,dash:input.dash,pulse:input.pulse,skill:input.skill,awaken:input.awaken}))record(session.save);
+          const aim=localDirection(pad.ax,pad.az,view.yaw);
+          const sword={mode:pad.mode,rush:pad.rush,tap:pad.tap,held:pad.light!==-1||input.keys.has('KeyJ'),
+            charging:pad.heavy!==-1||input.keys.has('KeyK'),release:pad.release,
+            aim:Math.hypot(aim.x,aim.z)>18?Math.atan2(aim.x,aim.z):undefined};
+          if(session.step(dt-freeze,{...dir,sword,dash:input.dash,pulse:input.pulse,skill:input.skill,awaken:input.awaken}))record(session.save);
+          pad.rush=pad.tap=pad.release=false;
+          if(blade.contact>before&&!reduced){
+            stop=blade.impact.heavy?.059:blade.impact.perfect?.042:.023;
+            draw=-Infinity;
+          }
           input.awaken=input.dash=input.pulse=input.skill=false;
           audio?.tick(g,before);audio?.scene(g.boss?'boss':'field',site);
           if(g.status!=='active')switchTo('result');
           else if(film.trigger(awakening,blade.awakenedAt,reduced||input.mode==='overhead')){
-            showReel('eclipse');meter?.pause();
+            clearSword();showReel('eclipse');meter?.pause();
           }
         }
         view.render(g,reduced&&inspect?0:now*.001,dt,inspect,4,input.mode,inspect?input.angle:undefined,undefined,undefined,input.zoom,film.current);
-        if(now-draw>65&&!inspect){draw=now;paint(v=>v+1)}
+        if(g.time-blade.contact<.39){
+          const mark=view.project(blade.impact);pad.hitX=mark.x;pad.hitY=mark.y;
+        }
+        if(now-draw>32&&!inspect){draw=now;paint(v=>v+1)}
       }
       raf=requestAnimationFrame(frame);
     }
@@ -227,7 +274,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
       el.removeEventListener('webglcontextlost',lost);
     };
   },[session]);
-  const reset=()=>{input.id=-1;input.dx=input.dz=0};
+  const reset=()=>{if(stick.current)stick.current.hidden=true;input.id=-1;input.dx=input.dz=0};
   const active=phase==='run';
   const {level,max,value,goal,remaining}=session.progress;
   const ready=blade.getReadiness(g);
@@ -237,16 +284,24 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
   const awake=blade.awake(g.time),link=blade.followUntil>g.time;
   const warning=blade.duel&&g.time<g.alertUntil&&g.strikes.length&&g.attackName;
   const move=warning==='cross'||warning==='ring'||warning==='pincer'?c.pattern[warning]:'';
-  const action=g.time-blade.storm<1?(awake?c.enhanced:c.skill):g.time-blade.crescent<.65?c.follow:
-    g.time-blade.parry<.55?c.riposte:g.time-blade.flash<.55?c.draw:g.time-blade.cut<.76?blade.combo+' '+c.combo:'';
+  const power=blade.power(g.time),timed=blade.timing(g.time),hit=blade.impact;
+  const action=g.time-blade.rushAt<.46?c.rushCut:blade.winding?(power===1?c.release:c.charging):g.time-blade.heavyAt<.49?c.heavy:g.time-blade.storm<1?(awake?c.enhanced:c.skill):g.time-blade.crescent<.65?c.follow:
+    g.time-blade.parry<.55?c.riposte:g.time-blade.flash<.55?c.draw:blade.combo&&g.time-blade.cut<.76?blade.combo+' '+c.combo:'';
   return <div className="rv-field" data-phase={phase} data-clip={reel}>
     <canvas ref={canvas} onPointerDown={e=>{
       if(!active||film.current||input.id!==-1)return;
+      if(stick.current&&!inspect){
+        const o=stick.current;o.hidden=false;o.style.left=e.clientX+'px';o.style.top=e.clientY+'px';
+        o.style.setProperty('--dx','0px');o.style.setProperty('--dy','0px');
+      }
       input.id=e.pointerId;input.x=e.clientX;input.y=e.clientY;e.currentTarget.setPointerCapture(e.pointerId);
     }} onPointerMove={e=>{
       if(e.pointerId!==input.id)return;
       if(inspect){input.angle+=(e.clientX-input.x)*.015;input.x=e.clientX}
-      else{input.dx=(e.clientX-input.x)/45;input.dz=(e.clientY-input.y)/45}
+      else{input.dx=(e.clientX-input.x)/45;input.dz=(e.clientY-input.y)/45;
+        const k=31/Math.max(1,Math.hypot(input.dx,input.dz));
+        stick.current?.style.setProperty('--dx',k*input.dx+'px');stick.current?.style.setProperty('--dy',k*input.dz+'px');
+      }
     }} onPointerUp={e=>{if(e.pointerId===input.id)reset()}} onLostPointerCapture={reset} onPointerCancel={reset}/>
     {active&&reel?<div className="rv-film">
       <strong>{reel==='eclipse'?c.awakened:c.swordReel}</strong>
@@ -261,6 +316,9 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
         <nav>{forms.map((lv,i)=><button key={lv} aria-pressed={style===i}
           onClick={()=>{input.style=i;preview(i)}}>{c.forms[i]}<span>{c.level}{lv}</span></button>)}</nav>
       </div></>:active&&<>
+      <div ref={stick} hidden className="rv-stick"/>
+      {g.time-blade.contact<.37&&<div key={blade.contact} className="rv-damage" data-strong={hit.heavy||hit.perfect}
+        style={{left:pad.hitX+'%',top:pad.hitY+'%'}}>{hit.blocked?c.blocked:hit.perfect?c.perfect:''} {hit.damage}</div>}
       <header>
         <strong>{c.level}{blade.level}　{Math.ceil(g.player.hp)} HP<progress value={g.player.hp} max={g.maxHP}/></strong>
         <b>{unit} {blade.duel?blade.phase:trial.round}{seconds!==undefined&&<>{blade.duel?'/3':'/12'} <time aria-label={c.timeLeft} className={seconds<=30?'rv-urgent':''}>{clock}</time></>}
@@ -272,8 +330,27 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
       {g.boss&&<progress className="rv-boss" value={g.boss.hp} max={g.bossCapacity}/>}
       {perf&&<small className="rv-meter">{perf.fps.toFixed(1)} FPS · P95 {perf.p95.toFixed(1)} ms</small>}
       <aside>{(move||blade.shield)&&<span>{move}{move&&blade.shield?'　·　':''}{blade.shield?c.shield:''}</span>}{action}</aside>
-      {g.time<5&&<div className="rv-hint">{blade.duel?c.hunt:c.tip}<span>{c.guide}</span></div>}
-      <footer>
+      <button className="rv-mode" title={c.control} onClick={()=>selectMode(modes[(modes.indexOf(mode)+1)%modes.length]!)}>
+        <Rotate3D size={14}/>{c.modes[mode]}
+      </button>
+      {g.time<4&&input.id===-1&&!blade.winding&&<div className="rv-hint">{c.tips[mode]}<span>{c.guide}</span></div>}
+      <footer data-hand="true">
+          <button className="rv-rush" disabled={!ready.rush} onPointerDown={e=>{if(e.button===0)pad.rush=true}}
+            onClick={e=>{if(!e.detail)pad.rush=true}}>
+            {c.rushCut}<span>{ready.rush?c.ready:blade.rushRemaining(g.time)?blade.rushRemaining(g.time).toFixed(1)+'s':c.approach}</span>
+          </button>
+          <button className="rv-cut" aria-label={c.cut} data-timed={timed} data-active={pad.light!==-1||input.keys.has('KeyJ')}
+            onPointerDown={e=>startStrike(e,'light')} onPointerUp={finishStrike} onLostPointerCapture={finishStrike} onPointerCancel={finishStrike}
+            onClick={e=>{if(!e.detail)pad.tap=true}}>
+            <Swords size={24}/>{c.cut}<span>{timed?c.now:blade.queued?c.queued:c.hold}</span>
+          </button>
+          <button className="rv-charge" aria-label={c.heavy} data-full={power===1}
+            onPointerDown={e=>startStrike(e,'heavy')} onPointerMove={e=>{if(e.pointerId===pad.heavy){pad.ax=e.clientX-pad.x;pad.az=e.clientY-pad.y}}}
+            onPointerUp={finishStrike} onPointerCancel={finishStrike} onLostPointerCapture={finishStrike}
+            onClick={e=>{if(!e.detail)pad.release=true}}
+            style={blade.winding?{background:'conic-gradient(#e58431 '+power*360+'deg,#321828ef 0)'}:undefined}>
+            {c.heavy}<span>{blade.winding?(power===1?c.release:Math.floor(100*power)+'%'):c.store}</span>
+          </button>
         <button className="rv-awake" aria-pressed={awake>0} disabled={blade.spirit<100||!!awake} onClick={()=>{input.awaken=true}}>
           {awake?c.awakened:c.awake}<span>{awake?awake.toFixed(1)+'s':blade.spirit===100?c.ready:blade.spirit+'%'}</span>
         </button>
@@ -281,7 +358,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
         const available=key==='dash'?g.dash<=0:key==='pulse'?ready.draw:ready.skill;
         const energy=key==='pulse'?g.charge:g.skill;
         const hint=available?c.ready:key==='dash'?g.dash.toFixed(1):energy<100?Math.floor(energy)+'%':ready.target?c.approach:c.waiting;
-        return <button key={key} className={key==='pulse'&&link?'rv-link':''} disabled={!available} onClick={()=>{input[key]=true}}>
+        return <button key={key} className={'rv-'+key+(key==='pulse'&&link?' rv-link':'')} disabled={!available} onClick={()=>{input[key]=true}}>
           {key==='pulse'?(link?c.follow:c.draw):key==='skill'&&awake?c.enhanced:c[key]}<span>{hint}</span>
         </button>
       })}</footer>
@@ -297,7 +374,12 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
           <progress max={goal} value={value}/>
           {level>blade.level&&<b>{c.next}　{c.power} {Number(bladePower(level).toFixed(2))}　·　HP +{(level-blade.level)*3}</b>}
         </div>
-        {phase==='paused'&&<p>{c.info}<br/>{c.lesson}</p>}
+        {phase==='paused'&&<>
+          <div className="rv-modes" role="group" aria-label={c.control}>
+            {modes.map(m=><button key={m} aria-pressed={mode===m} onClick={()=>selectMode(m)}>{c.modes[m]}</button>)}
+          </div>
+          <p>{c.tips[mode]}<br/>{c.rules}<br/>{c.guide}</p>
+        </>}
         <p>{failed?c.unsaved:c.save}</p>
       </>}
       {phase==='result'&&<button className="rv-primary" onClick={retry}>{c.again}</button>}

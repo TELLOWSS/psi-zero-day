@@ -71,11 +71,11 @@ it('advertises draw only within reach of a live target and never wastes a charge
   const r=sortie(),g=r.game;
   g.skill=100;
   const ready=()=>r.blade.getReadiness(g);
-  expect(ready()).toEqual({draw:false,target:false,skill:false});
+  expect(ready()).toEqual({draw:false,rush:false,target:false,skill:false});
   r.step(.05,idle);
   const b=g.boss!;
   g.player.x=b.x;g.player.z=b.z+7.01;
-  expect(ready()).toEqual({draw:false,target:true,skill:true});
+  expect(ready()).toEqual({draw:false,rush:false,target:true,skill:true});
   g.player.z=b.z+7;
   expect(ready().draw).toBe(true);
   g.charge=99;

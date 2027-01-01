@@ -302,6 +302,18 @@ export class Soundtrack {
     }
     this.rumble.gain.setTargetAtTime(game.hazardActive?.167:.067,t,.11);
     this.rotor.frequency.setTargetAtTime((p.moving?118:86)+Math.sin(t*3)*3,t,.14);
+    const blade=game.blade,bus=this.buses.effects;
+    if(blade&&blade.cut>since){
+      const right=blade.strokeIndex%2===0;
+      this.voice(bus,t,right?3800:5100,620,.17,.18,'noise',right?.25:-.25,.028);
+    }
+    if(blade&&blade.contact>since){
+      const {perfect,heavy,blocked}=blade.impact;
+      this.voice(bus,t,heavy?145:205,42,heavy?.23:.12,blocked?.11:heavy?.46:.28);
+      this.voice(bus,t,7800,blocked?3100:980,.083,.23,'noise');
+      this.voice(bus,t,blocked?2960:1730,blocked?2540:1360,blocked?.33:.14,.065,'triangle');
+      if(perfect)this.voice(bus,t+.016,3940,3420,.23,.06,'sine');
+    }
     const played=new Set<string>();
     for(const cue of game.effects)if(cue.time>since&&!played.has(cue.kind)){
       this.effect(cue,game);played.add(cue.kind);

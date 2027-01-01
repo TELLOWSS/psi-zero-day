@@ -313,6 +313,10 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     const sweep=brief||cut?0:ravenShot(g,mode,reduced);
     if(closeFace)camera.fov=portrait?38:31;
     else camera.fov-=sweep*6;
+    if(!brief&&!cut&&!reduced&&mode!=='overhead'&&g.blade){
+      const b=g.blade;
+      camera.fov-=(b.impact.heavy?2.1:b.impact.perfect?1.26:.63)*Math.max(0,1-(g.time-b.contact)*6);
+    }
     camera.updateProjectionMatrix();
     if(shot){
       // Horizontal shift only. Keep picking and world-space labels on this frustum.
