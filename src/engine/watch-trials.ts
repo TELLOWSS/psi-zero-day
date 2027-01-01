@@ -8,7 +8,7 @@ export const formats=['survival','rush','secret'] as const;
 export const contracts=['calm','gale','thunder','whiteout'] as const;
 export type Format=typeof formats[number];
 export type Contract=typeof contracts[number];
-export type Dispatch={format:Format;contract:Contract};
+export type Dispatch={format:Format;contract:Contract;week?:number};
 export const contractGoal=5;
 export const shadowRoutes={
   harbor:['hold','dash','pulse'],tunnel:['pulse','hold','hold'],tower:['dash','dash','hold'],

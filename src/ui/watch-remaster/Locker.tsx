@@ -1,3 +1,4 @@
+import {Partner,Workshop} from './Strategy';
 import x from '../../../content/localization/watch-trials-ko.json';
 import {useEffect,useRef,useState} from 'react';
 import {ArrowLeft,Check,ChevronLeft,ChevronRight,ChevronsUp,LockKeyhole,Package,Rotate3D,Trophy} from 'lucide-react';
@@ -164,7 +165,8 @@ export function Locker({store,g,loadout,back,apply}:{store:ReturnType<typeof use
         <nav>{pages.map(k=><button key={k} aria-pressed={page===k} onClick={()=>set(k)}>{c.tabs[k]}</button>)}</nav>
         <div className="lc-scroll" key={page+id}>
           {store.failed&&<p role="alert">{c.offline}</p>}
-          {page==='skills'?<Training id={id} p={p} edit={edit}/>:page==='gear'?<Equipment id={id} p={p} scrap={profile.scrap} edit={edit}/>:
+          {page==='skills'?<><Training id={id} p={p} edit={edit}/><Partner id={id} profile={profile} edit={edit}/></>:
+            page==='gear'?<><Equipment id={id} p={p} scrap={profile.scrap} edit={edit}/><Workshop id={id} profile={profile} edit={edit}/></>:
             page==='relics'?<Relics id={item} view={view} p={p} profile={profile} edit={edit}/>:
             page==='goals'?<Goals profile={profile}/>:<Rankings profile={profile} g={g}/>}
         </div>

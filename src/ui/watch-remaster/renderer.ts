@@ -1,3 +1,4 @@
+import {strategyView} from './StrategyView';
 import {attackBeat,driveTool} from './AttackMotion';
 import {portraitShot,wreckShot,type Ending} from './EndingShot';
 import {combatFx} from './CombatFx';
@@ -227,6 +228,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     enemies[maxEscorts]!.model=rig.group;heavyParts=plates(rig.group);
     for(const part of heavyParts)part.material.transparent=true;
   }
+  const renderStrategy=strategyView(arena,reduced);
   const updateCombat=combatFx(vfx,reduced);
   function draw(focus?:number){
     if(lens&&focus!==undefined&&scale>.8)lens.draw(scene,camera,focus);
@@ -311,6 +313,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     }
     const lift=reveal===undefined?0:revealBoss(g,reveal);
     const closeup=reveal!==undefined&&reveal<.76;
+    renderStrategy(g,t,dt,brief||closeup);
     updateCombat(g,wind,low,reveal);
     const injury=g.effects.find(e=>e.kind==='hit');
     suit(g,harbor&&reduced&&brief?0:t,dt,brief,undefined,inspect,injury?g.time-injury.time:Infinity,reduced);

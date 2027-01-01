@@ -1,3 +1,4 @@
+import {canBuild,readVault,recipes,settleWeek,type Legend,type Vault} from './watch-strategy';
 import {decorate,readService,type Service,type Medal} from './watch-trials';
 import {operators,difficulties,type Difficulty,type Operator} from './watch-campaign';
 import {missions,type Mission} from './watch-route';
@@ -9,12 +10,12 @@ export const branches=['drive','guard'] as const;
 export const options=['cell','kit','scan'] as const;
 export type Branch=typeof branches[number];
 export type Option=typeof options[number];
-export type Pilot={xp:number;tier:number;path?:Branch;option?:Option;relic?:Mission;set?:SetKey};
+export type Pilot={xp:number;tier:number;path?:Branch;option?:Option;relic?:Mission;set?:SetKey;legend?:Legend;partner?:Operator};
 export type Entry={score:number;operator:Operator;seconds:number;day:number};
 export type Board={best:number;rows:Entry[]};
 type Period={key:number;value:number};
 export type Career={
-  service:Service;
+  service:Service;vault:Vault;
   pilots:Record<Operator,Pilot>;scrap:number;unlocked:Mission[];
   boards:Record<string,Board>;day:Period;week:Period;
 };
@@ -32,10 +33,12 @@ const compare=(a:Entry,b:Entry)=>b.score-a.score||a.seconds-b.seconds||a.day-b.d
 export function readCareer(value?:unknown):Career{
   const data=(value&&typeof value==='object'?value:{}) as Partial<Career>;
   const unlocked=missions.filter(id=>Array.isArray(data.unlocked)&&data.unlocked.includes(id));
+  const vault=readVault(data.vault);
   const pilots={} as Career['pilots'];
   for(const id of operators){
     const raw=data.pilots?.[id],xp=count(raw?.xp),tier=count(raw?.tier)<=prices.length?count(raw?.tier):0;
-    pilots[id]={xp,tier,path:xp>=milestones[1]!?contains(branches,raw?.path):undefined,
+    pilots[id]={xp,tier,legend:contains(vault.owned,raw?.legend),
+      partner:raw?.partner===id?undefined:contains(operators,raw?.partner),path:xp>=milestones[1]!?contains(branches,raw?.path):undefined,
       option:tier?contains(options,raw?.option):undefined,relic:contains(unlocked,raw?.relic)};
   }
   const boards:Career['boards']={};
@@ -51,7 +54,7 @@ export function readCareer(value?:unknown):Career{
     boards[k]={best:Math.max(count(raw.best),rows[0]?.score??0),rows};
   }
   const period=(p?:Period)=>({key:count(p?.key,100000),value:count(p?.value)});
-  return {pilots,unlocked,service:readService(data.service),boards,scrap:count(data.scrap),day:period(data.day),week:period(data.week)};
+  return {pilots,unlocked,vault,service:readService(data.service),boards,scrap:count(data.scrap),day:period(data.day),week:period(data.week)};
 }
 
 // Historical scores have no operator, time or date. Keep the best, never invent a ranked run.
@@ -62,12 +65,24 @@ export function inheritClear(c:Career,id:Mission,d:Difficulty,mode:RecordMode,sc
   c.boards[k]={best:Math.max(count(score),old?.best??0),rows:old?.rows??[]};
 }
 
-export type Change={type:'title';value?:Medal}|{type:'path';value:Branch}|{type:'option';value:Option}|
+export type Change={type:'build';value:Legend}|{type:'legend';value?:Legend}|{type:'partner';value:Operator}|
+  {type:'title';value?:Medal}|{type:'path';value:Branch}|{type:'option';value:Option}|
   {type:'upgrade'}|{type:'relic';value?:Mission};
 export function change(c:Career,id:Operator,action:Change):Career{
   const p={...c.pilots[id]};
   let scrap=c.scrap;
   switch(action.type){
+    case 'build':{
+      const k=action.value;
+      if(!canBuild(c.vault,c.unlocked,scrap,k))return c;
+      return {...c,scrap:scrap-recipes[k].parts,vault:{...c.vault,owned:[...c.vault.owned,k]}};
+    }
+    case 'legend':
+      if(action.value&&!c.vault.owned.includes(action.value))return c;
+      p.legend=action.value;break;
+    case 'partner':
+      if(action.value===id||!operators.includes(action.value))return c;
+      p.partner=action.value;break;
     case 'title':
       if(action.value&&!c.service.earned.includes(action.value))return c;
       return {...c,service:{...c.service,title:action.value}};
@@ -175,7 +190,7 @@ export function challengeFor(c:Career,period:'day'|'week',day:number){
   const [goal,need]=cycle[key%cycle.length]!;
   return {key,goal,need,value:old.key===key?Math.min(need,old.value):0,reward:short?2:7};
 }
-export type Payout={medals:Medal[];xp:number;scrap:number;unlock?:Mission;rank:number;record:boolean;day:boolean;week:boolean;levelUp:boolean};
+export type Payout={seasonPay:number;medals:Medal[];xp:number;scrap:number;unlock?:Mission;rank:number;record:boolean;day:boolean;week:boolean;levelUp:boolean};
 export function settleCareer(old:Career,g:WestGate,day:number){
   if(g.status==='active'||g.payout)return;
   const c=readCareer(old),p=c.pilots[g.operator],before=level(p),clear=g.status==='clear';
@@ -183,7 +198,8 @@ export function settleCareer(old:Career,g:WestGate,day:number){
   const base=trial?Math.min(200,trial.progress*8)+(trial.fulfilled?50:0):clear?(g.shift?175:100):0;
   const scrap=trial?Math.min(10,trial.progress)+(trial.paid?5:0):clear?(g.shift?5:3):0;
   const xp=base+Math.min(50,g.kills*2)+25*g.tactics.completed;
-  const reward:Payout={xp,medals:decorate(c.service,g),scrap:scrap+g.tactics.completed,
+  const seasonPay=settleWeek(c.vault,g,day);
+  const reward:Payout={xp,seasonPay,medals:decorate(c.service,g),scrap:scrap+g.tactics.completed+seasonPay,
     rank:0,record:false,day:false,week:false,levelUp:false};
   p.xp=count(p.xp+xp);reward.levelUp=level(p)>before;
   const earned={clear:Number(trial?.fulfilled??clear),kills:g.kills,calls:g.tactics.completed,evade:g.counter.count};

@@ -1,3 +1,5 @@
+import strategyText from '../../../content/localization/watch-strategy-ko.json';
+import {StrategyReport} from './Strategy';
 import {Rewards} from './Locker';
 import {comboWindow} from '../../engine/watch-tactics';
 import {Debrief} from './Tactics';
@@ -22,11 +24,13 @@ function benefit(chip:Chip,linked:boolean){
 }
 export function ChipLabel({g,index}:{g:WestGate;index:number}){
   const chip=g.counter.offers(g)[index];
-  if(!chip)return null;
+  const trait=g.strategy.offer(index);
+  const label=trait&&<small className="ws-trait">{strategyText.trait} · {strategyText.traits[trait]}</small>;
+  if(!chip)return label?<em className="wc-chip">{label}</em>:null;
   const linked=g.counter.linked(chip);
   return <em className="wc-chip" data-grade={chip.tier} title={c.rule}>
     <Cpu size={13}/>{c.grade[chip.tier]} {linked?' · '+c.link+' ×1.5':''}
-    <small>{c.triggers[chip.trigger]} → {benefit(chip,linked)}</small>
+    <small>{c.triggers[chip.trigger]} → {benefit(chip,linked)}</small>{label}
   </em>;
 }
 export function CircuitBook({back}:{back:()=>void}){
@@ -62,7 +66,7 @@ export function CounterHud({g}:{g:WestGate}){
 }
 export function CounterReport({g,paused}:{g:WestGate;paused:boolean}){
   const a=g.counter;
-  return <>{!paused&&<><Debrief g={g}/><Rewards g={g}/></>}<div className="wc-report">
+  return <>{!paused&&<><Debrief g={g}/><Rewards g={g}/></>}<StrategyReport g={g} paused={paused}/><div className="wc-report">
     {paused?<>{c.hint}<br/>{c.timing}<br/>{tac.combo} · {comboWindow}{tac.comboRule}</>:<>{c.perfect} {a.count}　{c.chain} ×{a.peak}　{c.bonus} +{Math.round(a.points*g.rules.reward*(g.trial?.multiplier??1))}</>}
     {paused&&a.chips.map(k=><div key={k.trigger}>{c.triggers[k.trigger]} → {benefit(k,a.linked(k))} {a.linked(k)?c.link:''}</div>)}
   </div></>;
