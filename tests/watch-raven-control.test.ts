@@ -172,3 +172,13 @@ it('does not carry a buffered precision bonus through an interrupted approach',(
   frame({tap:true,mode:'semi'});wait(37,{mode:'semi'});
   expect(b.impact.perfect).toBe(false);expect(b.contact).toBeGreaterThan(.6);
 });
+
+it('lights each link on contact, not during windup, and clears the meter on consumption',()=>{
+  const {b,g,frame,wait}=duel();
+  const mode='semi';
+  frame({tap:true,mode});expect(b.connected(g.time)).toBe(0);
+  wait(10,{mode});expect(b.connected(g.time)).toBe(1);
+  wait(9,{mode});expect(b.combo).toBe(2);expect(b.connected(g.time)).toBe(1);
+  wait(65,{mode});expect(b.connected(g.time)).toBe(5);
+  frame({tap:true,mode});expect(b.connected(g.time)).toBe(0);
+});

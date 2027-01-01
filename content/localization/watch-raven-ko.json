@@ -1,9 +1,9 @@
 {
   "hits":"HITS","barrier":"방벽","seek":"추적","counter":"반격",
-  "linkHelp":"정밀 회피 후 베기로 반격 · 5타 후 베기로 월광참 · 초상화로 각성",
+  "linkHelp":"정밀 회피 후 반격 · 5타 후 월광참 · 초상화로 각성",
   "cut":"베기","heavy":"강베기","store":"모으기","charging":"힘 모으기","release":"놓기","perfect":"정밀","blocked":"방어","hold":"꾹 연타","now":"지금!","queued":"연결",
   "rushCut":"비연참","control":"공격 방식 변경","modes":{"semi":"반자동","manual":"수동","auto":"자동"},
-  "tips":{"semi":"베기로 접근 · 5타 후 한 번 더 눌러 월광참","manual":"한 번에 한 칼 · 길게 누르면 연속 베기","auto":"적이 가까워지면 자동으로 연속 베기"},
+  "tips":{"semi":"베기로 접근 · 5타 후 한 번 더 눌러 월광참","manual":"한 번에 한 칼 · 길게 누르면 연속 베기","auto":"가까운 적을 자동 추적해 연속 베기"},
   "rules":"금빛에 맞춰 베면 피해 +55% · 강베기를 끌어 방향을 정하고 놓으세요",
   "event":"한정 공개","retry":"다시 시도",
   "swordReel":"장검 연속기","eclipseReel":"각성 변신","skip":"건너뛰기",

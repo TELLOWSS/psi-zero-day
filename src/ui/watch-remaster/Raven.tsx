@@ -298,10 +298,10 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
   const warning=blade.duel&&g.time<g.alertUntil&&g.strikes.length&&g.attackName;
   const move=warning==='cross'||warning==='ring'||warning==='pincer'?c.pattern[warning]:'';
   const power=blade.power(g.time),timed=blade.timing(g.time),hit=blade.impact;
-  const next=blade.action(g);
+  const next=blade.action(g),connected=blade.connected(g.time);
   const incoming=g.strikes.some(s=>s.delay<=.36&&Math.hypot(s.x-g.player.x,s.z-g.player.z)<=s.radius+.4);
   const action=g.time-blade.counterAt<.48?c.counter:g.time-blade.rushAt<.46?c.rushCut:blade.winding?(power===1?c.release:c.charging):g.time-blade.heavyAt<.49?c.heavy:g.time-blade.storm<1?(awake?c.enhanced:c.skill):g.time-blade.crescent<.65?c.follow:
-    g.time-blade.parry<.55?c.riposte:g.time-blade.flash<.55?c.draw:blade.combo&&g.time-blade.cut<.76?blade.combo+' '+c.combo:'';
+    g.time-blade.parry<.55?c.riposte:g.time-blade.flash<.55?c.draw:'';
   return <div className="rv-field" data-phase={phase} data-clip={reel}>
     <canvas ref={canvas} onPointerDown={e=>{
       if(!active||film.current||input.id!==-1)return;
@@ -353,7 +353,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
         </div>
         <div className="rv-vs">
           <b>{unit}　{blade.duel?blade.phase:trial.round}{seconds!==undefined&&(blade.duel?' / 3':' / 12')}</b>
-          {seconds!==undefined&&<time aria-label={c.timeLeft} className={seconds<=30?'rv-urgent':''}>{clock}</time>}
+          {seconds!==undefined&&<> <time aria-label={c.timeLeft} className={seconds<=30?'rv-urgent':''}>{clock}</time></>}
           {g.boss&&<progress className="rv-boss" value={g.boss.hp} max={g.bossCapacity} aria-label={unit}/>}
           {(move||blade.shield)&&<em>{move}{move&&blade.shield?'　·　':''}{blade.shield?c.barrier:''}</em>}
         </div>
@@ -363,7 +363,10 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
       {perf&&<small className="rv-meter">{perf.fps.toFixed(1)} FPS · P95 {perf.p95.toFixed(1)} ms</small>}
       <aside className="rv-chain">
         {blade.hits>1&&<b key={blade.lastHit}>{blade.hits}<i>{c.hits}</i></b>}
-        <strong>{action}</strong>
+        {connected>0&&<div className="rv-beats" data-ready={connected===5} role="meter" aria-label={c.combo} aria-valuemin={0} aria-valuemax={5} aria-valuenow={connected}>
+          {[1,2,3,4,5].map(n=><i key={n} data-lit={n<=connected}/>)}
+        </div>}
+        {action&&<strong>{action}</strong>}
         {session.gained>0&&<small>+{session.gained} {c.xp}{level>blade.level&&<>　{c.level}{level}</>}</small>}
       </aside>
       {g.time<4&&input.id===-1&&!blade.winding&&!blade.hits&&<div className="rv-hint">{c.tips[mode]}</div>}

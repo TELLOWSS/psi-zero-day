@@ -230,3 +230,7 @@ dialog.rv {
 .rv .rv-field .rv-damage[data-strong=true]{font-size:clamp(29px,6vh,58px);color:#ffe05e}
 @media(orientation:portrait){.rv .rv-status>div{min-width:123px}.rv .rv-status small{font-size:11px}}
 @media(max-height:375px) and (orientation:landscape){.rv .rv-vs em{font-size:10px}.rv .rv-field .rv-hint{display:none}}
+.rv .rv-beats{display:flex;gap:3px;margin:4px 0 5px 3px;transform:skewX(-24deg)}
+.rv .rv-beats i{width:clamp(10px,2.5dvh,18px);height:clamp(5px,1.1dvh,8px);border:1px solid #e5f6fd7a;background:#02081ebd;box-shadow:0 1px 3px #05081999}
+.rv .rv-beats i[data-lit=true]{background:#7affff;border-color:#c4f9ff}
+.rv .rv-beats[data-ready=true] i{background:#ffd55f;box-shadow:0 0 8px #fcb53d;border-color:#fff2c6}

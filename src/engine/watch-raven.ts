@@ -21,7 +21,7 @@ export const forms=[1,10,20,30] as const;
 export const ravenForm=(lv:number)=>forms.filter(n=>lv>=n).length-1;
 export const duelLimit=120;
 export const awakeDuration=8;
-const drawWindow=.95;
+const drawWindow=.95,chainWindow=.94;
 
 const drawReach=7;
 export function ravenProgress(xp:number){
@@ -115,6 +115,11 @@ export class Blade {
   get winding(){return this.chargingAt!==undefined}
   power(t:number){return this.chargingAt===undefined?0:Math.min(1,(t-this.chargingAt)/fullCharge)}
   get queued(){return this.queuedUntil>0}
+  connected(t:number){
+    if(this.followUntil>t)return 5;
+    if(t-this.cut>chainWindow)return 0;
+    return Math.max(0,this.combo-Number(this.contact<this.cut));
+  }
   timing(t:number){return this.combo>0&&this.combo<5&&this.contact>=this.cut&&t>=this.cut+.55*(this.next-this.cut)&&t<=this.next+.085}
   clearInput(){
     this.seeking=undefined;this.chain=false;
@@ -271,7 +276,7 @@ export class Blade {
         const inReach=closest&&closest.r<=range+(closest.d.heavy?1.1:0);
         if(!inReach||sword.mode!=='semi')this.chain=false;
         if(!heavy&&!this.queued&&!sword.held&&!this.chain&&!(inReach&&sword.mode==='auto'))return;
-        this.combo=heavy?0:t-this.cut>.94?1:this.combo%5+1;
+        this.combo=heavy?0:t-this.cut>chainWindow?1:this.combo%5+1;
         this.strokeIndex=this.combo;
         this.facing=heavy?.aim??targetAim;
         this.cut=t;
@@ -302,7 +307,7 @@ export class Blade {
       const dist=Math.max(0,closest.r-1.25);
       p.x+=Math.sin(aim)*dist;p.z+=Math.cos(aim)*dist;
     }
-    if(!swing)this.combo=counter||follow?0:t-this.cut>.94?1:this.combo%5+1;
+    if(!swing)this.combo=counter||follow?0:t-this.cut>chainWindow?1:this.combo%5+1;
     if(follow){this.crescent=t;this.followUntil=-Infinity}
     if(!swing){this.strokeIndex=this.combo;this.cut=t;this.next=t+(ultimate?.85:lunge?.42:speed)}
     const finisher=this.combo===5;
