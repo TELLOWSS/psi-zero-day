@@ -33,7 +33,7 @@ export function createHarborLens(gl:T.WebGLRenderer,compact:boolean){
   const plate=new T.WebGLRenderTarget(1,1,{depthBuffer:false,colorSpace:T.SRGBColorSpace});
   const pixel=new T.Vector2();
   const uniforms={
-    picture:{value:frame.texture},zMap:{value:frame.depthTexture},soft:{value:plate.texture},
+    studio:{value:0},picture:{value:frame.texture},zMap:{value:frame.depthTexture},soft:{value:plate.texture},
     px:{value:pixel},clipRange:{value:new T.Vector2()},focus:{value:3},cinema:{value:1},lite:{value:0}
   };
   const vertexShader=`
@@ -54,7 +54,7 @@ export function createHarborLens(gl:T.WebGLRenderer,compact:boolean){
     varying vec2 vUv;
     uniform sampler2D picture,soft,zMap;
     uniform vec2 px,clipRange;
-    uniform float focus,cinema,lite;
+    uniform float focus,cinema,lite,studio;
     vec3 shine(vec3 c){return c*smoothstep(.5,.96,max(c.r,max(c.g,c.b)));}
     void main(){
       vec3 c=texture2D(picture,vUv).rgb;
@@ -69,6 +69,10 @@ export function createHarborLens(gl:T.WebGLRenderer,compact:boolean){
           float coc=smoothstep(focus+.38,focus+4.,dist);
           vec3 blur=texture2D(soft,vUv).rgb*.4+(l+r+a+b)*.15;
           c=mix(c,blur,.91*coc);
+          if(studio>.5){
+            float back=smoothstep(focus+.58,focus+1.45,dist);
+            c*=mix(vec3(1.),vec3(.32,.26,.28),back);
+          }
           vec3 streak=shine(texture2D(soft,vUv-3.*dx).rgb)+shine(texture2D(soft,vUv+3.*dx).rgb);
           c+=.038*streak;
         }
@@ -88,7 +92,8 @@ export function createHarborLens(gl:T.WebGLRenderer,compact:boolean){
     }`});
   const quad=new FullScreenQuad(down);
   return {
-    draw(scene:T.Scene,camera:T.PerspectiveCamera,focus:number|undefined,lite=false){
+    draw(scene:T.Scene,camera:T.PerspectiveCamera,focus:number|undefined,lite=false,studio=false){
+      uniforms.studio.value=studio?1:0;
       const w=gl.domElement.width,h=gl.domElement.height;
       frame.setSize(w,h);
       plate.setSize(Math.max(1,w>>2),Math.max(1,h>>2));

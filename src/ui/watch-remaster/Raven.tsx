@@ -1,11 +1,12 @@
+import {Gauge,Rune} from './RavenGlyph';
 import {eventPack} from './RavenEvent';
 import {Film,type Reel} from './RavenPerformance';
 import {type PointerEvent,useEffect,useRef,useState} from 'react';
-import {ArrowLeft,ArrowRight,ChevronLeft,ChevronRight,LockKeyhole,Pause,Rotate3D,Swords,View,X} from 'lucide-react';
+import {ArrowLeft,ArrowRight,ChevronLeft,ChevronRight,LockKeyhole,Pause,Rotate3D,Swords,View,X,RefreshCw} from 'lucide-react';
 import c from '../../../content/localization/watch-raven-ko.json';
 import copy from '../../../content/localization/watch-remaster-ko.json';
 import routes from '../../../content/localization/watch-route-ko.json';
-import {RavenRun,readRaven,ravenProgress,bladePower,forms,ravenForm,type RavenSave,type RavenMode,type BladeMode} from '../../engine/watch-raven';
+import {RavenRun,readRaven,ravenProgress,bladePower,forms,ravenForm,rushCooldown,type RavenSave,type RavenMode,type BladeMode} from '../../engine/watch-raven';
 import {missions,isOuter,terrain,type Mission} from '../../engine/watch-route';
 import {localDirection,views,type CameraMode} from './camera';
 import {FrameMeter} from './FrameMeter';
@@ -44,7 +45,7 @@ export default function Raven({close,muted}:Props){
     const controller=new AbortController();
     const {signal}=controller;
     warn('');
-    void fetch(eventPack,{credentials:'omit',cache:'no-store',signal}).then(async response=>{
+    void fetch(eventPack,{credentials:'same-origin',cache:'no-store',signal}).then(async response=>{
       if(!response.ok)throw Error();
       const bytes=await response.arrayBuffer();
       if(!signal.aborted)setAsset(readCostume(bytes));
@@ -134,8 +135,8 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
   const [,paint]=useState(0),[meter]=useState(()=>new URLSearchParams(location.search).get('perf')==='1'?new FrameMeter():undefined);
   const {game:g,blade}=session,trial=g.trial!,perf=meter?.reading;
   const [zoom,setZoom]=useState(false),[style,preview]=useState(blade.form);
-  const [input]=useState(()=>({keys:new Set<string>(),id:-1,x:0,y:0,dx:0,dz:0,angle:-.24,zoom:false,style:blade.form,awaken:false,mode:'auto' as CameraMode,dash:false,pulse:false,skill:false}));
-  const [pad]=useState(()=>({mode:initialMode(),rush:false,light:-1,heavy:-1,x:0,y:0,ax:0,az:0,tap:false,release:false,hitX:50,hitY:50}));
+  const [input]=useState(()=>({keys:new Set<string>(),id:-1,x:0,y:0,dx:0,dz:0,angle:.42,zoom:false,style:blade.form,awaken:false,mode:'auto' as CameraMode,dash:false,pulse:false,skill:false}));
+  const [pad]=useState(()=>({mode:initialMode(),rush:false,light:-1,heavy:-1,x:0,y:0,ax:0,az:0,tap:false,release:false,hitX:50,hitY:50,off:false,aimX:50,aimY:50,angle:0}));
   const [mode,setMode]=useState(pad.mode);
   function selectMode(value:BladeMode){
     clearSword();input.keys.delete('KeyJ');input.keys.delete('KeyK');
@@ -222,6 +223,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
         const playing=!!film.current;
         if(playing&&film.advance(dt))showReel(undefined);
         const freeze=Math.min(dt,stop);stop-=freeze;
+        const slow=!reduced&&g.time-blade.parry<.24&&blade.counterUntil>g.time?.46:1;
         if(!playing&&!inspect&&dt>freeze){
           meter?.frame(now,el.width,el.height);
           const before=g.time,awakening=blade.awakenedAt;
@@ -230,7 +232,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
           const sword={mode:pad.mode,rush:pad.rush,tap:pad.tap,held:pad.light!==-1||input.keys.has('KeyJ'),
             charging:pad.heavy!==-1||input.keys.has('KeyK'),release:pad.release,
             aim:Math.hypot(aim.x,aim.z)>18?Math.atan2(aim.x,aim.z):undefined};
-          if(session.step(dt-freeze,{...dir,sword,dash:input.dash,pulse:input.pulse,skill:input.skill,awaken:input.awaken}))record(session.save);
+          if(session.step((dt-freeze)*slow,{...dir,sword,dash:input.dash,pulse:input.pulse,skill:input.skill,awaken:input.awaken}))record(session.save);
           pad.rush=pad.tap=pad.release=false;
           if(blade.contact>before&&!reduced){
             stop=blade.impact.heavy?.059:blade.impact.perfect?.042:.023;
@@ -244,6 +246,11 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
           }
         }
         view.render(g,reduced&&inspect?0:now*.001,dt,inspect,4,input.mode,inspect?input.angle:undefined,undefined,undefined,input.zoom,film.current);
+        pad.off=false;
+        if(!inspect&&blade.focus&&blade.focus.hp>0){
+          const mark=view.project(blade.focus);
+          pad.off=mark.off;pad.aimX=mark.x;pad.aimY=mark.y;pad.angle=mark.angle;
+        }
         if(g.time-blade.contact<.39){
           const mark=view.project(blade.impact);pad.hitX=mark.x;pad.hitY=mark.y;
         }
@@ -256,7 +263,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
       if(gone)return;
       face=await new T.TextureLoader().loadAsync(asset.url);
       if(gone){face.dispose();return}
-      face.colorSpace=T.SRGBColorSpace;
+      face.colorSpace=T.SRGBColorSpace;face.anisotropy=4;
       const images=await loadPort(site);
       if(gone){images.forEach(i=>i.dispose());return}
       const portrait=face;
@@ -275,6 +282,12 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
     };
   },[session]);
   const reset=()=>{if(stick.current)stick.current.hidden=true;input.id=-1;input.dx=input.dz=0};
+  function activate(key:'dash'|'pulse'|'skill'|'awaken'){
+    return {
+      onPointerDown:(e:PointerEvent<HTMLButtonElement>)=>{if(e.button===0)input[key]=true},
+      onClick:(e:{detail:number})=>{if(!e.detail)input[key]=true}
+    };
+  }
   const active=phase==='run';
   const {level,max,value,goal,remaining}=session.progress;
   const ready=blade.getReadiness(g);
@@ -285,8 +298,10 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
   const warning=blade.duel&&g.time<g.alertUntil&&g.strikes.length&&g.attackName;
   const move=warning==='cross'||warning==='ring'||warning==='pincer'?c.pattern[warning]:'';
   const power=blade.power(g.time),timed=blade.timing(g.time),hit=blade.impact;
-  const action=g.time-blade.rushAt<.46?c.rushCut:blade.winding?(power===1?c.release:c.charging):g.time-blade.heavyAt<.49?c.heavy:g.time-blade.storm<1?(awake?c.enhanced:c.skill):g.time-blade.crescent<.65?c.follow:
-    g.time-blade.parry<.55?c.riposte:g.time-blade.flash<.55?c.draw:blade.combo&&g.time-blade.cut<.76?blade.combo+' '+c.combo:'';
+  const next=blade.action(g),connected=blade.connected(g.time);
+  const incoming=g.strikes.some(s=>s.delay<=.36&&Math.hypot(s.x-g.player.x,s.z-g.player.z)<=s.radius+.4);
+  const action=g.time-blade.counterAt<.48?c.counter:g.time-blade.rushAt<.46?c.rushCut:blade.winding?(power===1?c.release:c.charging):g.time-blade.heavyAt<.49?c.heavy:g.time-blade.storm<1?(awake?c.enhanced:c.skill):g.time-blade.crescent<.65?c.follow:
+    g.time-blade.parry<.55?c.riposte:g.time-blade.flash<.55?c.draw:'';
   return <div className="rv-field" data-phase={phase} data-clip={reel}>
     <canvas ref={canvas} onPointerDown={e=>{
       if(!active||film.current||input.id!==-1)return;
@@ -316,52 +331,80 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
         <nav>{forms.map((lv,i)=><button key={lv} aria-pressed={style===i}
           onClick={()=>{input.style=i;preview(i)}}>{c.forms[i]}<span>{c.level}{lv}</span></button>)}</nav>
       </div></>:active&&<>
-      <div ref={stick} hidden className="rv-stick"/>
+      {pad.off&&<i aria-hidden="true" className="rv-bearing" style={{left:pad.aimX+'%',top:pad.aimY+'%',transform:'translate(-50%,-50%) rotate('+pad.angle+'rad)'}}/>}
+      <div className="rv-compass" hidden={input.id!==-1}/><div ref={stick} hidden className="rv-stick"/>
       {g.time-blade.contact<.37&&<div key={blade.contact} className="rv-damage" data-strong={hit.heavy||hit.perfect}
         style={{left:pad.hitX+'%',top:pad.hitY+'%'}}>{hit.blocked?c.blocked:hit.perfect?c.perfect:''} {hit.damage}</div>}
       <header>
-        <strong>{c.level}{blade.level}　{Math.ceil(g.player.hp)} HP<progress value={g.player.hp} max={g.maxHP}/></strong>
-        <b>{unit} {blade.duel?blade.phase:trial.round}{seconds!==undefined&&<>{blade.duel?'/3':'/12'} <time aria-label={c.timeLeft} className={seconds<=30?'rv-urgent':''}>{clock}</time></>}
-          <span className="rv-xp">+{session.gained} {c.xp}{level>blade.level&&<>　{c.next} {c.level}{level}</>}</span>
-        </b>
-        <button aria-label={c.camera} onClick={camera}><View size={19}/></button>
-        <button aria-label={c.pause} onClick={()=>switchTo('paused')}><Pause size={18}/></button>
+        <div className="rv-status">
+          <button className="rv-awake" aria-label={c.awake} title={c.awake+' [R]'} aria-pressed={awake>0}
+            disabled={blade.spirit<100||!!awake} {...activate('awaken')} style={{backgroundImage:'url('+asset.url+')'}}>
+            <Gauge value={awake?awake*12.5:blade.spirit}/>
+            <span>{awake?awake.toFixed(1):blade.spirit===100?c.awake:c.level+blade.level}</span>
+          </button>
+          <div>
+            <b>{c.title}</b><small>{Math.ceil(g.player.hp)} / {g.maxHP}</small>
+            <progress value={g.player.hp} max={g.maxHP} aria-label="HP"/>
+            <progress value={blade.spirit} max={100} aria-label={c.awake}/>
+            <button className="rv-mode" title={c.control} onClick={()=>selectMode(modes[(modes.indexOf(mode)+1)%modes.length]!)}>
+              <RefreshCw size={12}/>{c.modes[mode]}
+            </button>
+          </div>
+        </div>
+        <div className="rv-vs">
+          <b>{unit}　{blade.duel?blade.phase:trial.round}{seconds!==undefined&&(blade.duel?' / 3':' / 12')}</b>
+          {seconds!==undefined&&<> <time aria-label={c.timeLeft} className={seconds<=30?'rv-urgent':''}>{clock}</time></>}
+          {g.boss&&<progress className="rv-boss" value={g.boss.hp} max={g.bossCapacity} aria-label={unit}/>}
+          {(move||blade.shield)&&<em>{move}{move&&blade.shield?'　·　':''}{blade.shield?c.barrier:''}</em>}
+        </div>
+        <button aria-label={c.camera} onClick={camera}><View size={20}/></button>
+        <button aria-label={c.pause} onClick={()=>switchTo('paused')}><Pause size={20}/></button>
       </header>
-      {g.boss&&<progress className="rv-boss" value={g.boss.hp} max={g.bossCapacity}/>}
       {perf&&<small className="rv-meter">{perf.fps.toFixed(1)} FPS · P95 {perf.p95.toFixed(1)} ms</small>}
-      <aside>{(move||blade.shield)&&<span>{move}{move&&blade.shield?'　·　':''}{blade.shield?c.shield:''}</span>}{action}</aside>
-      <button className="rv-mode" title={c.control} onClick={()=>selectMode(modes[(modes.indexOf(mode)+1)%modes.length]!)}>
-        <Rotate3D size={14}/>{c.modes[mode]}
-      </button>
-      {g.time<4&&input.id===-1&&!blade.winding&&<div className="rv-hint">{c.tips[mode]}<span>{c.guide}</span></div>}
+      <aside className="rv-chain">
+        {blade.hits>1&&<b key={blade.lastHit}>{blade.hits}<i>{c.hits}</i></b>}
+        {connected>0&&<div className="rv-beats" data-ready={connected===5} role="meter" aria-label={c.combo} aria-valuemin={0} aria-valuemax={5} aria-valuenow={connected}>
+          {[1,2,3,4,5].map(n=><i key={n} data-lit={n<=connected}/>)}
+        </div>}
+        {action&&<strong>{action}</strong>}
+        {session.gained>0&&<small>+{session.gained} {c.xp}{level>blade.level&&<>　{c.level}{level}</>}</small>}
+      </aside>
+      {g.time<4&&input.id===-1&&!blade.winding&&!blade.hits&&<div className="rv-hint">{c.tips[mode]}</div>}
       <footer data-hand="true">
-          <button className="rv-rush" disabled={!ready.rush} onPointerDown={e=>{if(e.button===0)pad.rush=true}}
-            onClick={e=>{if(!e.detail)pad.rush=true}}>
-            {c.rushCut}<span>{ready.rush?c.ready:blade.rushRemaining(g.time)?blade.rushRemaining(g.time).toFixed(1)+'s':c.approach}</span>
-          </button>
-          <button className="rv-cut" aria-label={c.cut} data-timed={timed} data-active={pad.light!==-1||input.keys.has('KeyJ')}
-            onPointerDown={e=>startStrike(e,'light')} onPointerUp={finishStrike} onLostPointerCapture={finishStrike} onPointerCancel={finishStrike}
-            onClick={e=>{if(!e.detail)pad.tap=true}}>
-            <Swords size={24}/>{c.cut}<span>{timed?c.now:blade.queued?c.queued:c.hold}</span>
-          </button>
-          <button className="rv-charge" aria-label={c.heavy} data-full={power===1}
-            onPointerDown={e=>startStrike(e,'heavy')} onPointerMove={e=>{if(e.pointerId===pad.heavy){pad.ax=e.clientX-pad.x;pad.az=e.clientY-pad.y}}}
-            onPointerUp={finishStrike} onPointerCancel={finishStrike} onLostPointerCapture={finishStrike}
-            onClick={e=>{if(!e.detail)pad.release=true}}
-            style={blade.winding?{background:'conic-gradient(#e58431 '+power*360+'deg,#321828ef 0)'}:undefined}>
-            {c.heavy}<span>{blade.winding?(power===1?c.release:Math.floor(100*power)+'%'):c.store}</span>
-          </button>
-        <button className="rv-awake" aria-pressed={awake>0} disabled={blade.spirit<100||!!awake} onClick={()=>{input.awaken=true}}>
-          {awake?c.awakened:c.awake}<span>{awake?awake.toFixed(1)+'s':blade.spirit===100?c.ready:blade.spirit+'%'}</span>
+        <button className="rv-rush" disabled={!ready.rush} aria-label={c.rushCut} title={c.rushCut+' [L]'}
+          onPointerDown={e=>{if(e.button===0)pad.rush=true}} onClick={e=>{if(!e.detail)pad.rush=true}}>
+          <Rune name="rush"/><Gauge value={(1-blade.rushRemaining(g.time)/rushCooldown)*100}/>
+          {!!blade.rushRemaining(g.time)&&<b>{blade.rushRemaining(g.time).toFixed(1)}</b>}
+          <span>{c.rushCut}</span>
         </button>
-        {(['dash','pulse','skill'] as const).map(key=>{
-        const available=key==='dash'?g.dash<=0:key==='pulse'?ready.draw:ready.skill;
-        const energy=key==='pulse'?g.charge:g.skill;
-        const hint=available?c.ready:key==='dash'?g.dash.toFixed(1):energy<100?Math.floor(energy)+'%':ready.target?c.approach:c.waiting;
-        return <button key={key} className={'rv-'+key+(key==='pulse'&&link?' rv-link':'')} disabled={!available} onClick={()=>{input[key]=true}}>
-          {key==='pulse'?(link?c.follow:c.draw):key==='skill'&&awake?c.enhanced:c[key]}<span>{hint}</span>
+        <button className="rv-cut" aria-label={next?c[next]:c.cut} title={c.cut+' [J]'} data-timed={timed} data-next={next}
+          data-active={pad.light!==-1||input.keys.has('KeyJ')}
+          onPointerDown={e=>startStrike(e,'light')} onPointerUp={finishStrike} onLostPointerCapture={finishStrike} onPointerCancel={finishStrike}
+          onClick={e=>{if(!e.detail)pad.tap=true}}>
+          <Rune name={next??'cut'}/>
+          {next&&<Gauge value={blade.opportunity(g.time)*100}/>}
+          <span>{next?c[next]:blade.closing?c.seek:c.cut}</span>
         </button>
-      })}</footer>
+        <button className="rv-charge" aria-label={c.heavy} title={c.heavy+' [K]'} data-full={power===1}
+          onPointerDown={e=>startStrike(e,'heavy')} onPointerMove={e=>{if(e.pointerId===pad.heavy){pad.ax=e.clientX-pad.x;pad.az=e.clientY-pad.y}}}
+          onPointerUp={finishStrike} onPointerCancel={finishStrike} onLostPointerCapture={finishStrike}
+          onClick={e=>{if(!e.detail)pad.release=true}}>
+          <Rune name="charge"/><Gauge value={power*100}/>
+          <span>{power===1?c.release:c.heavy}</span>
+        </button>
+        <button className="rv-dash" data-alert={incoming} disabled={!blade.canEvade(g)} {...activate('dash')} aria-label={c.dash} title={c.dash+' [Space]'}>
+          <Rune name="dash"/><Gauge value={(1-g.dash/g.dodgePeriod)*100}/>
+          <i data-one={!g.dash} data-two={blade.reserve(g.time)}/>
+          <span>{c.dash}</span>
+        </button>
+        <button className="rv-pulse" data-full={link&&ready.draw} disabled={!ready.draw} {...activate('pulse')} aria-label={link?c.follow:c.draw} title={c.draw+' [E]'}>
+          <Rune name={link?'follow':'pulse'}/><Gauge value={link?100:g.charge}/>
+          <span>{link?c.follow:c.draw}</span>
+        </button>
+        <button className="rv-skill" data-full={ready.skill} disabled={!ready.skill} {...activate('skill')} aria-label={awake?c.enhanced:c.skill} title={c.skill+' [Q]'}>
+          <Rune name="skill"/><Gauge value={g.skill}/><span>{awake?c.enhanced:c.skill}</span>
+        </button>
+      </footer>
     </>}
     {!active&&<div className="rv-sheet"><section>
       <small>{c.code}　/　{locationName(site)}</small>
@@ -378,7 +421,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
           <div className="rv-modes" role="group" aria-label={c.control}>
             {modes.map(m=><button key={m} aria-pressed={mode===m} onClick={()=>selectMode(m)}>{c.modes[m]}</button>)}
           </div>
-          <p>{c.tips[mode]}<br/>{c.rules}<br/>{c.guide}</p>
+          <p>{c.tips[mode]}<br/>{c.linkHelp}<br/>{c.rules}<br/>{c.guide}</p>
         </>}
         <p>{failed?c.unsaved:c.save}</p>
       </>}

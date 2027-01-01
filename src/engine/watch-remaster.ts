@@ -627,7 +627,12 @@ export class WestGate {
       p.yaw=Math.atan2(this.direction.x,this.direction.z);
     }
     const protectedBoss=this.shields?this.boss:undefined;
-    const evadeStarted=edges&&input.dash&&!this.dash;
+    const evadeStarted=edges&&input.dash&&(this.blade&&input.sword?this.blade.canEvade(this):!this.dash);
+    this.blade?.steer(this,dt,input.sword,edges,evadeStarted);
+    if(evadeStarted&&input.sword&&!p.moving&&this.blade?.focus){
+      const d=this.blade.focus,x=p.x-d.x,z=p.z-d.z,r=Math.hypot(x,z)||1;
+      this.direction={x:(.55*x+.835*z)/r,z:(.55*z-.835*x)/r};
+    }
     if(evadeStarted){
       this.counter.evade(this);this.strategy.onDash(this);
       this.dash=this.dodgePeriod;this.immune=Math.max(this.combo==='aegis'?.95:.35,this.immune);this.cue('dash',p);
@@ -644,7 +649,7 @@ export class WestGate {
       if(this.final==='aegis')this.charge=Math.min(100,this.charge+25);
     }
     const walk=(this.shift?.speed??(this.loot.includes('boots')?7.1:5.8))*(this.operator==='lim_junho'?1.15:1);
-    const speed=this.dash>this.dodgePeriod-.16?19:p.moving?walk:0;
+    const speed=this.dash>this.dodgePeriod-.16?19:p.moving&&!this.blade?.closing?walk:0;
     p.x=bound(p.x+this.direction.x*speed*dt,dock.x);
     p.z=bound(p.z+this.direction.z*speed*dt,dock.z);
     if(!this.trial){this.siteEvent(dt);this.field(dt)}
