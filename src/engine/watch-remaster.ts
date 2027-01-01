@@ -73,7 +73,7 @@ export class WestGate {
   readonly operator:Loadout['operator'];
   readonly difficulty:Loadout['difficulty'];
   get rules(){return challenge[this.difficulty]}
-  get limit(){return this.trial?.limit??this.shift?.limit??totalTime}
+  get limit(){return this.blade?.limit??this.trial?.limit??this.shift?.limit??totalTime}
   get bossCapacity(){return this.trial?.capacity||this.shift?.bossMax||this.heavyHP}
   get dodgePeriod(){
     if(this.shift)return Math.max(.65,this.shift.dashPeriod*(this.operator==='lim_junho'?2/dashPeriod:1));
@@ -478,6 +478,7 @@ export class WestGate {
     }
   }
   private attack(d:Flyer){
+    if(this.blade?.duel){this.blade.attack(this,d);return}
     const phase=this.secondPhase,center=this.player;
     const base=this.machinery?.spec.moves[this.pattern%3]??bossPattern(this.site,this.difficulty,this.pattern,this.seed,phase);
     const original=this.shift?.final&&this.difficulty!=='story'&&this.pattern%(this.difficulty==='extreme'?2:this.intense?4:5)===1?
@@ -729,7 +730,12 @@ export class WestGate {
     this.tactics.tick(this,dt);
     if(!p.hp)this.status='down';
     else if(this.time>=this.limit)this.status='timeout';
-    else if(this.trial)this.trial.resolve(this);
+    else if(this.trial){
+      this.trial.resolve(this);
+      if(this.blade?.duel&&this.trial.completed){
+        this.status='clear';this.cue('clear',p);
+      }
+    }
     else if(this.objective==='exit'&&distance(p,gate)<=radius){
       // Resolve the escort after combat and only on a successful extraction.
       if(this.rescue==='escort')this.rescue='safe';

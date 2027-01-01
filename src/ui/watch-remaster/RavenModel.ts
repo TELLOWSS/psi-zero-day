@@ -1,3 +1,5 @@
+import {Drape,drapeMesh} from './RavenMotion';
+import {nyx} from './Nyx';
 import {finishSuit} from './RavenSuit';
 import * as T from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
@@ -42,27 +44,36 @@ function tailored(parent:T.Object3D,rows:Profile[],pigment:number,chest=false){
 function portrait(head:T.Object3D,texture:T.Texture){
   const geometry=surface(72,52,(u,v)=>{
     const t=(u-.5)*tau,h=v*2-1,f=Math.sqrt(Math.max(0,1-h*h)),c=Math.cos(t);
-    const x=Math.sin(t)*.094*f*(.8+.2*T.MathUtils.smoothstep(h,-1,.06));
+    const x=Math.sin(t)*.105*f*(.797+.203*T.MathUtils.smoothstep(h,-.94,-.16));
     const nose=.018*Math.exp(-((x/.015)**2)-(((h+.29)/.23)**2));
     const eyes=.006*Math.exp(-(((Math.abs(x)-.039)/.026)**2)-(((h-.03)/.12)**2));
-    const z=.104*f*c+Math.max(c,0)**2*(nose-eyes+.007*Math.cos(h*4));
-    return [x,.139*h,z,(470+x*1150+h*7)/1024,1-(208-137*h)/1536];
+    const lip=.008*Math.exp(-((x/.026)**2)-(((h+.626)/.091)**2));
+    const cheek=.008*Math.exp(-(((Math.abs(x)-.051)/.024)**2)-(((h+.24)/.2)**2));
+    const chin=.021*Math.exp(-(((h+.83)/.27)**2));
+    const z=.106*f*c+Math.max(c,0)**2*(nose-eyes+lip+cheek+chin+.007*Math.cos(h*4));
+    return [x,.133*h,z,(474+x*1060+h*4)/1024,1-(203-134*h+41*x)/1536];
   });
-  const face=new T.Mesh(geometry,new T.MeshStandardMaterial({map:texture,roughness:.69,emissive:0xffffff,emissiveMap:texture,emissiveIntensity:.31}));
+  const face=new T.Mesh(geometry,new T.MeshStandardMaterial({map:texture,roughness:.69,emissive:0xffffff,emissiveMap:texture,emissiveIntensity:.78}));
   head.add(face);
   const cap=new T.Mesh(new T.SphereGeometry(.118,40,24),new T.MeshStandardMaterial({color:0x9c9aa9,roughness:.53}));
-  cap.scale.set(1,1.27,1.13);cap.position.set(0,.022,-.044);head.add(cap);
+  cap.scale.set(.92,1.19,1.06);cap.position.set(0,.017,-.055);head.add(cap);
   const pin=new Parts();
+  for(const s of [-1,1]){
+    pin.oval(.09*s,-.018,.004,.014,.034,.017,0xc99087);
+    pin.oval(.095*s,-.049,.019,.009,.009,.009,metal);
+    pin.line([.095*s,-.05,.019],[.104*s,-.101,.02],.004,red);
+  }
   const locks:T.BufferGeometry[]=[],fall=new T.Group();head.add(fall);
   const strand=(points:number[][],r:number,tone:number)=>{
     const path=new T.CatmullRomCurve3(points.map(p=>new T.Vector3().fromArray(p)));
-    const tube=new T.TubeGeometry(path,20,r,7,false),pos=tube.attributes.position!;
+    const segments=r<.003?20:32,radial=r<.003?3:7;
+    const tube=new T.TubeGeometry(path,segments,r,radial,false),pos=tube.attributes.position!;
     const colors:number[]=[];
     for(let i=0;i<pos.count;i++){
-      const v=Math.floor(i/8)/20,core=path.getPointAt(v),a=new T.Vector3().fromBufferAttribute(pos,i);
-      a.sub(core).multiplyScalar((.14+.86*(1-v**3))*(.38+.62*Math.min(1,v*8))).add(core);
+      const v=Math.floor(i/(radial+1))/segments,core=path.getPointAt(v),a=new T.Vector3().fromBufferAttribute(pos,i);
+      a.sub(core).multiplyScalar((.025+.975*(1-v**2))*(.31+.69*Math.min(1,v*9))).add(core);
       pos.setXYZ(i,a.x,a.y,a.z);
-      const val=tone*(i%8===3?.62:1);
+      const val=tone*(.66+.18*Math.cos(i%8*1.8)+.11*Math.cos(23*v));
       colors.push(val*.88,val*.93,val);
     }
     tube.setAttribute('color',new T.Float32BufferAttribute(colors,3));locks.push(tube);
@@ -70,15 +81,17 @@ function portrait(head:T.Object3D,texture:T.Texture){
   for(const s of [-1,1]){
     for(let i=0;i<18;i++){
       const a=i/17,k=Math.sin(i*31),x=s*(.113-.076*a),z=.045-.16*a;
-      strand([[.008,.152,.049-a*.15],[x*.84,.125+.009*k,z+.034],[x,.017,z],
+      strand([[.008,.147,.049-a*.15],[x*.49,.145+.005*k,z+.04],[x*.81,.119+.006*k,z+.029],
+        [x*.98,.079,z+.013],[x,.017,z],
         [x+.021*s,-.13,z-.08],[x+.027*s,-.32,z-.154],[x+.06*s,-.54+.06*k,z-.193],
-        [x+.1*s+.036*k,-.79+.18*k,z-.273]],.023+.006*k,.61+.24*Math.sin(i*7));
+        [x+.1*s+.036*k,-.79+.18*k,z-.273]],.019+.006*k,.61+.24*Math.sin(i*7));
     }
-    for(let i=0;i<7;i++){
-      const k=i/6;
-      strand([[.016,.156,.044],[s*(.029+k*.064),.122,.09-k*.044],
-        [s*(.065+k*.055),.025,.087-.047*k],[s*.104,-.076,.055-.04*k],
-        [s*(.075+k*.08),-.247,.11-k*.145]],.014,.72+.21*k);
+    for(let i=0;i<13;i++){
+      const k=i/12;
+      strand([[.011,.146,.048],[s*(.022+k*.019),.133+.014*k,.08-k*.024],
+        [s*(.049+k*.034),.097+.014*k,.097-k*.031],[s*(.079+k*.04),.041,.086-.053*k],
+        [s*(.093+k*.039),-.053,.069-.072*k],[s*(.078+k*.085),-.18-.112*k,.112-k*.157]],
+        .008+.003*Math.sin(6*i),.63+.23*Math.cos(i*3.1));
     }
   }
   for(let i=0;i<16;i++){
@@ -93,24 +106,52 @@ function portrait(head:T.Object3D,texture:T.Texture){
       [-.019-.042*k,.108,.105],[-.067-.029*k,.072,.093-.027*k],
       [-.087-.018*k,.028-.059*k,.046]],.008,.47+.2*Math.cos(7*i));
   }
+  for(let i=0;i<42;i++){
+    const s=i%2?1:-1,f=i/42,k=Math.sin(i*17.19);
+    strand([[.006,.15,.047-.096*f],[.049*s,.145+.005*k,.059-f*.105],[.086*s,.118+.006*k,.068-f*.108],
+      [.113*s,.075,.064-f*.141],[.119*s,.027,.053-f*.156],
+      [s*(.124+.013*k),-.14,.04-f*.176],[s*(.18+.015*k),-.33,-.107-f*.17],
+      [s*(.226+.029*k),-.56,-.21-f*.14],[s*(.26+.062*k),-.76+.18*k,-.24-f*.18]],.005+.001*k,.65+.21*k);
+  }
+  // Finer temple locks follow separate paths and taper to nearly invisible ends.
+  for(const s of [-1,1])for(let i=0;i<38;i++){
+    const k=i/37,w=Math.sin(i*54.8),h=Math.sin(i*31.04),d=.005*h;
+    strand([[.014,.148,.05],[s*(.034+.017*k),.122+.031*k,.099-.05*k],
+      [s*(.059+.043*k),.078+.055*k,.107-.063*k+d],[s*(.076+.057*k+d),.022+.046*k,.09-.067*k],
+      [s*(.085+.059*k+.016*w),-.043,.085-.06*k+d],[s*(.086+.072*k+.02*h),-.12-.041*k,.076-.097*k],
+      [s*(.06+.109*k+.04*w),-.22-.118*k+.061*h,.149-.29*k]],.0008+.0009*k,.62+.27*w);
+  }
   const hair=new T.Mesh(mergeGeometries(locks),new T.MeshStandardMaterial({vertexColors:true,metalness:.18,roughness:.43}));
+  hair.material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec2 fiber;\n'+shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nfiber=uv;');
+    shader.fragmentShader='varying vec2 fiber;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      float line=fiber.y*83.+sin(fiber.x*14.)*.42;
+      float thread=sin(line)*cos(line*2.1);
+      float strength=1.-smoothstep(1.,5.,fwidth(line));
+      diffuseColor.rgb*=.95+strength*.66*thread;
+    `);
+  };
   locks.forEach(g=>g.dispose());fall.add(hair);
-  pin.plate(-.104,.046,.063,.017,.084,.022,red,0,.32);
-  pin.oval(-.111,.064,.067,.015,.014,.017,trim);pin.build(head);
-  return fall;
+  pin.plate(-.11,.046,.061,.009,.084,.013,red,0,.32);
+  pin.oval(-.115,.064,.064,.009,.009,.011,trim);pin.build(head);
+  return drapeMesh(hair,.84);
 }
 
-export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture){
+export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,preview?:()=>number,duel=false){
+  const enemy=duel?nyx(root):undefined;
   const actor=new T.Group();root.add(actor);
   const hips=joint(actor,'pelvis',0,.93),body=joint(hips,'spine'),neck=joint(body,'neck',0,.59),head=joint(neck,'head',0,.187);
-  const hair=portrait(head,texture),coat=new T.Group();hips.add(coat);
+  const hair=portrait(head,texture),coat=new T.Group();hips.add(coat);head.position.y=.2;
   const panels:Parameters<typeof bindUniform>[1]=[],armor=new Parts(),belt=new Parts();
-  finishSuit(tailored(body,data.shape,0x20212d,true));
+  const bodice=finishSuit(tailored(body,data.shape,0x20212d,true));
   tailored(hips,[[-.139,.089,.068,0],[-.11,.17,.11,-.009],[-.052,.192,.131,-.015],[0,.18,.129,0],[.063,.156,.113,0]],dark);
   const skin=new T.MeshStandardMaterial({color:0xd79f90,roughness:.79});
-  const throat=new T.Mesh(new T.CylinderGeometry(.052,.072,.13,28),skin);
+  const throat=new T.Mesh(new T.CylinderGeometry(.049,.073,.151,36),skin);
   throat.position.set(0,.631,0);body.add(throat);
   armor.tube(0,.648,0,.061,.064,.026,ink);
+  armor.tube(0,.591,-.009,.084,.103,.05,dark);
+  armor.tube(0,.614,-.009,.086,.085,.005,red);
   armor.plate(0,.644,.064,.019,.019,.006,metal,0,.785);
   armor.hose([[0,.005,.12],[0,.209,.1],[0,.293,.12],[0,.337,.159]],.003,metal);
   for(const s of [-1,1]){
@@ -130,6 +171,9 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture){
   coat.add(cloth);
   const jacket=new T.Mesh(cape,new T.MeshStandardMaterial({color:ink,side:T.FrontSide,roughness:.5}));
   jacket.scale.set(1.03,.943,1.035);coat.add(jacket);
+  const outer=drapeMesh(jacket,.8);
+  cloth.updateMorphTargets();const inner=cloth.morphTargetInfluences!;
+  const silk=new Drape(49),locks=new Drape(79);
   belt.tube(0,.076,0,.161,.182,.059,ink);
   belt.plate(0,.076,.169,.079,.043,.019,metal);belt.plate(0,.076,.183,.05,.029,.012,ink);
   const limbs=[-1,1].map(s=>{
@@ -157,9 +201,13 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture){
     if(s<0)pauldron.oval(0,.006,0,.066,.058,.075,ink);
     else{
       const shoulder=new T.Mesh(new T.SphereGeometry(1,28,20),skin);
-      shoulder.scale.set(.068,.057,.07);shoulder.position.set(-.012,.002,0);arm.add(shoulder);
+      shoulder.scale.set(.071,.069,.077);shoulder.position.set(-.017,.005,0);arm.add(shoulder);
     }
-    if(s<0)for(let j=0;j<3;j++)pauldron.plate(s*(.017+.012*j),.027-j*.045,0,.142-.018*j,.047,.182-j*.015,j===1?dark:metal,0,.36);
+    if(s<0)for(let j=0;j<3;j++){
+      pauldron.oval(s*(.009+.008*j),.012-j*.041,0,.094-.006*j,.056,.101-.005*j,j===1?dark:metal);
+      pauldron.hose([[s*.076,-.003-j*.041,.04],[s*.043,-.008-j*.041,.076],[s*.004,-.007-j*.041,.097-j*.006]],.004,red);
+      pauldron.oval(s*.03,.013-j*.041,.097-j*.006,.007,.007,.006,metal);
+    }
     pauldron.tube(0,-.285,0,.049,.049,.023,red);
     armor.hose([[s*.135,s>0?.49:.534,.079],[s*.131,.467,.141],[s*.132,.386,.163],[s*.119,.313,.095],[s*.095,.221,.073],[s*.12,.117,.082]],.005,red);
     armor.hose([[s*.078,.409,.206],[s*.07,.333,.15],[s*.048,.233,.099],[s*.06,.097,.107]],.003,red);
@@ -167,9 +215,15 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture){
     leg.build(thigh);boots.build(ankle);guard.build(shin);glove.build(hand);pauldron.build(arm);
     return {s,thigh,shin,ankle,arm,elbow,hand};
   });
+  armor.hose([[-.176,.524,.041],[-.156,.512,.085],[-.129,.496,.114],[-.102,.474,.153]],.017,ink);
+  for(let i=0;i<2;i++){
+    const x=-.147+i*.029,y=.511-.022*i,z=.102+i*.034;
+    armor.plate(x,y,z,.032,.029,.009,metal,.53,.51,-.51);
+    armor.plate(x-.003,y+.002,z+.005,.021,.018,.009,ink,.53,.51,-.51);
+  }
   armor.build(body);belt.build(hips);
   const dress=bindUniform(actor,panels,true);
-  finishSuit(actor.getObjectByName('uniform') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>,true);
+  const uniform=finishSuit(actor.getObjectByName('uniform') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>,true);
   const blade=new T.Group(),hilt=new Parts(),glow=new Parts();
   limbs[0]!.hand.add(blade);blade.position.set(0,-.052,.02);
   hilt.tube(0,0,0,.016,.017,.41,ink);
@@ -182,6 +236,28 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture){
   hilt.build(blade);glow.build(blade,true);
   // Sample the same sweep for the steel and its afterimage, including slow frames.
   // All positions are local to the fighter so the effect also follows a lunge.
+  const stages=Array.from({length:3},(_,i)=>{
+    const mantle=new Parts(),guard=new Parts(),filament=new Parts();
+    const tone=[0xbc153e,0xc0eafa,0xe8be70][i]!;
+    for(const s of [-1,1]){
+      mantle.hose([[s*.048,.564,-.086],[s*.14,.53,-.092],[s*(.21+.024*i),.555+.027*i,-.148],
+        [s*(.24+.048*i),.611+.055*i,-.217]],.008,tone);
+      mantle.line([s*.14,.5,-.116],[s*(.24+.048*i),.611+.055*i,-.217],.024,tone);
+      mantle.plate(s*(.149+.044*i),.43+.032*i,-.163,.056,.28,.02,tone,.49,s*.31);
+      guard.line([s*.02,.18,.019],[s*(.139+.033*i),.223+.04*i,0],.025,tone);
+      guard.plate(s*.039,.31+i*.08,0,.019,.21,.028,tone,0,s*.12);
+      filament.box(s*.014,.71,.016+i*.001,.005,.9,.006,tone);
+      if(i===2)mantle.hose([[s*.12,.11,-.081],[s*.19,.016,-.107],[s*.235,-.098,-.13]],.016,tone);
+    }
+    return [mantle.build(body),guard.build(blade),filament.build(blade,true)];
+  });
+  const halo=new Parts();
+  halo.rim(0,.42,-.29,.457,.007,0x98dfff);
+  for(let j=0;j<8;j++){
+    const a=j*tau/8;
+    halo.plate(.46*Math.cos(a),.42+.46*Math.sin(a),-.29,.063,.018,.018,0xffd492,0,a);
+  }
+  const crown=halo.build(body,true);
   const steps=24,rails=[.59,1.16,1.265,1.303];
   const ribbon=new T.BufferGeometry(),indices:number[]=[],colors:number[]=[];
   const positions=new T.BufferAttribute(new Float32Array((steps+1)*rails.length*3),3).setUsage(T.DynamicDrawUsage);
@@ -212,7 +288,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture){
       const angle=(v-.5)*sign*(finish?3.95:2.86);
       dir.set(Math.sin(angle),finish?.08:(.5-v)*(combo<=2?.88:-.72),Math.cos(angle)).normalize();
       for(let j=0;j<rails.length;j++){
-        const r=rails[j]!;
+        const r=rails[j]!*blade.scale.y;
         positions.setXYZ(i*rails.length+j,grip.x+dir.x*r,grip.y+dir.y*r,grip.z+dir.z*r);
       }
     }
@@ -231,19 +307,30 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture){
     const p=g.player,b=g.blade!,age=g.time-b.cut,ult=g.time-b.storm,burst=g.time-b.flash;
     const slash=brief?0:Math.sin(Math.PI*Math.min(1,age/.31)),u=Math.min(1,age/.31);
     const spin=!brief&&ult<.8?Math.sin(Math.PI*ult/.8):0;
+    const crescent=!brief&&age<.31&&b.crescent===b.cut?Math.sin(u*Math.PI):0;
     const fast=g.dash>g.dodgePeriod-.16||burst<.22;
+    enemy?.(g,reduced);
+    const tier=brief&&preview?preview():b.form,awake=b.awake(g.time)>0;
+    bodice(tier);uniform(tier);crown.visible=awake;
+    stages.forEach((stage,i)=>stage.forEach(mesh=>mesh.visible=tier>i));
+    blade.scale.y=1+tier*.054+(awake?.12:0);
+    arc.material.color.setHex(awake||crescent?0x8cfffc:[0xffc0d1,0xff6998,0x9fdcff,0xffd986][tier]!);
     actor.scale.setScalar(brief?1.14:1.25);dress(brief);
     motion.advance(p.x,p.z,actor.scale.x,dt,p.moving,fast,brief);
     const {phase,blend,dash}=motion;
-    const aim=brief?inspect??-.27:age<.31?b.facing:p.yaw;
+    const aim=brief?inspect??-.27:age<.31||spin?b.facing:p.yaw;
     actor.position.set(p.x,0,p.z);
-    actor.rotation.y=aim+(!reduced&&spin?tau*ult/.8:0);
-    hips.position.y=pelvisHeight(phase,blend,dash);
+    actor.rotation.y=aim+(!reduced&&spin?tau*ult/.8:0)+(!reduced&&crescent?tau*u:0);
+    hips.position.y=pelvisHeight(phase,blend,dash)-.095*crescent;
     const breath=reduced?0:Math.sin(t*1.96);
     body.rotation.set(.14*blend+.33*dash,.13*blend*Math.sin(tau*phase)+.62*slash*(b.combo%2?1:-1)-(brief?.11:0),-.03+.032*breath);
     head.rotation.y=brief?.17+.035*breath:0;
-    hair.rotation.x=.034*breath+.36*blend+.33*dash;hair.rotation.z=.046*breath+.24*slash;
-    coat.rotation.set(.34*blend+.19*dash,.21*slash+.1*breath,0);
+    const wind=.13*Math.sin(t*2.3)+.052*Math.sin(t*5.3);
+    locks.step(p.x,p.z,actor.rotation.y,dt,wind,reduced);
+    silk.step(p.x,p.z,actor.rotation.y,dt,wind*.6,reduced);
+    hair(locks);outer(silk);
+    for(let i=0;i<4;i++)inner[i]=jacket.morphTargetInfluences![i]!;
+    coat.rotation.set(.07*blend+.12*dash,.11*slash+.035*breath,0);
     for(const {s,thigh,shin,ankle,arm,elbow,hand} of limbs){
       const leg=legPose(phase,blend,hips.position.y,s);
       thigh.rotation.set(leg.hip,0,s*.049);shin.rotation.x=leg.knee;ankle.rotation.x=leg.ankle;
