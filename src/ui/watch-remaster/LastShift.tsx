@@ -29,8 +29,8 @@ import l from '../../../content/localization/watch-legacy-ko.json';
 import s from '../../../content/localization/watch-shift-ko.json';
 import './shift.css';
 
-export function ShiftBrief({trials,crew,log,start,starter,select,classic,menu,site='harbor'}:{
-  trials?:()=>void;crew:ReactNode;log:Journal;start:()=>void;starter?:Weapon;select:(w?:Weapon)=>void;classic:()=>void;menu:()=>void;site?:Mission
+export function ShiftBrief({trials,crew,log,start,starter,select,classic,menu,site='harbor',extraOptions}:{
+  trials?:()=>void;crew:ReactNode;log:Journal;start:()=>void;starter?:Weapon;select:(w?:Weapon)=>void;classic:()=>void;menu:()=>void;site?:Mission;extraOptions?:ReactNode
 }){
   const [open,setOpen]=useState(false);
   const [options,setOptions]=useState(false);
@@ -55,20 +55,19 @@ export function ShiftBrief({trials,crew,log,start,starter,select,classic,menu,si
     <span className="ls-cinematic-title" aria-hidden="true">SIGNAL<br/> WATCH <em>REMASTER</em></span>
     <h1>{harbor?s.title:data.name}</h1>
     {isOuter(site)?<p><b>{data.danger}</b><br/>{data.story}<br/><small>{route.entry}</small></p>:harbor?<p><b>{s.mission}</b><br/>{s.brief}</p>:<p><b>{expedition.plan}</b><br/>{expedition.sites[site].lead}<br/><small>{support.lead} · {support.sites[site][1]}</small></p>}
-    {!log.best&&<span className="ls-beginner-tip" data-beginner="true">처음이신가요? 2분 중계전으로 가볍게 시작해 보세요.</span>}
-    <div className="rt-modes">
+    {!log.best&&<span className="ls-beginner-tip" data-beginner="true">처음이신가요? 2분 중계전은 옵션에서 바로 열 수 있습니다.</span>}
+    <div className="wr-row ls-primary-row">
       <button type="button" className="wr-go ls-cinematic-entry" onClick={start}>
-        <b>{s.launch} · {route.defense}<ArrowRight size={16}/></b><span>{route.longGoal} · 5:45</span></button>
-      <button type="button" className="ls-classic" onClick={classic}>
-        <b>{s.classic} · {route.relay}<ArrowRight size={16}/></b><span>{route.shortGoal} · 2:00</span></button>
-    </div>
-    <div className="wr-row ls-launch-row">
+        <b>{s.launch}<ArrowRight size={16}/></b><span>{route.defense} · 5:45</span></button>
       <button type="button" className="wr-select" onClick={menu}>{c.mission}</button>
-      {trials&&<button type="button" className="wx-open" onClick={trials}>{x.open}</button>}
-      <button type="button" className="ls-disclosure"  aria-expanded={options} aria-controls="ls-launch-options" onClick={()=>setOptions(!options)}>{s.options}</button>
-      <KitButton entries={remasterKit} remaster/>
+      <button type="button" className="ls-disclosure" aria-expanded={options} aria-controls="ls-launch-options" onClick={()=>setOptions(!options)}>{s.options}</button>
     </div>
     <div id="ls-launch-options" hidden={!options} className="ls-launch-options">
+      <button type="button" className="ls-classic" onClick={classic}>
+        <b>{s.classic} · {route.relay}<ArrowRight size={14}/></b><span>{route.shortGoal} · 2:00</span></button>
+      {trials&&<button type="button" className="wx-open" onClick={trials}>{x.open}</button>}
+      {extraOptions}
+      <KitButton entries={remasterKit} remaster/>
       {crew}
       <span className="rt-help">{route.short} · {route.speedRule}<br/>{route.long} · {route.longRule}</span>
       {!!log.wins.length&&<nav aria-label={s.starter}>
@@ -163,20 +162,20 @@ export function ShiftHud({g,repair}:Props&{repair?:()=>void}){
     {a.canRepair&&<button className="rt-repair" onClick={repair} title={route.trade}>
       {route.repair}<small>{route.repairCost}{h.available>=3&&h.available<5?route.loseBoost:' · F'}</small></button>}
     <aside className="ls-status">
-      <b>{!!g.guard&&<ShieldCheck size={13}/>} {s.north} {'◆'.repeat(a.hull)}{'◇'.repeat(3-a.hull)}　{a.chain>1?a.chain+' '+s.streak:''}</b>
-      <div className="rt-progress">{(field?[route.panel,route.rescue]:[route.rescue,route.panel]).concat(route.chief,route.gate).map(name=>
+      <b>{!!g.guard&&<ShieldCheck size={13}/>} <span className="ls-north">{s.north}</span> {'◆'.repeat(a.hull)}{'◇'.repeat(3-a.hull)}{a.chain>1&&<span className="ls-extra">　{a.chain} {s.streak}</span>}</b>
+      <div className="rt-progress ls-steps">{(field?[route.panel,route.rescue]:[route.rescue,route.panel]).concat(route.chief,route.gate).map(name=>
         <span key={name} data-ok={name===route.rescue?g.rescue==='safe':name===route.panel?g.switched:name===route.chief&&a.won}>
           {name}{name===route.panel&&g.machinery?.linked&&!g.switched?'½':''}</span>)}</div>
-      <span>LV.{a.level}　{a.goalMet?s.full:a.xp+' / '+a.need}</span>
+      <span className="ls-lv">LV.{a.level}　<span className="ls-extra">{a.goalMet?s.full:a.xp+' / '+a.need}</span></span>
       <progress aria-label={s.xp} max={a.need||1} value={a.goalMet?1:a.xp}/>
       {field?.complete&&reserve&&<span className="ls-field-support" data-fired={justUsed} title={reserve[1]}>{justUsed?support.active:used===undefined?support.ready:support.used} · {reserve[0]}</span>}
-      {a.main&&<strong><i className="kit-hud" aria-hidden="true" style={kitStyle(a.legend?'legend_'+a.legend:'shift_'+a.main)}/>{a.legend?'★ '+s.ultimate[a.legend][0]:s.gear[a.main][0]+' '+a.ranks[a.main]}</strong>}
-      {a.secondary&&<span>+ {s.gear[a.secondary][0]} {a.ranks[a.secondary]}</span>}
-      {h.module&&<span className="ls-weapon" data-signal={rail}>
+      {a.main&&<strong className="ls-extra"><i className="kit-hud" aria-hidden="true" style={kitStyle(a.legend?'legend_'+a.legend:'shift_'+a.main)}/>{a.legend?'★ '+s.ultimate[a.legend][0]:s.gear[a.main][0]+' '+a.ranks[a.main]}</strong>}
+      {a.secondary&&<span className="ls-extra">+ {s.gear[a.secondary][0]} {a.ranks[a.secondary]}</span>}
+      {h.module&&<span className="ls-weapon ls-extra" data-signal={rail}>
         <i className="kit-hud" aria-hidden="true" style={kitStyle('kit_'+h.module)}/>{s.kit[h.module][0]}{h.upgraded?' ★':''} {rail?s[rail]:h.module==='scanner'?h.mines.length+'/4':h.untilShot(g.time).toFixed(1)+s.seconds}
       </span>}
-      {h.module&&<span>{s.core} {h.available}{h.upgraded?'':'/3'} {h.hotUntil>g.time?' ×2':''}</span>}
-      {(a.sorties.reserve||!a.final&&a.sorties.started>0)&&<span>{sortie.reserve} {a.sorties.reserve?'✓ '+sortie.ready:a.sorties.completed+'/'+reserveGoal}</span>}
+      {h.module&&<span className="ls-extra">{s.core} {h.available}{h.upgraded?'':'/3'} {h.hotUntil>g.time?' ×2':''}</span>}
+      {(a.sorties.reserve||!a.final&&a.sorties.started>0)&&<span className="ls-extra">{sortie.reserve} {a.sorties.reserve?'✓ '+sortie.ready:a.sorties.completed+'/'+reserveGoal}</span>}
       {a.rush&&<em>{s.surge} ×1.66</em>}
     </aside>
   </>;

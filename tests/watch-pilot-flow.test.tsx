@@ -10,12 +10,19 @@ import s from '../content/localization/watch-shift-ko.json';
 const noop=()=>{};
 const idle={x:0,z:0,dash:false,pulse:false};
 
-it('keeps the five-minute entry separate from optional controls',()=>{
+it('keeps the three primary brief controls separate from folded launch options',()=>{
   const html=renderToStaticMarkup(<ShiftBrief crew={<button>대원</button>} log={journal({wins:['split']})} start={noop} select={noop} classic={noop} menu={noop}/>);
-  expect(html.indexOf(s.launch)).toBeLessThan(html.indexOf('id="ls-launch-options"'));
+  const splitAt=html.indexOf('id="ls-launch-options"');
+  expect(splitAt).toBeGreaterThan(0);
+  const visible=html.slice(0,splitAt);
+  const folded=html.slice(splitAt);
+  expect(visible).toContain(s.launch);
+  expect(visible).toContain('현장 선택');
+  expect(visible).toContain(s.options);
+  expect(visible).not.toContain(s.classic);
   expect(html).toContain('id="ls-launch-options" hidden=""');
-  expect(html).toContain(s.classic);
-  expect(html).toContain(s.gear.split[0]);
+  expect(folded).toContain(s.classic);
+  expect(folded).toContain(s.gear.split[0]);
 });
 it.each(sites)('tells players the existing site mechanic before dispatch: %s',site=>{
   const html=renderToStaticMarkup(<Brief site={site} relayTime={8} best={0} crew={null} showMenu={noop} start={noop}/>);
@@ -82,12 +89,16 @@ it('shows the launch explanation and later acknowledges the one-time support',()
   expect(renderToStaticMarkup(<ShiftHud g={g}/>)).toContain('현장 지원 발동');
 });
 
-it('offers both modes before options and shares the same upgrade card structure',async()=>{
+it('keeps three primary controls before options and shares the same upgrade card structure',async()=>{
   const {Draft}=await import('../src/ui/watch-remaster/Draft');
   const {ShiftDraft}=await import('../src/ui/watch-remaster/LastShift');
   const intro=renderToStaticMarkup(<ShiftBrief site="rail" crew={null} log={journal()} start={noop} select={noop} classic={noop} menu={noop}/>);
-  const visible=intro.split('id="ls-launch-options"')[0]!;
-  expect(visible).toContain(s.classic);expect(visible).toContain(s.launch);
+  const [visible,folded]=intro.split('id="ls-launch-options"');
+  expect(visible).toContain(s.launch);
+  expect(visible).toContain('현장 선택');
+  expect(visible).toContain(s.options);
+  expect(visible).not.toContain(s.classic);
+  expect(folded).toContain(s.classic);
   expect(visible).toContain('고속철도 정비창');
   const relay=new WestGate(),defense=new WestGate('harbor',1,{},undefined,undefined,false,new Shift(1));
   relay.wave=1;

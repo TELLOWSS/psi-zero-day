@@ -63,7 +63,7 @@ export function Call({g,call}:{g:WestGate;call:()=>void}){
   const a=g.strategy,on=a.until>g.time,wait=Math.ceil((on?a.until:a.ready)-g.time);
   return <button className="ws-call" disabled={a.ready>g.time} data-on={on}
     title={c.crew[a.squadmate][0]+' · '+s.partners[a.squadmate]} aria-keyshortcuts="V" onClick={call}>
-    <Users/>{on?s.called:s.partner}<small>{wait>0?wait+'s':'V'}</small></button>;
+    <Users/>{on?s.called:s.partner}<small className={wait>0?undefined:'wr-key'}>{wait>0?wait+'s':'V'}</small></button>;
 }
 export function statusHint(g:WestGate){
   const a=g.strategy;

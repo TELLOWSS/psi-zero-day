@@ -23,5 +23,7 @@
  "autoAdjusted": "장식 효과 자동 조절 중",
  "autoAdjustedHint": "움직임이 끊기지 않도록 주변 장식과 그리는 해상도를 조절했습니다. 위험 경고와 공격 판정은 유지됩니다.",
  "adjustSettings": "화질 설정",
- "characterLoading": "캐릭터의 움직임과 착용 장비를 준비하고 있습니다."
+ "characterLoading": "캐릭터의 움직임과 착용 장비를 준비하고 있습니다.",
+ "sourceAuto": "자동 감지",
+ "sourceManual": "직접 선택"
 }
