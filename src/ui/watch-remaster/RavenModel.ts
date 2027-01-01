@@ -71,7 +71,8 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
   const actor=new T.Group();root.add(actor);
   const fan=eclipseRig(actor),impact=bladeEffects(root);
   const hips=joint(actor,'pelvis',0,.93),body=joint(hips,'spine'),neck=joint(body,'neck',0,.59),head=joint(neck,'head',0,.187);
-  const hair=portrait(head,texture),coat=new T.Group();hips.add(coat);head.position.y=.2;
+  head.scale.setScalar(.934);
+  const hair=portrait(head,texture),coat=new T.Group();hips.add(coat);head.position.y=.194;
   const panels:Parameters<typeof bindUniform>[1]=[],armor=new Parts(),belt=new Parts();
   const bodice=finishSuit(tailored(body,data.shape,0x20212d,true),false,texture);
   tailored(hips,[[-.139,.089,.068,0],[-.11,.17,.11,-.009],[-.052,.192,.131,-.015],[0,.18,.129,0],[.063,.156,.113,0]],dark);
@@ -142,12 +143,12 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
   belt.tube(0,.076,0,.161,.182,.059,ink);
   belt.plate(0,.076,.169,.079,.043,.019,metal);belt.plate(0,.076,.183,.05,.029,.012,ink);
   const limbs=[-1,1].map(s=>{
-    const side=s<0?'R':'L',thigh=joint(hips,'thigh'+side,s*.099),shin=joint(thigh,'shin'+side,0,-thighLength);
-    const ankle=joint(shin,'ankle'+side,0,-shinLength),clavicle=joint(body,'clavicle'+side,s*.15,.524);
+    const side=s<0?'R':'L',thigh=joint(hips,'thigh'+side,s*.094),shin=joint(thigh,'shin'+side,0,-thighLength);
+    const ankle=joint(shin,'ankle'+side,0,-shinLength),clavicle=joint(body,'clavicle'+side,s*.142,.527);
     const arm=joint(clavicle,'arm'+side,.061*s),elbow=joint(arm,'elbow'+side,0,-.294),hand=joint(elbow,'wrist'+side,0,-.247);
     const boots=new Parts(),guard=new Parts(),glove=new Parts(),leg=new Parts(),pauldron=new Parts();
     panels.push(
-      {joint:thigh,parent:hips,next:shin,dye:dark,rows:[[-.45,.054,.056,.005],[-.36,.063,.067,.008],[-.27,.076,.084,0],[-.16,.092,.105,-.003],[-.085,.096,.103,-.008],[.018,.081,.083,0]]},
+      {joint:thigh,parent:hips,next:shin,smooth:true,dye:dark,rows:[[-.45,.054,.056,.005],[-.36,.063,.067,.008],[-.27,.076,.084,0],[-.16,.092,.105,-.003],[-.085,.096,.103,-.008],[.018,.081,.083,0]]},
       {joint:shin,parent:thigh,next:ankle,dye:ink,rows:[[-.44,.042,.043,0],[-.35,.045,.054,0],[-.17,.064,.074,-.012],[-.065,.058,.066,0],[.018,.053,.054,0]]},
       {joint:arm,parent:clavicle,next:elbow,smooth:s>0,dye:dark,rows:[[-.31,.041,.044,0],[-.18,.049,.053,0],[-.081,.057,.06,0],[-.025,.068,.072,0],[.009,.069,.075,0],[.039,.055,.059,0],[.057,.036,.036,0],[.066,.001,.001,0]]},
       {joint:elbow,parent:arm,next:hand,dye:ink,rows:[[-.264,.03,.034,0],[-.2,.034,.036,0],[-.061,.049,.048,0],[.014,.041,.046,0]]}
@@ -162,9 +163,24 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     for(const y of [-.211,-.248])leg.plate(.037*s,y,.089,.031,.02,.012,metal,0,s*.12);
     leg.tube(0,-.331,0,.077,.074,.029,dark);
     leg.hose([[s*.089,-.045,.037],[s*.089,-.135,.044]],.004,red);
-    boots.plate(0,-.057,.043,.11,.104,.2,ink);boots.plate(0,-.096,.061,.115,.035,.179,dark);
+    boots.oval(0,-.046,.033,.056,.066,.092,ink);
+    boots.oval(0,-.091,.068,.057,.023,.109,dark);
     boots.plate(0,-.079,-.041,.085,.075,.067,ink);
-    guard.plate(0,-.014,.044,.109,.122,.046,dark,.19);guard.plate(0,-.01,.066,.075,.067,.016,metal,.19);
+    guard.oval(0,-.013,.048,.058,.066,.032,dark);
+    guard.plate(0,-.01,.078,.048,.053,.009,metal,.09,.785);
+    guard.plate(0,-.01,.084,.041,.046,.009,ink,.09,.785);
+    guard.plate(0,-.01,.091,.013,.018,.004,red,.09,.785);
+    for(const sign of [-1,1]){
+      guard.hose([[sign*.06,-.028,.043],[sign*.041,-.089,.064],[sign*.036,-.166,.068],[sign*.023,-.323,.046]],.003,metal);
+      guard.hose([[sign*.054,-.042,.044],[sign*.035,-.095,.064],[sign*.03,-.161,.068],[sign*.019,-.322,.046]],.002,red);
+      leg.hose([[sign*.077,-.321,.011],[sign*.052,-.326,.057],[sign*.023,-.35,.074],[0,-.352,.076]],.003,metal);
+    }
+    const bracer=new Parts();
+    bracer.tube(0,-.063,0,.052,.05,.021,ink);
+    bracer.tube(0,-.048,0,.051,.052,.005,metal);
+    bracer.hose([[s*.041,-.047,.027],[s*.036,-.124,.028],[s*.026,-.214,.024],[0,-.24,.034]],.003,red);
+    bracer.hose([[s*.048,-.047,-.014],[s*.046,-.129,.002],[s*.034,-.192,.009]],.003,metal);
+    bracer.build(elbow);
     guard.plate(0,-.136,.06,.043,.16,.022,dark,.12);guard.tube(0,-.356,0,.052,.051,.023,red);
     glove.oval(0,-.042,.001,.035,.055,.038,ink);
     for(let j=0;j<4;j++){
@@ -218,7 +234,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
   }
   armor.build(body);belt.build(hips);
   const dress=bindUniform(actor,panels,true);
-  const uniform=finishSuit(actor.getObjectByName('uniform') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>,true);
+  const uniform=finishSuit(actor.getObjectByName('uniform') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>,true,texture);
   const blade=new T.Group(),hilt=new Parts(),glow=new Parts();
   limbs[0]!.hand.add(blade);blade.position.set(0,-.052,.02);
   hilt.tube(0,0,0,.016,.017,.41,ink);
@@ -337,33 +353,46 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     actor.scale.setScalar(brief?1.14:1.25);dress(brief);
     motion.advance(p.x,p.z,actor.scale.x,dt,p.moving,fast,brief);
     const {phase,blend,dash}=motion;
-    const aim=brief?inspect??-.27:charging?b.intent:move&&u<1?b.facing:p.yaw;
+    const target=b.focus;
+    const watch=target&&!p.moving?Math.atan2(target.x-p.x,target.z-p.z):p.yaw;
+    const aim=brief?inspect??-.27:charging?b.intent:move&&u<1?b.facing:watch;
     actor.position.set(clip?0:p.x,0,clip?5:p.z);
     actor.rotation.y=aim+(!reduced&&(move===7||move===8)?tau*u:0);
-    hips.position.y=pelvisHeight(phase,blend,dash)-pose.sink-.045*guard;
-    hips.rotation.y=pose.twist*.26;
+    const idle=(1-blend)*(1-slash)*(1-guard),stance=brief?0:idle;
+    const rest=brief&&!clip?idle:0;
+    hips.position.x=.024*rest-.033*stance;
+    hips.position.y=pelvisHeight(phase,blend,dash)-pose.sink-.045*guard-.046*stance;
+    hips.rotation.y=pose.twist*.26+.26*stance+.155*rest;
     const breath=reduced?0:Math.sin(t*1.96);
-    body.rotation.set(.14*blend+.33*dash+.21*pose.drive-.16*hurt,.13*blend*Math.sin(tau*phase)+pose.twist*.74-(brief?.11:0),-.023+.019*breath);
-    head.rotation.set(.19*(1-(trans?.open??1))+.016*breath-.118*pose.drive-.17*hurt,
-      (brief?.13+.035*breath:0)-pose.twist*.68,.024*breath+.13*hurt);
-    const wind=.13*Math.sin(t*2.3)+.052*Math.sin(t*5.3)+.59*(trans?.flare??0);
+    body.rotation.set(.14*blend+.33*dash+.21*pose.drive-.16*hurt+.085*stance,.13*blend*Math.sin(tau*phase)+pose.twist*.74+.32*stance-.31*rest,-.023+.019*breath+.072*rest);
+    head.rotation.set(.19*(1-(trans?.open??1))+.016*breath-.118*pose.drive-.17*hurt+.05*rest-.06*stance,
+      (brief?.13+.035*breath:0)-pose.twist*.68-.54*stance,.024*breath-.067*rest+.13*hurt);
+    const wind=.21*rest+.13*Math.sin(t*2.3)+.052*Math.sin(t*5.3)+.59*(trans?.flare??0);
     locks.step(p.x,p.z,actor.rotation.y,dt,wind,reduced);
     silk.step(p.x,p.z,actor.rotation.y,dt,wind*.6,reduced);
-    hair.detail(brief);hair.drape(locks);outer(silk);
+    hair.detail(brief||!!target&&Math.hypot(p.x-target.x,p.z-target.z)<4);hair.drape(locks);outer(silk);
     for(let i=0;i<4;i++)inner[i]=jacket.morphTargetInfluences![i]!;
     coat.rotation.set(.07*blend+.12*dash,.11*slash+.035*breath,0);
     for(const {s,thigh,shin,ankle,arm,elbow,hand} of limbs){
-      const leg=legPose(phase,blend,hips.position.y,s);
-      thigh.rotation.set(leg.hip+s*.21*pose.drive,0,s*(.049+.21*pose.drive+.129*reveal));
+      const leg=legPose(phase,blend,hips.position.y,s,.149*stance+.055*rest);
+      thigh.rotation.set(leg.hip+s*.21*pose.drive,0,s*(.049+.116*stance+.21*pose.drive+.129*reveal));
       shin.rotation.x=leg.knee;ankle.rotation.x=leg.ankle-s*.21*pose.drive;
       const right=s<0;
-      arm.rotation.set(.19+.55*leg.swing-(right?pose.reach+1.03*guard:-.46*slash+.93*guard),
-        right?-.51*pose.twist:.31*slash,s*(.16+.33*dash+(right?pose.spread:.77*slash)+(right?.67:.35)*reveal));
-      elbow.rotation.x=-.31-.6*blend-(right?pose.bend:.55*slash)-1.02*guard;hand.rotation.x=-.1;
+      arm.rotation.set(.19+.55*leg.swing+(right?-.36:.03)*stance+(right?.045:-.23)*rest-(right?pose.reach+1.03*guard:-.46*slash+.93*guard),
+        right?-.51*pose.twist-.37*stance:.31*slash+.28*stance,s*(.13+.33*dash+.25*stance+(right?pose.spread:.77*slash)+(right?.67:.35)*reveal));
+      elbow.rotation.x=-.31-.6*blend-(right?.48:.83)*stance-(right?pose.bend:.55*slash)-1.02*guard;hand.rotation.x=-.1;
     }
-    blade.rotation.set((brief?.61:.5)+.51*blend,brief?1.09:0,brief?2.39:2.16,'ZXY');
+    blade.rotation.set((brief?.61:.5)+.51*blend,brief?1.09:.46*stance,brief?2.39:2.16-.56*stance,'ZXY');
     arc.visible=slash>0&&!charging;
     if(slash>0)sweep(u,move,reduced);
+    if(stance>.001){
+      const gripHand=limbs[0]!.hand;
+      gripHand.updateWorldMatrix(true,false);
+      local.copy(actor.matrixWorld).invert().multiply(gripHand.matrixWorld);
+      orientation.setFromRotationMatrix(local).invert();
+      dir.set(-.79,-.31+.059*breath,.54).normalize();
+      blade.quaternion.slerp(orientation.multiply(rotation.setFromUnitVectors(axis,dir)),stance);
+    }
     if(trans){
       const hand=limbs[0]!.hand;
       hand.updateWorldMatrix(true,false);

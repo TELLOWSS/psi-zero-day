@@ -7,7 +7,7 @@ export function pelvisHeight(phase:number,blend:number,dash:number){
   return .93-blend*(.045+.032*Math.cos(2*tau*(phase-stance/2)))-.127*dash;
 }
 
-export function legPose(phase:number,blend:number,hipY:number,side:number){
+export function legPose(phase:number,blend:number,hipY:number,side:number,spread=0){
   const u=(phase+(side===1?.5:0))%1;
   const f=Math.max(0,(u-stance)/(1-stance));
   // Cubic swing with the same velocity as the planted foot at each end.
@@ -15,7 +15,7 @@ export function legPose(phase:number,blend:number,hipY:number,side:number){
   const wave=Math.sin(Math.PI*f);
   const lift=wave*wave*(.255+.105*Math.sin(tau*f))*blend;
   const pitch=wave*wave*(.24+.57*Math.sin(tau*f))*blend;
-  const z=forward*blend+.058*side*(1-blend);
+  const z=forward*blend+(.058+spread)*side*(1-blend);
   const down=hipY-ankleHeight-lift;
   const d=Math.min(thighLength+shinLength,Math.hypot(z,down));
   const cosKnee=(d*d-thighLength**2-shinLength**2)/(2*thighLength*shinLength);

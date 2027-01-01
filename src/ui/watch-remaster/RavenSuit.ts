@@ -57,11 +57,20 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
       diffuseColor.rgb*=1.+.13*sin(weave.x)*sin(weave.y)*(1.-smoothstep(1.,4.,length(fwidth(weave))));
       totalEmissiveRadiance+=ravenHeat*vec3(.14,.65,1.)*(piping+.53*border)*(1.-skin);
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.58,.302,.257),skin);
-      ${atlas?`
+      ${atlas&&limbs?`
+        // Cylindrical arm and leg panels use the fabric grain of the original
+        // gauntlet. The contact seam darkens where a strap compresses the skin.
+        float a=cutCoord.x*6.283;
+        vec2 textile=vec2(162.+34.*sin(a)+64.*cutCoord.y,932.-189.*cutCoord.y);
+        vec3 grain=texture2D(tailoring,vec2(textile.x/1024.,1.-textile.y/1536.)).rgb;
+        diffuseColor.rgb+=grain*.48*(1.-skin)*(1.-piping);
+        diffuseColor.rgb*=1.-.29*skin*exp(-abs(seam)*49.);
+        diffuseColor.rgb+=skin*vec3(.018,.011,.01)*cos(a);
+      `:atlas?`
         // Register the front panels with the waist, lapels and collar in the portrait.
-        float center=534.-49.*smoothstep(.39,.61,y);
-        float px=center+cutCoord.x*(1080.+144.*smoothstep(.29,.42,y));
-        float py=968.-y*919.-max(y-.43,0.)*110.;
+        float center=548.-57.*smoothstep(.332,.592,y);
+        float px=center+cutCoord.x*(985.+130.*smoothstep(.29,.42,y));
+        float py=969.-y*931.-max(y-.43,0.)*161.;
         vec3 leather=texture2D(tailoring,vec2(px/1024.,1.-py/1536.)).rgb;
         float faceOn=smoothstep(.012,.087,cutCoord.z);
         float projection=faceOn*smoothstep(.01,.08,y)*(1.-smoothstep(.554,.59,y));
@@ -70,7 +79,7 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
         vec3 pigment=leather*(1.-exposed*.34);
         if(ravenTier>.5) pigment=mix(pigment,trim,dyed*(1.-exposed)*.79);
         diffuseColor.rgb=mix(diffuseColor.rgb,pigment,projection*.97);
-        totalEmissiveRadiance+=projection*pigment*.32;
+        totalEmissiveRadiance+=projection*pigment*.28;
         skin=mix(skin,exposed,projection);
       `:''}
     `).replace('#include <roughnessmap_fragment>',`

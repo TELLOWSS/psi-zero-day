@@ -30,7 +30,8 @@ export function ravenProgress(xp:number){
   return {level,max,goal,value:max?goal:xp-threshold(level),remaining:max?0:threshold(level+1)-xp};
 }
 export type BladeMode='semi'|'manual'|'auto';
-const rushReach=6.4,rushCooldown=4.5;
+const rushReach=6.4;
+export const rushCooldown=4.5;
 export interface SwordInput {
   mode?:BladeMode; rush?:boolean;
   tap?:boolean; held?:boolean; charging?:boolean; release?:boolean;
@@ -44,7 +45,65 @@ export class Blade {
   private queuedPerfect=false;
   private chargingAt?:number;
   private charged?:{power:number;aim?:number;expires:number};
+  // One explicit approach per tap. Do not retarget a withdrawn attack.
+  private seeking?:{id:number;until:number};
   private chain=false;
+  focus?:Flyer;
+  hits=0;
+  lastHit=-Infinity;
+  counterAt=-Infinity;
+  counterUntil=-Infinity;
+  reserveAt=-Infinity;
+  private lastDash=-Infinity;
+  get closing(){return !!this.seeking}
+  opportunity(t:number){
+    return Math.max(0,(this.counterUntil-t)/1.22,(this.followUntil-t)/drawWindow);
+  }
+  reserve(t:number){return t>=this.reserveAt}
+  canEvade(g:WestGate){return !g.dash||this.reserve(g.time)&&g.time-this.lastDash>=.33}
+  action(g:WestGate){
+    const near=this.focus;
+    if(!near||near.hp<=0)return;
+    const r=Math.hypot(g.player.x-near.x,g.player.z-near.z);
+    if(this.counterUntil>g.time&&r<=10)return 'counter';
+    if(this.followUntil>g.time&&r<=drawReach)return 'follow';
+  }
+  private lock(g:WestGate){
+    const p=g.player;
+    let radius=Infinity,nearest:Flyer|undefined;
+    for(const d of g.drones){
+      if(d.hp<=0)continue;
+      const r=Math.hypot(d.x-p.x,d.z-p.z);
+      if(r<radius){radius=r;nearest=d}
+    }
+    const old=this.focus;
+    if(old&&old.hp>0&&old!==nearest&&g.drones.includes(old)&&Math.hypot(old.x-p.x,old.z-p.z)<Math.min(range,radius+.56))return;
+    this.focus=nearest;
+  }
+  // Movement, evasion charges and target selection run at simulation rate.
+  steer(g:WestGate,dt:number,sword:SwordInput|undefined,edge:boolean,evade:boolean){
+    this.lock(g);
+    const p=g.player,t=g.time,d=this.focus;
+    if(t-this.lastHit>2.15)this.hits=0;
+    if(evade){
+      if(g.dash)this.reserveAt=t+4.2;
+      this.lastDash=t;
+    }
+    if(!sword||!d||p.moving||evade||g.dash>g.dodgePeriod-.16||sword.charging||sword.release||sword.mode==='manual'||!sword.mode){
+      this.seeking=undefined;return;
+    }
+    const x=d.x-p.x,z=d.z-p.z,r=Math.hypot(x,z);
+    if(r<=range+(d.heavy?.66:-.15)){
+      if(this.seeking?.id===d.id){this.queuedUntil=t+.22;this.queuedPerfect=false}
+      this.seeking=undefined;return;
+    }
+    const pursue=(edge&&sword.tap||sword.held)&&!this.action(g)&&t>=this.next;
+    if(sword.mode==='auto'||pursue)
+      this.seeking={id:d.id,until:t+Math.max(1.65,r/7.45+.4)};
+    if(!this.seeking||this.seeking.id!==d.id||this.seeking.until<t){this.seeking=undefined;return}
+    const step=Math.min(r-1.9,dt*7.45);
+    p.x+=x*step/r;p.z+=z*step/r;p.yaw=Math.atan2(x,z);p.moving=true;
+  }
   private approach=0;
   private advanced=0;
   rushAt=-Infinity;
@@ -58,8 +117,8 @@ export class Blade {
   get queued(){return this.queuedUntil>0}
   timing(t:number){return this.combo>0&&this.combo<5&&this.contact>=this.cut&&t>=this.cut+.55*(this.next-this.cut)&&t<=this.next+.085}
   clearInput(){
-    this.chain=false;
-    this.chargingAt=undefined;this.charged=undefined;this.queuedUntil=-Infinity;
+    this.seeking=undefined;this.chain=false;
+    this.chargingAt=undefined;this.charged=undefined;this.queuedUntil=-Infinity;this.queuedPerfect=false;
   }
   combo=0;
   strokeIndex=0;
@@ -147,14 +206,16 @@ export class Blade {
       g.boss.cooldown=1.3;
     }
     if(dash&&g.strikes.some(s=>s.delay<=.32&&Math.hypot(s.x-p.x,s.z-p.z)<=s.radius+.4)){
-      this.parry=t;this.gain(t,26);g.charge=100;
+      this.parry=t;this.counterUntil=t+1.22;this.gain(t,26);g.charge=100;
       if(this.shield){this.shield=false;g.weak=2.4;g.cue('break',p)}
     }
     const targets=g.drones.filter(d=>d.hp>0).map(d=>({d,r:Math.hypot(d.x-p.x,d.z-p.z)})).sort((a,b)=>a.r-b.r);
-    const closest=targets[0];
+    const closest=targets.find(e=>e.d===this.focus)??targets[0];
     const ultimate=skill&&g.skill>=100&&!!closest;
-    const link=this.followUntil>t;
-    const lunge=!ultimate&&draw&&(g.charge>=100||link)&&!!closest&&closest.r<=drawReach;
+    const quick=edge&&sword?.tap&&!dash?this.action(g):undefined;
+    const counter=!ultimate&&quick==='counter';
+    const link=this.followUntil>t&&!counter;
+    const lunge=counter||!ultimate&&(draw||quick==='follow')&&(g.charge>=100||link)&&!!closest&&closest.r<=drawReach;
     const follow=lunge&&link,active=this.awake(t)>0;
     const speed=Math.max(.21,.36-this.level*.004);
     const cross=dash&&!!closest&&closest.r<4.6;
@@ -187,7 +248,7 @@ export class Blade {
           this.charged={power:this.power(t),aim:sword.aim,expires:Math.max(t,this.next)+.21};
           this.chargingAt=undefined;
         }else if(!sword.charging)this.chargingAt=undefined;
-        if(sword.tap&&!this.winding){
+        if(sword.tap&&!this.winding&&!this.seeking){
           this.queuedUntil=t+.2;this.queuedPerfect=this.timing(t);
         }
       }
@@ -205,7 +266,7 @@ export class Blade {
         swing=this.pending;
         this.pending=swing.rush===1?{...swing,at:this.rushAt+.32,rush:2}:undefined;
       }else{
-        if(!sword||t<this.next||this.winding)return;
+        if(!sword||t<this.next||this.winding||this.seeking)return;
         const heavy=this.charged;
         const inReach=closest&&closest.r<=range+(closest.d.heavy?1.1:0);
         if(!inReach||sword.mode!=='semi')this.chain=false;
@@ -224,18 +285,24 @@ export class Blade {
       }
     }else if(!closest||t<this.next||closest.r>range+(closest.d.heavy?1.1:0))return;
     if(!closest){if(swing)this.combo=0;this.chain=false;return}
-    const aim=swing?this.facing:targetAim;
+    const aim=swing&&swing.rush!==2?this.facing:targetAim;
     this.facing=aim;
     if(ultimate){
       this.storm=t;g.skill=0;g.strikes=[];g.immune=Math.max(g.immune,1.2);
       g.cue('skill',p);
     }else if(lunge){
-      this.flash=t;g.charge=0;
+      this.flash=t;
+      if(counter){
+        this.counterAt=t;this.counterUntil=this.followUntil=-Infinity;
+        // Stop residual dash travel so the counter lands at the target.
+        g.dash=Math.min(g.dash,g.dodgePeriod-.17);
+        this.chain=sword?.mode==='semi';
+      }else g.charge=0;
       g.immune=Math.max(g.immune,.54);g.cue('dash',p);
       const dist=Math.max(0,closest.r-1.25);
       p.x+=Math.sin(aim)*dist;p.z+=Math.cos(aim)*dist;
     }
-    if(!swing)this.combo=follow?0:t-this.cut>.94?1:this.combo%5+1;
+    if(!swing)this.combo=counter||follow?0:t-this.cut>.94?1:this.combo%5+1;
     if(follow){this.crescent=t;this.followUntil=-Infinity}
     if(!swing){this.strokeIndex=this.combo;this.cut=t;this.next=t+(ultimate?.85:lunge?.42:speed)}
     const finisher=this.combo===5;
@@ -249,9 +316,13 @@ export class Blade {
         else if(r>reach+(d.heavy&&!cross?1.1:0)||(!finisher&&!cross&&Math.cos(offset)<(heavy?-.14:.2)))continue;
       }
       const base=bladePower(this.level);
-      const damage=swing?.rush?base*(swing.rush===1?1.7:2.8):ultimate?34+this.level*1.65:follow?base*(4.6+this.form*.4):lunge?base*3.4:heavy?base*(1.55+4.1*power):base*(cross||finisher?2:1)*(perfect?1.55:1);
-      if(this.shield&&(follow||active&&ultimate||heavy&&power>=1)){
+      const damage=counter?base*6.25:swing?.rush?base*(swing.rush===1?1.7:2.8):ultimate?34+this.level*1.65:follow?base*(4.6+this.form*.4):lunge?base*3.4:heavy?base*(1.55+4.1*power):base*(cross||finisher?2:1)*(perfect?1.55:1);
+      if(this.shield&&(counter||follow||active&&ultimate||heavy&&power>=1)){
         this.shield=false;g.weak=2.4;g.cue('break',d);
+      }
+      if(counter||heavy&&power>=1||sword&&follow){
+        d.frozen=Math.max(d.frozen??0,counter?.58:.32);
+        if(heavy&&power>=1)this.rushAt=-Infinity;
       }
       const blocked=this.shield,hp=d.hp;
       d.hp-=damage*(g.weak&&d.heavy?1.25:1)*(active?1.65:1)*(this.shield?.12:1);
@@ -260,8 +331,8 @@ export class Blade {
         this.phase++;this.shield=true;g.weak=0;g.cue('guard',d);
       }
       if(!landed){
-        this.contact=t;
-        this.impact={x:d.x,z:d.z,damage:Math.max(1,Math.round(hp-Math.max(0,d.hp))),heavy:heavy||finisher||ultimate||follow||swing?.rush===2,perfect,blocked};
+        this.contact=this.lastHit=t;this.hits++;
+        this.impact={x:d.x,z:d.z,damage:Math.max(1,Math.round(hp-Math.max(0,d.hp))),heavy:counter||heavy||finisher||ultimate||follow||swing?.rush===2,perfect:perfect||counter,blocked};
       }
       landed=true;
       if(!d.heavy&&heavy){
@@ -273,7 +344,13 @@ export class Blade {
       if(ultimate||finisher||lunge)g.cue('burst',d);
       if(!this.duel&&d.heavy&&!g.broken&&--g.part<=0){g.broken=true;g.weak=2.4;g.cue('break',d)}
     }
-    if(!landed){this.combo=0;this.chain=false;return}
+    if(!landed){
+      this.combo=0;
+      // A fleeing target can slip out during the first pass. Let the
+      // return cut connect without starting a separate auto attack.
+      if(swing?.rush!==1)this.chain=false;
+      return;
+    }
     if(finisher&&!ultimate)this.followUntil=t+drawWindow;
     this.gain(t,follow?22:finisher?16:ultimate?10:perfect?11:heavy?8+Math.floor(power*7):5);
     if(!ultimate)g.skill=Math.min(100,g.skill+6+(finisher?9:0));

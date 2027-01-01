@@ -303,7 +303,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     rigView.update(g,mode,dt,portrait,reduced,brief);
     const sin=Math.sin(rigView.yaw),cos=Math.cos(rigView.yaw);
     const ahead=boss?T.MathUtils.clamp(((p.z-boss.z)*cos+(p.x-boss.x)*sin)*.38,-1.8,3.1):0;
-    const lead=mode==='auto'&&!reduced?T.MathUtils.lerp(rigView.lead,ahead,crane):rigView.lead;
+    const lead=mode==='auto'&&!reduced&&!special?T.MathUtils.lerp(rigView.lead,ahead,crane):rigView.lead;
     const sway=reduced?0:Math.sin(t*.26);
     keyLight.intensity=brief?1.93:1.48;
     camera.fov=examining?(portrait?54:43):T.MathUtils.lerp(portrait?65:51,portrait?59:46,intro);
@@ -336,7 +336,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         T.MathUtils.lerp(rigView.height,shot?.y??(portrait?1.6:1.52),intro)+shake*Math.cos(t*182),
         p.z+T.MathUtils.lerp(cos*rigView.distance,shot?.z??(portrait?4.3:3.55),intro));
       camera.lookAt(p.x-T.MathUtils.lerp(sin*lead,shot?0:portrait?Math.min(.97,aspect*1.93):2.2,intro),
-        .28+intro*(shot?shot.aim-.28:portrait?.87:1.07),p.z-T.MathUtils.lerp(cos*lead,shot?0:portrait?.68:1.47,intro));
+        .28+.58*rigView.shoulder*(1-intro)+intro*(shot?shot.aim-.28:portrait?.87:1.07),p.z-T.MathUtils.lerp(cos*lead,shot?0:portrait?.68:1.47,intro));
     }
     if(sweep){
       const side=Math.sin((g.time-Math.max(g.blade!.storm,g.blade!.crescent))*6)*1.4;
@@ -436,7 +436,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         o.lamp.material.opacity=opacity;
       }
     }
-    hardware(g,reduced?0:t,closeup,reduced);
+    hardware(g,reduced?0:t,closeup||!!g.blade?.duel,reduced);
     if(boss){
       const turn=reduced?0:t*(g.secondPhase?7:4);
       const {charge,punch}=attackBeat(g);
