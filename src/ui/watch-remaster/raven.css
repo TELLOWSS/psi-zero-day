@@ -128,3 +128,14 @@ dialog.rv {
 @media(max-height:430px){.rv-field .rv-hint {font-size:11px}.rv-sheet section{gap:6px}.rv-sheet p{font-size:11px}}
 .rv-field .rv-hint {max-width:calc(100% - 24px);word-break:keep-all}
 @media(min-width:721px){.rv-field .rv-hint {max-width:42vw}}
+.rv-reels {position:absolute;display:grid;gap:6px;right:max(16px,env(safe-area-inset-right));top:max(68px,calc(env(safe-area-inset-top) + 56px))}
+.rv-reels button,.rv-film button {background:#081322de;font-size:13px;padding:8px 11px}
+.rv-reels button:last-child {color:#a7f6ff;border-color:#70dbf575}
+.rv-film {position:absolute;inset:0;pointer-events:none;background:linear-gradient(#050811 0 4%,transparent 14% 80%,#050811 96%)}
+.rv-film button {position:absolute;top:max(12px,env(safe-area-inset-top));right:max(16px,env(safe-area-inset-right));pointer-events:auto}
+.rv-film strong {position:absolute;bottom:max(5%,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);white-space:nowrap;
+  color:#fff4df;font-size:clamp(15px,3.2vh,24px);text-shadow:0 0 15px #51efff,0 1px 3px #000;letter-spacing:.25em}
+@media(orientation:portrait){
+  .rv-reels {top:auto;right:50%;bottom:calc(max(12px,env(safe-area-inset-bottom)) + 96px);transform:translateX(50%);display:flex;width:min(310px,94vw)}
+  .rv-reels button {flex:1;white-space:nowrap}
+}

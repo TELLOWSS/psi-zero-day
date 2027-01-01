@@ -1,3 +1,6 @@
+import type {RavenClip} from './RavenPerformance';
+import {filmShot} from './RavenEclipse';
+import {transformation} from './RavenPerformance';
 import {ravenShot} from './RavenCamera';
 import {yardLight} from './YardLight';
 import {strategyView} from './StrategyView';
@@ -232,7 +235,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     else gl.render(scene,camera);
   }
   const rigView=new CameraRig();
-  function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number,reveal?:number,cut?:Ending,detail=false){
+  function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number,reveal?:number,cut?:Ending,detail=false,clip?:RavenClip){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
     const step=nextAdaptiveScale(scale,slow,dt);
@@ -251,6 +254,18 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     arena.visible=!cut;
     wreck.visible=cut?.kind==='finish';
     vfx.visible=cut?.kind!=='report';
+    if(special&&clip){
+      const flare=clip.kind==='eclipse'&&!reduced?transformation(clip.age).flare:0;
+      arena.visible=vfx.visible=wreck.visible=false;
+      crew.visible=feet.visible=cast.visible=true;
+      feet.position.set(0,.016,5);cast.position.set(-.19,.013,5.45);
+      keyLight.intensity=1.96+flare*.88;
+      rim.position.set(-.79,1.71,4.66);rim.intensity=2.4+flare*7;
+      dock.update(t,0,5,flare,water,!low);
+      special(g,clip.age,dt,true,0,reduced,clip);
+      draw(filmShot(camera,clip,reduced));
+      return;
+    }
     if(cut){
       const u=cut.progress;
       crew.visible=feet.visible=cast.visible=cut.kind==='report';
