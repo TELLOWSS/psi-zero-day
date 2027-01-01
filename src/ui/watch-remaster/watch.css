@@ -226,3 +226,10 @@ dialog.wr .wr-controls button:disabled:not([data-on=true]){
   dialog.wr[data-mode=brief] .ls-intro.wr-brief .ls-cinematic-title br{display:none}
   dialog.wr[data-mode=brief] .ls-intro.wr-brief .ls-cinematic-title em{font-size:9px;margin:0}
 }
+
+.wr .wr-perf {
+  position:absolute;z-index:12;pointer-events:none;
+  left:max(8px,env(safe-area-inset-left));top:max(92px,calc(env(safe-area-inset-top) + 78px));
+  color:#c6fff2;background:#02111fe6;font:600 11px/1.4 monospace;
+  padding:4px 7px;border-left:2px solid #68e7cd;white-space:nowrap;
+}

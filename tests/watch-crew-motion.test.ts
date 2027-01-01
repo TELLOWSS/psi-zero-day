@@ -53,7 +53,12 @@ describe('remaster articulated gait',()=>{
     for(const contact of contacts)expect(contact.ankle.y).toBeCloseTo(ankleHeight*1.09);
     const batches=new Set<Mesh>();
     group.traverse(o=>{if(o instanceof Mesh&&o.userData.workwear)batches.add(o)});
-    expect(batches.size).toBe(9);
+    expect(batches.size).toBe(1);
+    const panels=[...batches][0]!.userData.panels;
+    expect(Object.keys(panels).sort()).toEqual([
+      'spine','thigh.L','thigh.R','shin.L','shin.R','elbow.L','elbow.R','shoulder.L','shoulder.R'
+    ].sort());
+    expect(new Set(Object.values(panels)).size).toBe(9);
     player.moving=true;
     for(let i=0;i<48;i++){
       player.z+=.09;

@@ -52,6 +52,22 @@ const dist=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z);
 const clamp=(n:number,r:number)=>Math.max(-r,Math.min(n,r));
 export const coverRadius=1.9;
 export const walls=[[-4,-3],[4,3],[7,-4],[-7,4]] as const;
+type Pad=readonly [number,number];
+// All sites retain four destructible objects, mirrored together with the sortie seed.
+export const coverPlans:Record<Mission,readonly [Pad,Pad,Pad,Pad]>={
+  harbor:walls,
+  tunnel:[[-3,-6],[3,-6],[-3,4],[3,4]],
+  tower:[[0,-7],[6,0],[-6,0],[0,8]],
+  plant:[[-6,-4],[-6,3],[6,-4],[6,3]],
+  demolition:[[-9,1],[-3,-4],[3,4],[9,-2]],
+  offshore:[[-5,5],[5,5],[5,-5],[-5,-5]],
+  rail:[[-4,-7],[4,-2],[-4,2],[4,7]],
+  solar:[[-9,-3],[-4,4],[4,-4],[9,3]],
+  wind:[[-4,-5],[7,-2],[4,5],[-7,2]],
+  cryo:[[-8,0],[-3,-6],[3,6],[8,0]],
+  forge:[[-6,-3],[6,-3],[-3,5],[3,5]],
+  dam:[[-9,3],[-3,3],[3,-4],[9,-4]]
+};
 export const partnerFor=(op:Operator)=>operators[(operators.indexOf(op)+1)%operators.length]!;
 export type Barricade=Point&{hp:number;hit:number;broken:number};
 export type Flank=Point&{live:boolean};
@@ -77,9 +93,9 @@ export class Strategy{
   jointCount=0;
   protectedAt=-Infinity;
   ally={x:0,z:0,yaw:0,moving:false,hp:100};
-  constructor(seed:number,op:Operator,partner?:Operator,readonly legend?:Legend){
+  constructor(seed:number,op:Operator,partner?:Operator,readonly legend?:Legend,mission:Mission='harbor'){
     this.squadmate=partner&&partner!==op?partner:partnerFor(op);
-    this.covers=walls.map(([x,z])=>({x:seed%2?x:-x,z,hp:legend==='bastion'||legend==='eclipse'?4:2,hit:-Infinity,broken:-Infinity}));
+    this.covers=coverPlans[mission].map(([x,z])=>({x:seed%2?x:-x,z,hp:legend==='bastion'||legend==='eclipse'?4:2,hit:-Infinity,broken:-Infinity}));
     let n=seed>>>0;
     for(let i=this.order.length-1;i>0;i--){
       n=(Math.imul(n,1664525)+1013904223)>>>0;

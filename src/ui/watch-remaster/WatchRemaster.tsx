@@ -1,3 +1,4 @@
+import {FrameMeter} from './FrameMeter';
 import strategyText from '../../../content/localization/watch-strategy-ko.json';
 import {Call,Playback,statusHint} from './Strategy';
 import {Replay} from './Replay';
@@ -152,6 +153,8 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
   const best=isOuter(id)?short[id]?.best??0:Math.max(records[site]?.best??0,site==='harbor'&&loadout.difficulty==='standard'?legacy:0);
   const keys=useRef(new Set<string>()),input=useRef({x:0,z:0,dash:false,pulse:false,skill:false,repair:false,call:false});
   const joy=useRef({id:-1,x:0,y:0});
+  const [meter]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('perf')==='1'?new FrameMeter():undefined);
+  const perf=meter?.reading;
   const [replay]=useState(()=>({current:new Replay()}));
   const reportAt=useRef(0);
   const previous=useRef<'result'|'brief'>('brief');
@@ -163,6 +166,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     if(current.current==='arrival'||current.current==='finish')switchMode(afterCut(game.current,pause));
   }
   function switchMode(next:Mode){
+    if(next!=='run')meter?.pause();
     if(next==='result')reportAt.current=performance.now();
     if(angle.current!==undefined)examine(false);
     keys.current.clear();joy.current.id=-1;
@@ -197,6 +201,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
   }
   function start(finale=false,long=false,dispatch?:Dispatch){
     const retry=current.current==="result"&&game.current.status!=="clear";
+    meter?.reset();
     replay.current=new Replay();
     const seed=dispatch?.week??Math.floor(Math.random()*1000000);
     game.current=new WestGate(site,seed,records,loadout,book,finale,long?new Shift(seed,starter):undefined,id,deployed(career.current(),loadout.operator),dispatch);unlock();switchMode('run');
@@ -299,6 +304,10 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
         revealStart=now;switchMode('arrival');
       }
       const m=current.current;
+      if(meter){
+        if(m==='run'&&!document.hidden)meter.frame(now,el.width,el.height);
+        else meter.pause();
+      }
       if(m==='finish'){
         // Bound the visual step so compiling the cut's first frame on a slow
         // GPU cannot skip the entire collapse. Never spend simulation time here.
@@ -464,6 +473,10 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
       joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
     }} onPointerMove={move} onLostPointerCapture={end} onPointerCancel={end} onPointerUp={end}/>
     {!inspect&&<div className="wr-shade"/>}
+    {perf&&(mode==='run'||mode==='paused')&&<div className="wr-perf" aria-live="off">
+      {perf.fps.toFixed(1)} FPS · P95 {perf.p95.toFixed(1)} ms<br/>
+      {perf.width}×{perf.height} · n={perf.count}
+    </div>}
     {mode==='brief'&&!inspect&&<div className="wr-cinematic-backdrop" aria-hidden="true"/>}
     {inspect&&<div className="wf-inspect"><b>{copy.crew[loadout.operator][0]}</b><small>{lens.drag}</small></div>}
     {mode==='replay'&&<Playback reel={replay.current} close={()=>switchMode('result')} redraw={()=>paint(n=>n+1)}/>}

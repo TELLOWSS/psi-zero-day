@@ -9,16 +9,18 @@ export const paint={
 } satisfies Record<Mission,number>;
 export function release(group:T.Object3D){
   const shapes=new Set<T.BufferGeometry>(),surfaces=new Set<T.Material>();
+  const skins=new Set<T.Skeleton>();
   group.traverse(o=>{
+    if(o instanceof T.SkinnedMesh)skins.add(o.skeleton);
     if(!(o instanceof T.Mesh))return;
     shapes.add(o.geometry);
     for(const m of Array.isArray(o.material)?o.material:[o.material])surfaces.add(m);
   });
-  shapes.forEach(g=>g.dispose());surfaces.forEach(m=>m.dispose());group.clear();
+  skins.forEach(s=>s.dispose());shapes.forEach(g=>g.dispose());surfaces.forEach(m=>m.dispose());group.clear();
 }
 
 // A pilot can change loadout without reloading the harbor. Build only the worn rig.
-export function rig(parent:T.Group){
+export function rig(parent:T.Object3D){
   const node=new T.Group();parent.add(node);
   let previous:Mission|undefined,grade=0;
   return (p?:Pilot)=>{

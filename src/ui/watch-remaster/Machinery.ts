@@ -1,3 +1,5 @@
+import {actuators} from './Actuators';
+import type {Mission} from '../../engine/watch-route';
 import {armorWings} from './TacticalGear';
 import {fracture} from './AttackMotion';
 import * as T from 'three';
@@ -8,7 +10,7 @@ import type {WestGate} from '../../engine/watch-remaster';
 const graphite=0x182639,steel=0x8ba7ba,white=0xf4f3e9;
 const paint={harbor:0xe18a37,tunnel:0xffc631,tower:0xab7afe,plant:0x1ee090,demolition:0xed492a,offshore:0x308bff};
 const half=Math.PI/2;
-export function machine(site:Site){
+export function machine(site:Site,id:Mission=site){
   const group=new T.Group(),arm=new T.Group(),body=new Parts(),tool=new Parts(),light=new Parts();
   const c=paint[site];
   body.plate(0,0,0,.92,.51,.81,graphite);
@@ -114,9 +116,10 @@ export function machine(site:Site){
   }
   if(site==='offshore')body.tube(0,.52,0,.04,.08,.54,steel);
   body.build(group);light.build(group,true);const toolMesh=tool.build(arm);group.add(arm);
+  const articulate=actuators(group,id);
   const transform=armorWings(group,site,c);
   group.traverse(o=>{if(o instanceof T.Mesh)o.material.transparent=true});
-  return {group,arm,toolMesh,transform};
+  return {group,arm,toolMesh,transform,articulate};
 }
 export function equipment(scene:T.Scene){
   const chip=new T.Group(),plate=new Parts(),cargo=new T.Group();

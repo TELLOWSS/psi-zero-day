@@ -18,7 +18,7 @@ import {chassis,lights} from './HarborMachines';
 import {shiftEffects} from './shift-effects';
 import {machine,equipment} from './Machinery';
 import * as T from 'three';
-import {brushedAlloy,finishModels,reflectEquipment} from './Alloy';
+import {loadSurfaces,surfacePass} from './Alloy';
 import {wayfinder} from './Wayfinder';
 import {callRadius} from '../../engine/watch-shift';
 import {radius,contactRadius,type Point,type WestGate} from '../../engine/watch-remaster';
@@ -29,13 +29,14 @@ import {quay} from './quay';
 
 export function loadPort(site:Mission){
   const loader=new T.TextureLoader();
-  return Promise.all([isOuter(site)?'grid-two':site,'floor'].map(id=>loader.loadAsync('/watch-remaster/'+id+'.webp'))).then(textures=>{
+  const images=Promise.all([isOuter(site)?'grid-two':site,'floor'].map(id=>loader.loadAsync('/watch-remaster/'+id+'.webp')));
+  return Promise.all([images,loadSurfaces(loader)]).then(([textures,maps])=>{
     if(isOuter(site)){
       const i=outer.indexOf(site),map=textures[0]!;
       map.repeat.set(.495,.327);
       map.offset.set(i%2*.5+.0025,(2-Math.floor(i/2))/3+.003);
     }
-    return textures;
+    return [...textures,...maps];
   });
 }
 
@@ -110,7 +111,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   backdrop.delete(consoleUnit);
   const field=fieldFx(scene,site),guide=wayfinder(scene);
   const shiftView=shiftEffects(scene,reduced),counterView=counterFx(scene,reduced);
-  let rig=machine(site);
+  let rig=machine(site,mission);
   const hardware=equipment(scene);
   const extra=district?districtView(scene,district,rig.arm):undefined;
   const buddy=drone(false,true);scene.add(buddy);buddy.scale.setScalar(.61);
@@ -121,16 +122,8 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   for(const model of Object.values(fleet)){model.visible=false;scene.add(model)}
   // Keep shared geometry attached to the scene for disposal, never allocate it during a wave.
   for(const shell of Object.values(shells)){shell.visible=false;scene.add(shell)}
-  const alloy=brushedAlloy();
-  const surfaces=[crew,rig.group,buddy,...Object.values(shells),...Object.values(fleet)];
-  finishModels(surfaces,alloy);
-  reflectEquipment(surfaces,alloy,images[0]!,quality==='smooth');
-  crew.traverse(part=>{
-    if(part instanceof T.Mesh&&part.userData.workwear&&part.material instanceof T.MeshPhongMaterial){
-      part.material.specular.setHex(0x243340);
-      part.material.shininess=16;
-    }
-  });
+  const finish=surfacePass(images.slice(2),images[0],quality==='smooth');
+  for(const model of [crew,rig.group,buddy,...Object.values(shells),...Object.values(fleet)])finish(model);
   const enemies=Array.from({length:maxEscorts+1},(_,i)=>{
     const heavy=i===maxEscorts,model=heavy?rig.group:small.clone();
     scene.add(model);
@@ -206,10 +199,10 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   let active=home;
   function commanderView(g:WestGate){
     const id=g.trial?.commander??mission,hidden=g.trial?.format==='secret';
-    const key=hidden?'hidden':id;
+    const key=hidden?'hidden-'+id:id;
     let chosen=!hidden&&id===mission?home:pool.get(key);
     if(!chosen){
-      const model=machine(terrain(id));
+      const model=machine(terrain(id),id);
       if(isOuter(id))districtTool(id,model.arm);
       if(hidden){
         const mask=new TrialParts(),lights=new TrialParts(),n=missionNo(id);
@@ -220,8 +213,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
         }
         mask.build(model.group);lights.build(model.group,true);
       }
-      finishModels([model.group],alloy);
-      reflectEquipment([model.group],alloy,images[0]!,quality==='smooth');
+      finish(model.group);
       arena.add(model.group);chosen=chassisView(model);pool.set(key,chosen);
     }
     if(active===chosen)return;
@@ -230,7 +222,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     enemies[maxEscorts]!.model=rig.group;heavyParts=plates(rig.group);
     for(const part of heavyParts)part.material.transparent=true;
   }
-  const renderStrategy=strategyView(arena,reduced);
+  const renderStrategy=strategyView(arena,reduced,finish);
   const updateCombat=combatFx(vfx,reduced);
   function draw(focus?:number){
     if(lens)lens.draw(scene,camera,focus,scale<=.8);
@@ -318,7 +310,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     renderStrategy(g,t,dt,brief||closeup);
     updateCombat(g,wind,low,reveal);
     const injury=g.effects.find(e=>e.kind==='hit');
-    suit(g,reduced&&brief?0:t,dt,brief,undefined,inspect,injury?g.time-injury.time:Infinity,reduced);
+    suit(g,reduced&&brief?0:t,dt,brief,undefined,inspect,injury?g.time-injury.time:Infinity,reduced,undefined,mode==='close'&&!low);
     worker(g,t,dt,brief,g.worker,undefined,Infinity,reduced);
     if(dock.contacts&&(reduced||quality==='smooth'||scale<=.8)){
       for(const contact of dock.contacts)contact.ripple.w=0;
@@ -416,6 +408,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       }
       rig.toolMesh.material.opacity=heavyParts[0]!.material.opacity;
       rig.transform(g,reduced,rig.toolMesh.material.opacity,punch);
+      rig.articulate(turn,reduced?0:charge,reduced?0:punch,rig.toolMesh.material.opacity);
     }
     spin(vehicles,reduced?0:t);
     zones.forEach((a,i)=>{
@@ -488,14 +481,16 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   }
   return {render,project,get yaw(){return rigView.yaw},dispose(){
     const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();
+    const skins=new Set<T.Skeleton>();
     scene.traverse(o=>{
+      if(o instanceof T.SkinnedMesh)skins.add(o.skeleton);
       if(o instanceof T.Mesh||o instanceof T.Sprite||o instanceof T.Line||o instanceof T.Points){
         if(!(o instanceof T.Sprite))geometries.add(o.geometry);
         materials.add(o.material);
       }
     });
     geometries.forEach(g=>g.dispose());materials.forEach(m=>m.dispose());
-    dock.deck.dispose();images.forEach(tex=>tex.dispose());halo.dispose();alloy.dispose();
+    dock.deck.dispose();images.forEach(tex=>tex.dispose());halo.dispose();skins.forEach(s=>s.dispose());
     scene.traverse(o=>{if(o instanceof T.InstancedMesh)o.dispose()});
     shadowRig?.dispose();lens?.dispose();gl.dispose();
   }};
