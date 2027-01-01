@@ -113,3 +113,18 @@ dialog.rv {
   .rv-sheet section {gap:8px;padding:12px 20px}
   .rv-report {gap:5px}
 }
+.rv-base nav button {min-width:0;padding-inline:2px;white-space:nowrap}
+.rv-showcase {position:absolute;bottom:max(12px,env(safe-area-inset-bottom));right:max(12px,env(safe-area-inset-right));width:min(310px,94vw);text-align:right}
+.rv-showcase small,.rv-field aside span {display:inline-block;padding:4px 9px;margin:0 0 6px;background:#080e1de0;border-radius:5px;color:#ffdae4}
+.rv-showcase nav button {min-width:0;padding:5px;font-size:13px;background:#080e1dd9}
+.rv-showcase nav {gap:4px}
+.rv-field aside {top:max(76px,18%);font-size:clamp(16px,3.5vh,24px)}
+.rv-field aside span {display:block;width:fit-content;margin:0 auto 5px;font-size:12px;color:#ffcf78}
+.rv footer .rv-awake:not(:disabled),.rv footer .rv-link:not(:disabled){border-color:#ffdc93;color:#ffedd7;background:#94461c;box-shadow:0 0 18px #ffb94770}
+.rv footer .rv-awake[aria-pressed=true]{background:#4e246e;border-color:#eaa5ff;color:#fff}
+.rv footer button {width:clamp(60px,9.5vw,82px);font-size:clamp(11px,1.55vw,13px)}
+@media(max-width:720px){.rv-field footer {gap:6px}.rv-field .rv-hint {bottom:99px;font-size:11px}.rv-field header b{font-size:10px}}
+@media(orientation:portrait){.rv-showcase{right:50%;transform:translateX(50%)}}
+@media(max-height:430px){.rv-field .rv-hint {font-size:11px}.rv-sheet section{gap:6px}.rv-sheet p{font-size:11px}}
+.rv-field .rv-hint {max-width:calc(100% - 24px);word-break:keep-all}
+@media(min-width:721px){.rv-field .rv-hint {max-width:42vw}}

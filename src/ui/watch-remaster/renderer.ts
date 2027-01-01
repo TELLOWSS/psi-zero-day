@@ -1,3 +1,4 @@
+import {ravenShot} from './RavenCamera';
 import {yardLight} from './YardLight';
 import {strategyView} from './StrategyView';
 import {attackBeat,driveTool} from './AttackMotion';
@@ -230,7 +231,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     else gl.render(scene,camera);
   }
   const rigView=new CameraRig();
-  function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number,reveal?:number,cut?:Ending){
+  function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number,reveal?:number,cut?:Ending,detail=false){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
     if(dt>.043&&dt<.3)slow++;else slow=Math.max(0,slow-.25);
@@ -290,6 +291,10 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     camera.fov=examining?(portrait?54:43):T.MathUtils.lerp(portrait?65:51,portrait?59:46,intro);
     const shot=intro>0&&!examining?harborShot(t,aspect,reduced):undefined;
     if(shot)camera.fov=T.MathUtils.lerp(camera.fov,shot.fov,intro);
+    const closeFace=examining&&special&&detail;
+    const sweep=brief||cut?0:ravenShot(g,mode,reduced);
+    if(closeFace)camera.fov=portrait?38:31;
+    else camera.fov-=sweep*6;
     camera.updateProjectionMatrix();
     if(shot){
       // Horizontal shift only. Keep picking and world-space labels on this frustum.
@@ -297,14 +302,24 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     }
     if(examining){
-      camera.position.set(p.x,1.35,p.z+(special?(portrait?2.67:3.2):portrait?3.28:3.46));
-      camera.lookAt(p.x,1.03,p.z);
+      if(closeFace){
+        camera.position.set(p.x,1.94,p.z+(portrait?1.36:1.15));
+        camera.lookAt(p.x,1.86,p.z);
+      }else{
+        camera.position.set(p.x,1.35,p.z+(special?(portrait?3.14:3.46):portrait?3.28:3.46));
+        camera.lookAt(p.x,special&&portrait?.86:1.03,p.z);
+      }
     }else{
       camera.position.set(p.x+T.MathUtils.lerp(sin*rigView.distance,shot?.x??(portrait?1.35:1.75+sway*.46),intro)+shake*Math.sin(t*139),
         T.MathUtils.lerp(rigView.height,shot?.y??(portrait?1.6:1.52),intro)+shake*Math.cos(t*182),
         p.z+T.MathUtils.lerp(cos*rigView.distance,shot?.z??(portrait?4.3:3.55),intro));
       camera.lookAt(p.x-T.MathUtils.lerp(sin*lead,shot?0:portrait?Math.min(.97,aspect*1.93):2.2,intro),
         .28+intro*(shot?shot.aim-.28:portrait?.87:1.07),p.z-T.MathUtils.lerp(cos*lead,shot?0:portrait?.68:1.47,intro));
+    }
+    if(sweep){
+      const side=Math.sin((g.time-Math.max(g.blade!.storm,g.blade!.crescent))*6)*1.4;
+      camera.position.lerp(v.set(p.x+sin*4.6+cos*side,portrait?4.7:3.2,p.z+cos*4.6-sin*side),sweep);
+      camera.lookAt(p.x-sin*lead*(1-sweep),.28+.9*sweep,p.z-cos*lead*(1-sweep));
     }
     const lift=reveal===undefined?0:revealBoss(g,reveal);
     const closeup=reveal!==undefined&&reveal<.76;
@@ -413,6 +428,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       rig.transform(g,reduced,rig.toolMesh.material.opacity,punch);
       rig.articulate(turn,reduced?0:charge,reduced?0:punch,rig.toolMesh.material.opacity);
     }
+    if(special&&g.blade?.duel)rig.group.visible=false;
     spin(vehicles,reduced?0:t);
     zones.forEach((a,i)=>{
       const point=g.targets[i];
@@ -480,7 +496,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     });
     shiftView(g);counterView(g);
     const focus=reveal!==undefined&&boss?camera.position.distanceTo(v.set(boss.x,2.14+lift,boss.z)):shot?.focus??3.4;
-    draw(brief||reveal!==undefined?focus:undefined);
+    draw(closeFace?camera.position.distanceTo(v.set(p.x,1.93,p.z+.1)):brief||reveal!==undefined?focus:undefined);
   }
   return {render,project,get yaw(){return rigView.yaw},dispose(){
     const geometries=new Set<T.BufferGeometry>(),materials=new Set<T.Material>();
