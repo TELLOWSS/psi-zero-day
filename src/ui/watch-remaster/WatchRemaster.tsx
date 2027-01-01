@@ -21,6 +21,7 @@ import {missionId,missions,nextMission,type Tour,terrain,readTour,recordTour,isO
 import {RouteBoard,info,panelName} from './RouteBoard';
 import story from '../../../content/localization/watch-route-ko.json';
 import {localDirection,restoreView,nextView} from './camera';
+import {computeJoystickMove,joystickRadius} from './joystick';
 import {Camera,Rotate3D} from 'lucide-react';
 import lens from '../../../content/localization/watch-field-ko.json';
 import {Shift,journal,saveShift,type Weapon} from '../../engine/watch-shift';
@@ -158,7 +159,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
   const [legacy]=useState(readBest);
   const best=isOuter(id)?short[id]?.best??0:Math.max(records[site]?.best??0,site==='harbor'&&loadout.difficulty==='standard'?legacy:0);
   const keys=useRef(new Set<string>()),input=useRef({x:0,z:0,dash:false,pulse:false,skill:false,repair:false,call:false});
-  const joy=useRef({id:-1,x:0,y:0});
+  const joy=useRef({id:-1,x:0,y:0,tx:0,ty:0,r:48});
   const [meter]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('perf')==='1'?new FrameMeter():undefined);
   const perf=meter?.reading;
   const [replay]=useState(()=>({current:new Replay()}));
@@ -175,7 +176,7 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     if(next!=='run')meter?.pause();
     if(next==='result')reportAt.current=performance.now();
     if(angle.current!==undefined)examine(false);
-    keys.current.clear();joy.current.id=-1;
+    keys.current.clear();joy.current.id=-1;joy.current.tx=joy.current.ty=0;
     input.current={x:0,z:0,dash:false,pulse:false,skill:false,repair:false,call:false};
     current.current=next;setMode(next);audio.current?.scene(musicFor(next,game.current),id);
   }
@@ -426,11 +427,17 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
   const move=(e:PointerEvent<HTMLCanvasElement>)=>{
     if(joy.current.id!==e.pointerId)return;
     if(angle.current!==undefined){angle.current+=(e.clientX-joy.current.x)*.017;joy.current.x=e.clientX;return}
-    const x=e.clientX-joy.current.x,z=e.clientY-joy.current.y,d=Math.max(32,Math.hypot(x,z));
-    input.current.x=x/d;input.current.z=z/d;
+    const next=computeJoystickMove(joy.current.x,joy.current.y,e.clientX,e.clientY,Math.min(window.innerWidth,window.innerHeight));
+    joy.current.x=next.originX;
+    joy.current.y=next.originY;
+    joy.current.tx=next.thumbX;
+    joy.current.ty=next.thumbY;
+    joy.current.r=next.maxRadius;
+    input.current.x=next.inputX;
+    input.current.z=next.inputZ;
   };
   const end=(e:PointerEvent<HTMLCanvasElement>)=>{
-    if(e.pointerId===joy.current.id){joy.current.id=-1;input.current.x=input.current.z=0}
+    if(e.pointerId===joy.current.id){joy.current.id=-1;joy.current.tx=joy.current.ty=0;input.current.x=input.current.z=0}
   };
   const g=game.current,left=g.trial?.format==='survival'?Math.floor(g.time):Math.max(0,Math.ceil(g.limit-g.time));
   const skill=awakened(g.pilot)?trialText.skills[g.operator][0]:l.skill[g.operator][0];
@@ -476,7 +483,9 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     onCancel={e=>{e.preventDefault();if(mode==='replay')switchMode('result');else if(mode==='locker')leaveLocker();else if(mode==='radio')reply('pass');else if(mixOpen)mixer(false);else if(inspect)examine(false);else if(mode==='arrival'||mode==='finish')skipCut();else if(active)switchMode('paused');else if(mode==='trials'||mode==='menu'||mode==='crew'||mode==='hq')choose(id);else if(mode!=='paused'&&mode!=='draft')close()}}>
     <canvas ref={canvas} aria-label={copy.controller} onPointerDown={e=>{
       if((!active&&!inspect)||joy.current.id!==-1)return;
-      joy.current={id:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture(e.pointerId);
+      const r=joystickRadius(Math.min(window.innerWidth,window.innerHeight));
+      joy.current={id:e.pointerId,x:e.clientX,y:e.clientY,tx:0,ty:0,r};
+      try{e.currentTarget.setPointerCapture(e.pointerId)}catch{/* ignore synthetic or canceled pointers */}
     }} onPointerMove={move} onLostPointerCapture={end} onPointerCancel={end} onPointerUp={end}/>
     {!inspect&&<div className="wr-shade"/>}
     {perf&&(mode==='run'||mode==='paused')&&<div className="wr-perf" aria-live="off">
@@ -500,13 +509,13 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
       </div>:<button type="button" onClick={()=>inspect?examine(false):mode==='menu'||mode==='crew'||mode==='hq'?choose(id):close()}><ArrowLeft size={19}/>{copy.leave}</button>}
       {active&&<time aria-label={copy.clock}>{format(Math.floor(left/60))}:{format(left%60)}</time>}
       <div>
-        {active&&<button className="wf-camera" aria-label={lens.camera+' · '+lens[viewMode]} title={lens.cycle} onClick={rotateView}><Camera size={17}/>{lens[viewMode]}</button>}
-        {!inspect&&(mode==='brief'||mode==='result')&&<button className="lc-open" onClick={()=>{
+        {active&&<button className="wf-camera" aria-label={lens.camera+' · '+lens[viewMode]} title={lens.cycle} onClick={rotateView}><Camera size={17}/><span className="wf-camera-label">{lens[viewMode]}</span></button>}
+        {!inspect&&mode==='result'&&<button className="lc-open" onClick={()=>{
           previous.current=mode;switchMode('locker');
         }}>{careerText.locker}</button>}
-        {mode==='brief'&&<button className="wf-inspect-button" aria-label={lens.inspect} aria-pressed={inspect} onClick={()=>examine(!inspect)}><Rotate3D size={18}/>{inspect?lens.return:lens.inspect}</button>}
-        {!inspect&&(mode==='brief'||mode==='result')&&<button className="wl-open" onClick={()=>switchMode('hq')}>{l.hub} · {book.team.length}/6</button>}
-        {!muted&&<button aria-label={copy.mix} aria-expanded={mixOpen} onClick={()=>mixer(!mixOpen)}>
+        {mode==='brief'&&inspect&&<button className="wf-inspect-button" aria-label={lens.inspect} aria-pressed={inspect} onClick={()=>examine(false)}><Rotate3D size={18}/>{lens.return}</button>}
+        {!inspect&&mode==='result'&&<button className="wl-open" onClick={()=>switchMode('hq')}>{l.hub} · {book.team.length}/6</button>}
+        {!muted&&(mode!=='brief'||inspect)&&<button aria-label={copy.mix} aria-expanded={mixOpen} onClick={()=>mixer(!mixOpen)}>
           {enabled?<AudioLines size={18}/>:<VolumeX size={18}/>}</button>}
         {active&&<button aria-label={copy.pause} onClick={()=>switchMode('paused')}><Pause size={18}/></button>}
       </div>
@@ -537,6 +546,12 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
     }}/>}
     {mode==='brief'&&!inspect&&<ShiftBrief trials={()=>switchMode('trials')} site={id} log={log} starter={starter} select={setStarter}
       crew={<CrewButton value={loadout} open={()=>switchMode('crew')}/>} menu={()=>switchMode('menu')}
+      extraOptions={<>
+        <button type="button" className="lc-open" onClick={()=>{previous.current='brief';switchMode('locker')}}>{careerText.locker}</button>
+        <button type="button" className="wf-inspect-button" aria-label={lens.inspect} aria-pressed={inspect} onClick={()=>examine(true)}><Rotate3D size={16}/>{lens.inspect}</button>
+        <button type="button" className="wl-open" onClick={()=>switchMode('hq')}>{l.hub} · {book.team.length}/6</button>
+        {!muted&&<button type="button" aria-label={copy.mix} aria-expanded={mixOpen} onClick={()=>mixer(!mixOpen)}>{enabled?<AudioLines size={16}/>:<VolumeX size={16}/>}{copy.mix}</button>}
+      </>}
       start={()=>start(false,true)} classic={()=>start()}/>}
     {mode==='menu'&&<RouteBoard id={id} tour={tour} select={choose} short={{...short,...records}} difficulty={loadout.difficulty}
       />}
@@ -608,23 +623,26 @@ function Mission({career,muted,close,id,select,enabled,setEnabled,loadout,config
           {g.channel===i&&<progress value={g.progress} max={g.relayTime}/>}
         </div>;
       })}
-      {joy.current.id>=0&&<div className="wr-stick" style={{left:joy.current.x,top:joy.current.y}}>
-        <i style={{transform:'translate('+input.current.x*32+'px,'+input.current.z*32+'px)'}}/></div>}
+      {joy.current.id>=0&&<div className="wr-stick" style={{left:joy.current.x,top:joy.current.y,width:joy.current.r*2,height:joy.current.r*2}}>
+        <i style={{transform:'translate('+joy.current.tx+'px,'+joy.current.ty+'px)'}}/></div>}
       <RadioHud g={g} yaw={view.current!.yaw} open={openRadio}/>
       <CounterHud g={g}/>
-      <div className="wr-controls">
-        <div><b data-field={!!advice}>{blocked>=0?story.unjam:advice??(g.trial?g.trial.seal?trialText.seals[g.trial.seal.action]:trialText.modes[g.trial.format]:g.echoReady?story.echo:g.machinery&&g.time>11?linked?story.armed:g.showPanel?story.linkHint:story.machine:g.shift?(g.time<12?shiftText.pre:g.shift.raider?shiftText.defend:g.skillTime>0?skill:shiftText.tip):g.linkWindow>0?story.speedHint:copy.tutorial)}</b><span>{title&&trialText.medals[title][0]+' · '}{g.intense?copy.enemyCount+' '+g.drones.length:copy.auto} · {copy.count} {g.kills}</span></div>
-        <Call g={g} call={()=>input.current.call=true}/>
-        <button className="wl-skill" disabled={g.skill<100||g.skillTime>0} title={skill} onClick={()=>input.current.skill=true}>
-          <Shield/>{g.strategy.until>g.time?strategyText.joint:l.skillLabel}{awakened(g.pilot)&&'⁺'}<small>{g.skill<100?Math.floor(g.skill)+'%':'Q'}</small>
-        </button>
-        <button data-perfect={g.counter.danger(g)<=g.counter.window&&!g.dash} disabled={g.dash>0} onPointerDown={e=>{if(e.button===0)input.current.dash=true}} onClick={e=>{if(!e.detail)input.current.dash=true}}>
-          <ChevronRight/>{copy.dash}<small>{g.dash>0?g.dash.toFixed(1):'SPACE'}</small>
-        </button>
-        <button data-return={!!g.counter.remaining(g.time)} disabled={g.charge<100} onClick={()=>input.current.pulse=true}>
-          <Zap/>{g.counter.remaining(g.time)?counterText.counter:ammo?sortie.strike+' ×'+ammo:copy.pulse}<small>{g.charge<100?Math.floor(g.charge)+'%':'E'}</small>
-        </button>
-      </div>
+      {(()=>{
+        const liveCue=blocked>=0?story.unjam:advice??(g.trial?(g.trial.seal?trialText.seals[g.trial.seal.action]:undefined):g.echoReady?story.echo:g.machinery&&g.time>11&&g.showPanel?story.linkHint:g.shift?.raider?shiftText.defend:g.shift&&g.skillTime>0?skill:g.linkWindow>0?story.speedHint:undefined);
+        return <div className="wr-controls">
+          <div className="wr-controls-meta">{liveCue&&<b data-field={!!advice}>{liveCue}</b>}<span className="wr-kills">{g.intense?copy.enemyCount+' '+g.drones.length+' · ':''}{copy.count} {g.kills}</span></div>
+          <Call g={g} call={()=>input.current.call=true}/>
+          <button className="wl-skill" disabled={g.skill<100||g.skillTime>0} title={skill} onClick={()=>input.current.skill=true}>
+            <Shield/>{g.strategy.until>g.time?strategyText.joint:l.skillLabel}{awakened(g.pilot)&&'⁺'}<small className={g.skill<100?undefined:'wr-key'}>{g.skill<100?Math.floor(g.skill)+'%':'Q'}</small>
+          </button>
+          <button data-perfect={g.counter.danger(g)<=g.counter.window&&!g.dash} disabled={g.dash>0} onPointerDown={e=>{if(e.button===0)input.current.dash=true}} onClick={e=>{if(!e.detail)input.current.dash=true}}>
+            <ChevronRight/>{copy.dash}<small className={g.dash>0?undefined:'wr-key'}>{g.dash>0?g.dash.toFixed(1):'SPACE'}</small>
+          </button>
+          <button data-return={!!g.counter.remaining(g.time)} disabled={g.charge<100} onClick={()=>input.current.pulse=true}>
+            <Zap/>{g.counter.remaining(g.time)?counterText.counter:ammo?sortie.strike+' ×'+ammo:copy.pulse}<small className={g.charge<100?undefined:'wr-key'}>{g.charge<100?Math.floor(g.charge)+'%':'E'}</small>
+          </button>
+        </div>;
+      })()}
     </>}
     {!mixOpen&&g.shift&&(mode==='result'||mode==='paused')&&<ShiftReport g={g} log={log} paused={mode==='paused'}
       go={()=>mode==='paused'?switchMode('run'):start(false,true)} back={()=>choose(id)}

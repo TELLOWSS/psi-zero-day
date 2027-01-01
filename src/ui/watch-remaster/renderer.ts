@@ -7,6 +7,7 @@ import {combatFx} from './CombatFx';
 import {weather} from './Weather';
 import {bossShot} from './BossShot';
 import {berthMist} from './HarborDepth';
+import {nextAdaptiveScale} from './joystick';
 import {createHarborLens,harborBudget,harborShot} from './HarborLens';
 import {getGraphicsMode} from '../survivors-graphics-settings';
 import {counterFx} from './CounterFx';
@@ -234,11 +235,13 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   function render(g:WestGate,t:number,dt:number,brief:boolean,transition:number,mode:CameraMode='auto',inspect?:number,reveal?:number,cut?:Ending,detail=false){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     if(!w||!h)return;
-    if(dt>.043&&dt<.3)slow++;else slow=Math.max(0,slow-.25);
-    if(slow>26&&scale>.75){scale=Math.max(.75,scale*.85);slow=0;lastW=0}
+    const step=nextAdaptiveScale(scale,slow,dt);
+    scale=step.scale;slow=step.slowCount;
+    if(step.changed)lastW=0;
     if(w!==lastW||h!==lastH){
       lastW=w;lastH=h;aspect=w/h;
-      gl.setPixelRatio(scale*Math.min(devicePixelRatio,1.65,Math.sqrt(budget/(w*h))));
+      const maxDpr=compact?1.35:1.65;
+      gl.setPixelRatio(scale*Math.min(devicePixelRatio,maxDpr,Math.sqrt(budget/(w*h))));
       gl.setSize(w,h,false);camera.aspect=aspect;
     }
     const low=scale<=.8||quality==='smooth';

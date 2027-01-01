@@ -27,16 +27,15 @@
 .ws-film input{min-width:28px;flex:1;accent-color:var(--mint);touch-action:none;height:36px}
 .wr .ws-film button{padding:0 9px}
 @media(max-width:720px){
- .wr .wr-controls{gap:5px;right:2%;left:2%}
- .wr .wr-controls div{max-width:calc(96vw - 270px)}
+ .wr .wr-controls{gap:5px;right:max(8px,env(safe-area-inset-right));left:max(8px,env(safe-area-inset-left))}
+ .wr .wr-controls div{max-width:calc(96vw - 244px)}
  .wr .ws-film>div{gap:5px}
  .ws-film time{font-size:11px}
 }
 @media(max-width:500px){
  .wr .wr-controls{justify-content:flex-end}
- .wr .wr-controls div{position:absolute;bottom:calc(100% + 7px);left:0;max-width:95vw;gap:2px}
- .wr .wr-controls div span{display:none}
- .wr .wc-action{bottom:max(19vh,137px)}
+ .wr .wr-controls div{position:absolute;bottom:calc(100% + 6px);left:0;max-width:92vw;gap:2px}
+ .wr .wr-controls .wr-kills{font-size:10px;opacity:.9}
  .wr .wx-nav{gap:2px;font-size:12px}
  .wr .wx-nav button{padding:0 4px}
  .wr .ws-rage{top:24%}

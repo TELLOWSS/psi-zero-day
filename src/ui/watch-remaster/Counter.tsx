@@ -61,7 +61,7 @@ export function CounterHud({g}:{g:WestGate}){
   const text=ready?c.dodge:time?c.perfect+' ×'+a.chain+'  /  '+c.ready+' '+time.toFixed(1):
     wave?(inGap(r,g.player)?c.warning:c.ring):a5.squad?tac.trap:
     g.time-a5.lastReturn<.95?tac.hit+' ×'+a.chain:
-    a5.combo>=2&&g.time-a5.lastKill<1.15?tac.combo+' ×'+a5.combo:proc?benefit(proc,a.linked(proc)):g.time<5?c.hint:'';
+    a5.combo>=2&&g.time-a5.lastKill<1.15?tac.combo+' ×'+a5.combo:proc?benefit(proc,a.linked(proc)):'';
   return text?<div className="wc-action" data-state={ready?'ready':time?'return':wave?'wave':g.time-a5.lastReturn<.95?'return':'tip'}>{text}</div>:null;
 }
 export function CounterReport({g,paused}:{g:WestGate;paused:boolean}){
