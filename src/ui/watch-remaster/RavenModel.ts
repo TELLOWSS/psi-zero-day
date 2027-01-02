@@ -1,3 +1,4 @@
+import {seolRig} from './SeolRig';
 import {mantle} from './RavenMantle';
 import {swordRig,torsoSkin} from './RavenRig';
 import {bladeEffects} from './RavenImpact';
@@ -128,11 +129,7 @@ function portrait(head:T.Object3D,texture:T.Texture){
   return {animate,...locks};
 }
 
-export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,preview?:()=>number,duel=false){
-  const opponent=new T.Group();root.add(opponent);
-  const enemy=duel?nyx(opponent):undefined;
-  const actor=new T.Group();root.add(actor);
-  const fan=eclipseRig(actor),impact=bladeEffects(root);
+function legacyRig(actor:T.Group,data:RavenAsset,texture:T.Texture){
   const hips=joint(actor,'pelvis',0,.93+hipRise),lumbar=joint(hips,'lumbar',0,.161);
   const ribs=joint(lumbar,'ribs',0,.18),body=joint(ribs,'spine',0,-.341);
   const neck=joint(body,'neck',0,.59),head=joint(neck,'head',0,.176,.023);
@@ -311,17 +308,6 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
       panel.joint.name.startsWith('arm')?upperArm/.294:forearm/.247;
     if(ratio!==1)for(const row of panel.rows)row[0]*=ratio;
   }
-  const solve=swordRig(actor,hipRise,limbs);
-  // Two close contact patches stay under the soles in the fitting room.
-  const contactGeo=new T.PlaneGeometry(.251,.419);
-  const contactMat=new T.ShaderMaterial({transparent:true,depthWrite:false,
-    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader:'varying vec2 v;void main(){float r=length(v-.5);gl_FragColor=vec4(.001,.003,.008,.86*(1.-smoothstep(.12,.5,r)));}'});
-  const footmarks=limbs.map(()=>{
-    const patch=new T.Mesh(contactGeo,contactMat);patch.rotation.x=-Math.PI/2;
-    actor.add(patch);return patch;
-  });
-  const sole=new T.Vector3();
   const dress=bindUniform(actor,panels,true);
   const uniform=finishSuit(actor.getObjectByName('uniform') as T.SkinnedMesh<T.BufferGeometry,T.MeshStandardMaterial>,true,texture);
   const blade=new T.Group(),hilt=new Parts(),glow=new Parts();
@@ -346,6 +332,37 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
   blade.add(edge);
   for(const side of [-1,1])glow.hose([[side*.03,.207,0],[side*.026,.73,0],[side*.022,1.2,0],[0,1.303,0]],.003,trim);
   hilt.build(blade);const hot=glow.build(blade,true);
+  return {hips,lumbar,ribs,body,neck,head,limbs,blade,dress,coat,
+    expression:hair.animate,
+    material(tier:number,awake:number,power:number){
+      bodice(tier,awake);uniform(tier,awake);
+      hot.material.color.setRGB(1,1+awake*38,1+awake*18);
+      edge.material.emissive.setRGB(.06*awake+power*2,.63*awake+power,.94*awake+.17*power);
+    },
+    cloth(close:boolean){
+      hair.detail(close);hair.drape(locks);outer(silk);
+      for(let i=0;i<4;i++)inner[i]=jacket.morphTargetInfluences![i]!;
+    },silk,locks};
+}
+
+export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,preview?:()=>number,duel=false,model?:T.Group){
+  const opponent=new T.Group();root.add(opponent);
+  const enemy=duel?nyx(opponent):undefined;
+  const actor=model??new T.Group();root.add(actor);
+  const fan=eclipseRig(actor),impact=bladeEffects(root);
+  const rig=model?seolRig(model):legacyRig(actor,data,texture);
+  const {hips,lumbar,ribs,body,neck,head,limbs,blade,dress,coat,silk,locks}=rig;
+  const solve=swordRig(actor,hipRise,limbs);
+  // Two close contact patches stay under the soles in the fitting room.
+  const contactGeo=new T.PlaneGeometry(.251,.419);
+  const contactMat=new T.ShaderMaterial({transparent:true,depthWrite:false,
+    vertexShader:'varying vec2 v;void main(){v=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    fragmentShader:'varying vec2 v;void main(){float r=length(v-.5);gl_FragColor=vec4(.001,.003,.008,.86*(1.-smoothstep(.12,.5,r)));}'});
+  const footmarks=limbs.map(()=>{
+    const patch=new T.Mesh(contactGeo,contactMat);patch.rotation.x=-Math.PI/2;
+    actor.add(patch);return patch;
+  });
+  const sole=new T.Vector3();
   // Sample the same sweep for the steel and its afterimage, including slow frames.
   // All positions are local to the fighter so the effect also follows a lunge.
   const stages=Array.from({length:3},(_,i)=>{
@@ -435,12 +452,10 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     const reveal=trans?.release??0,guard=trans?.guard??0;
     const energy=trans?trans.open:awake;
     impact(g,brief,reduced);
-    hair.animate(expression(t,pose.drive,hurt,energy,movie),brief);
-    bodice(tier,awake);uniform(tier,awake);fan(movie,reduced);crown.visible=awake>.01;
+    rig.expression(expression(t,pose.drive,hurt,energy,movie),brief);
+    fan(movie,reduced);crown.visible=awake>.01;
     crown.scale.setScalar(awake);
-    hot.material.color.setRGB(1,1+awake*38,1+awake*18);
-    const power=b.power(g.time);
-    edge.material.emissive.setRGB(.06*awake+power*2,.63*awake+power,.94*awake+.17*power);
+    rig.material(tier,awake,b.power(g.time));
     stages.forEach((stage,i)=>stage.forEach(mesh=>mesh.visible=tier>i));
     blade.scale.y=1+tier*.054+.12*awake;
     arc.material.color.setHex(move===10?0x93faff:move===9?0xffc045:awake||move===7?0x8cfffc:[0xffc0d1,0xff6998,0x9fdcff,0xffd986][tier]!);
@@ -475,8 +490,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     const wind=.49*rest+.13*Math.sin(t*2.3)+.052*Math.sin(t*5.3)+.59*(trans?.flare??0);
     locks.step(p.x,p.z,actor.rotation.y,dt,wind,reduced);
     silk.step(p.x,p.z,actor.rotation.y,dt,wind*.6,reduced);
-    hair.detail(brief||!!target&&Math.hypot(p.x-target.x,p.z-target.z)<4);hair.drape(locks);outer(silk);
-    for(let i=0;i<4;i++)inner[i]=jacket.morphTargetInfluences![i]!;
+    rig.cloth(brief||!!target&&Math.hypot(p.x-target.x,p.z-target.z)<4);
     coat.rotation.set(.07*blend+.12*dash,.11*slash+.035*breath,0);
     for(const {s,thigh,shin,ankle,clavicle,arm,elbow,hand} of limbs){
       const leg=legPose(phase,blend,hips.position.y,s,.149*stance+.041*rest,femur,tibia);

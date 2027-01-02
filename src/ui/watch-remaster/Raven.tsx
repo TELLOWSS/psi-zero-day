@@ -178,6 +178,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
     const el=canvas.current!,reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
     let gone=false,raf=0,last=0,draw=0,stop=0;
     let view:ReturnType<typeof import('./renderer').createView>|undefined;
+    let releaseModel:(()=>void)|undefined;
     let face:import('three').Texture|undefined;
     const pause=()=>{if(!inspect&&current.current==='run')switchTo('paused')};
     const lost=()=>switchTo('error');
@@ -261,13 +262,18 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
     async function start(){
       const [{createView,loadPort},{ravenModel},T]=await Promise.all([import('./renderer'),import('./RavenModel'),import('three')]);
       if(gone)return;
-      face=await new T.TextureLoader().loadAsync(asset.url);
+      const {loadSeol}=await import('./SeolRig');
+      const hero=await loadSeol().catch(()=>undefined);
+      releaseModel=hero?.dispose;
+      if(gone){releaseModel?.();return}
+      el.dataset.avatar=hero?'seol':'legacy';
+      face=hero?new T.Texture():await new T.TextureLoader().loadAsync(asset.url);
       if(gone){face.dispose();return}
       face.colorSpace=T.SRGBColorSpace;face.anisotropy=4;
       const images=await loadPort(site);
       if(gone){images.forEach(i=>i.dispose());return}
       const portrait=face;
-      view=createView(el,images,reduced,terrain(site),'player',site,crew=>ravenModel(crew,asset,portrait,()=>input.style,blade.duel&&!inspect));
+      view=createView(el,images,reduced,terrain(site),'player',site,crew=>ravenModel(crew,asset,portrait,()=>input.style,blade.duel&&!inspect,hero?.scene));
       switchTo(document.hidden&&!inspect?'paused':'run');last=performance.now();raf=requestAnimationFrame(frame);
     }
     void start().catch(()=>{if(!gone)lost()});
@@ -275,7 +281,7 @@ function Field({session,site,asset,inspect,leave,retry,record,failed,audio}:{
     window.addEventListener('blur',pause);document.addEventListener('visibilitychange',hide);
     el.addEventListener('webglcontextlost',lost);
     return ()=>{
-      gone=true;cancelAnimationFrame(raf);view?.dispose();face?.dispose();
+      gone=true;cancelAnimationFrame(raf);view?.dispose();face?.dispose();releaseModel?.();
       window.removeEventListener('keydown',down,true);window.removeEventListener('keyup',up);
       window.removeEventListener('blur',pause);document.removeEventListener('visibilitychange',hide);
       el.removeEventListener('webglcontextlost',lost);
