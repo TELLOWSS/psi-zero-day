@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {inspectGamePicker} from '../scripts/qa-game-picker.mjs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
 
@@ -20,17 +21,21 @@ try {
       if(await page.locator('.rg-home').count()){
         await page.locator('.rg-hero-art').evaluate(async image=>image.decode());
         const result=await page.evaluate(()=>{
-          const rect=e=>{const r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height};};
           const title=document.querySelector('.rg-brand img'),art=document.querySelector('.rg-hero-art');
-          const actions=[...document.querySelectorAll('.rg-card,.rg-hero-operations-link')];
-          const cards=[...document.querySelectorAll('.rg-card')].map(rect);
-          return {loaded:art.complete&&art.naturalWidth>0,markLoaded:title.complete&&title.naturalWidth>0,mark:rect(title),
-            actions:actions.map(x=>({box:rect(x),disabled:x.disabled})),cards,hero:rect(document.querySelector('.rg-hero')),
-            overflow:document.documentElement.scrollWidth>innerWidth};
+          return {loaded:art.complete&&art.naturalWidth>0,markLoaded:title.complete&&title.naturalWidth>0,
+            overflow:document.documentElement.scrollWidth>innerWidth+1};
         });
-        const cardFit=result.cards.length===3&&result.cards.every(x=>x.width>150&&x.height>=150&&x.left>=-2&&x.right<=width+2);
-        const actionFit=result.actions.length===4&&result.actions.every(x=>!x.disabled&&x.box.height>=44&&x.box.width>0);
+        const picker=await inspectGamePicker(page,width,height);
         await page.screenshot({path:`${output}/${width}x${height}-${reducedMotion}.png`});
+        // Both editions must still open their real destinations; no save mutation.
+        await page.locator('.pick-game[data-game="watch"] button[data-version="remaster"]').click();
+        await page.locator('dialog.wr').waitFor();
+        const watchRemasterEntered=true;
+        await page.goto(url);
+        await page.locator('.pick-game[data-game="guard"] button[data-version="remaster"]').click();
+        await page.locator('dialog.bt .bt-home').waitFor();
+        const guardRemasterEntered=true;
+        await page.goto(url);
         await page.locator('.rg-card.is-guard').click();
         await page.locator('[data-defense-screen="guard-home"]').waitFor();
         const defenseEntered=true;
@@ -42,8 +47,8 @@ try {
         await page.locator('button.rg-card.is-watch').click();
         await page.locator('.survivors-ready-dialog').waitFor();
         const playableReady=await page.locator('.survivors-ready-launch .survivors-btn-primary').isVisible();
-        rows.push({width,height,reducedMotion,...result,cardFit,actionFit,defenseEntered,storyEntered,playableReady,errors,
-          pass:!!(result.loaded&&result.markLoaded&&cardFit&&actionFit&&!result.overflow&&defenseEntered&&storyEntered&&playableReady&&!errors.length)});
+        rows.push({width,height,reducedMotion,...result,picker,watchRemasterEntered,guardRemasterEntered,defenseEntered,storyEntered,playableReady,errors,
+          pass:!!(result.loaded&&result.markLoaded&&picker.pass&&!result.overflow&&watchRemasterEntered&&guardRemasterEntered&&defenseEntered&&storyEntered&&playableReady&&!errors.length)});
         await page.close();continue;
       }
       await page.locator('.commercial-title-home').waitFor();

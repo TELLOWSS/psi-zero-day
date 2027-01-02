@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import {inspectGamePicker} from './qa-game-picker.mjs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
@@ -33,21 +34,19 @@ try {
         const home=document.querySelector('.rg-home');
         const wordmark=document.querySelector('.rg-brand img');
         const art=document.querySelector('.rg-hero-art');
-        const actions=[...home.querySelectorAll('.rg-card')];
         const rect=e=>{const r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height};};
         return {layout:home?.dataset.titleLayout,wordmark:{uri:new URL(wordmark.currentSrc).pathname,loaded:wordmark.complete&&wordmark.naturalWidth>0,box:rect(wordmark)},
           hero:{uri:new URL(art.currentSrc).pathname,loaded:art.complete&&art.naturalWidth>0,box:rect(art)},
-          actions:actions.map(e=>({mode:['guard','watch','story'].find(mode=>e.classList.contains('is-'+mode)),visible:e.getBoundingClientRect().height>150,disabled:e.disabled})),
           overflow:document.documentElement.scrollWidth>innerWidth};
       });
       const expectedMark=runtimeBrandFiles.find(item=>item.uri===rg.wordmark.uri);
       const response=await page.request.get(new URL(rg.wordmark.uri,url).href);
       const markSha=createHash('sha256').update(await response.body()).digest('hex');
       const verified=Boolean(expectedMark&&response.ok()&&markSha===expectedMark.sha256);
-      const pass=verified&&rg.layout==='REIGNITION_V1'&&rg.wordmark.loaded&&rg.hero.loaded&&
-         rg.actions.map(item=>item.mode).join(',')==='guard,watch,story'&&rg.actions.every(item=>item.visible&&!item.disabled)&&!rg.overflow&&!errors.length;
+      const picker=await inspectGamePicker(page,width,height);
+      const pass=verified&&rg.layout==='REIGNITION_V1'&&rg.wordmark.loaded&&rg.hero.loaded&&picker.pass&&!rg.overflow&&!errors.length;
       const images=[{id:'REIGNITION_HERO',uri:rg.hero.uri,sha256:'runtime-screen',loaded:rg.hero.loaded,matchesContract:rg.hero.loaded}];
-      rows.push({width,height,colorScheme,images,wordmark:rg.wordmark,brandFiles:[{uri:rg.wordmark.uri,sha256:markSha,matchesApproval:verified}],overflow:rg.overflow,errors,pass,scope:'REIGNITION_NEW_TITLE_APPROVED_MARK_REAL_DOM'});
+      rows.push({width,height,colorScheme,images,picker,wordmark:rg.wordmark,brandFiles:[{uri:rg.wordmark.uri,sha256:markSha,matchesApproval:verified}],overflow:rg.overflow,errors,pass,scope:'REIGNITION_NEW_TITLE_APPROVED_MARK_REAL_DOM'});
       await page.screenshot({path:`${output}/${width}x${height}-${colorScheme}-title.png`,fullPage:true});
       await page.close();continue;
     }
