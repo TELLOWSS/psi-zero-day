@@ -7,7 +7,7 @@ export function pelvisHeight(phase:number,blend:number,dash:number){
   return .93-blend*(.045+.032*Math.cos(2*tau*(phase-stance/2)))-.127*dash;
 }
 
-export function legPose(phase:number,blend:number,hipY:number,side:number,spread=0){
+export function legPose(phase:number,blend:number,hipY:number,side:number,spread=0,upper=thighLength,lower=shinLength){
   const u=(phase+(side===1?.5:0))%1;
   const f=Math.max(0,(u-stance)/(1-stance));
   // Cubic swing with the same velocity as the planted foot at each end.
@@ -17,10 +17,10 @@ export function legPose(phase:number,blend:number,hipY:number,side:number,spread
   const pitch=wave*wave*(.24+.57*Math.sin(tau*f))*blend;
   const z=forward*blend+(.058+spread)*side*(1-blend);
   const down=hipY-ankleHeight-lift;
-  const d=Math.min(thighLength+shinLength,Math.hypot(z,down));
-  const cosKnee=(d*d-thighLength**2-shinLength**2)/(2*thighLength*shinLength);
+  const d=Math.min(upper+lower,Math.hypot(z,down));
+  const cosKnee=(d*d-upper**2-lower**2)/(2*upper*lower);
   const knee=Math.acos(Math.min(1,Math.max(-1,cosKnee)));
-  const hip=Math.atan2(-z,down)-Math.atan2(shinLength*Math.sin(knee),thighLength+shinLength*Math.cos(knee));
+  const hip=Math.atan2(-z,down)-Math.atan2(lower*Math.sin(knee),upper+lower*Math.cos(knee));
   return {hip,knee,ankle:pitch-hip-knee,swing:Math.cos(tau*(u+.12))*blend};
 }
 

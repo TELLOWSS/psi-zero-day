@@ -124,3 +124,25 @@ it('keeps face, costume and mantle on the same rig through inspection, reels and
   expect(face.material.map).toBe(atlas);expect(plates.material.map).toBe(atlas);
   expect(hair.geometry.drawRange.count).toBeLessThan(hair.geometry.index!.count);
 });
+
+it('measures the neutral head count on the actual face mesh and checks reach without bone scaling',()=>{
+  const root=new T.Group();
+  ravenModel(root,{url:'',shape:[[0,.17,.1,0],[.54,.18,.1,0]]},new T.Texture());
+  const bone=(name:string)=>root.getObjectByName(name)!;
+  const face=bone('raven-head') as T.Mesh;
+  // Bounding boxes include the extremes of every facial expression. Read the neutral positions only.
+  const bounds=new T.Box3().setFromBufferAttribute(face.geometry.getAttribute("position") as T.BufferAttribute);
+  const top=face.localToWorld(new T.Vector3(0,bounds.max.y,0)).y;
+  const chin=face.localToWorld(new T.Vector3(0,bounds.min.y,0)).y;
+  expect(top/(top-chin)).toBeCloseTo(8.2,1);
+  const pelvis=bone('pelvis').position.y;
+  for(const side of ['R','L']){
+    const lengths=['shin','ankle','elbow','wrist'].map(key=>{
+      const b=bone(key+side);
+      expect(b.scale.toArray()).toEqual([1,1,1]);
+      return b.position.length();
+    });
+    expect(lengths[0]!+lengths[1]!+.115-pelvis).toBeCloseTo(.037,5);
+    expect(lengths[2]!+lengths[3]!).toBeCloseTo(.58,4);
+  }
+});

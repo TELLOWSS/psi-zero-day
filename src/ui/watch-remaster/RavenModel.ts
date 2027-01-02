@@ -15,6 +15,12 @@ import {CrewMotion,legPose,pelvisHeight,thighLength,shinLength} from './CrewMoti
 import type {RavenAsset,Profile} from './RavenAccess';
 import type {WestGate} from '../../engine/watch-remaster';
 
+// Keep authored UVs and bend axes intact. Only the rest lengths change,
+// never the scale of a rotating limb (the analytic IK assumes rigid bones).
+const femur=.478,tibia=.462;
+const thighFit=femur/thighLength,shinFit=tibia/shinLength;
+const upperArm=.314,forearm=.266;
+const hipRise=femur+tibia-thighLength-shinLength;
 const dark=0x191827,ink=0x090d19,metal=0x737781,red=0xb30d32,trim=0xee2449;
 const tau=2*Math.PI;
 function surface(n:number,m:number,point:(u:number,v:number)=>number[]){
@@ -101,6 +107,10 @@ function portrait(head:T.Object3D,texture:T.Texture){
   for(const s of [-1,1]){
     pin.oval(.091*s,-.008,-.005,.015,.032,.018,0xa66b5a);
     pin.oval(.098*s,-.006,.004,.009,.018,.009,0x71362e);
+    pin.hose([[.101*s,-.022,.001],[.103*s,-.009,-.013],[.1*s,.013,-.01],
+      [.098*s,.018,.002],[.1*s,.007,.009]],.003,0xc68471);
+    pin.hose([[.098*s,-.036,.005],[.101*s,-.048,.007],[.098*s,-.073,.01]],.0018,metal);
+    pin.plate(.098*s,-.074,.01,.008,.014,.008,red,0,.46);
     pin.oval(.095*s,-.036,.006,.004,.004,.004,metal);
   }
   const locks=silverHair(head,texture);
@@ -123,12 +133,12 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
   const enemy=duel?nyx(opponent):undefined;
   const actor=new T.Group();root.add(actor);
   const fan=eclipseRig(actor),impact=bladeEffects(root);
-  const hips=joint(actor,'pelvis',0,.93),lumbar=joint(hips,'lumbar',0,.161);
+  const hips=joint(actor,'pelvis',0,.93+hipRise),lumbar=joint(hips,'lumbar',0,.161);
   const ribs=joint(lumbar,'ribs',0,.18),body=joint(ribs,'spine',0,-.341);
-  const neck=joint(body,'neck',0,.59),head=joint(neck,'head',0,.187);
+  const neck=joint(body,'neck',0,.59),head=joint(neck,'head',0,.176,.023);
   const fit=torsoSkin(hips,lumbar,ribs,neck);
-  head.scale.setScalar(.937);
-  const hair=portrait(head,texture),coat=new T.Group();hips.add(coat);head.position.y=.195;head.position.z=.023;
+  head.scale.set(.847,.818,.844);
+  const hair=portrait(head,texture),coat=new T.Group();hips.add(coat);
   const panels:Parameters<typeof bindUniform>[1]=[],armor=new Parts(),belt=new Parts();
   const torso=fit(tailored(body,data.shape,0x20212d,true));
   torso.name='raven-bodice';
@@ -166,7 +176,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
   const cape=surface(40,26,(u,v)=>{
     const a=(.165+.67*u)*tau,flare=(1-v)**1.6;
     const ripple=.024*Math.sin(24*u+.8*v)*flare;
-    return [( .18+.19*flare+ripple)*Math.sin(a),.072-(1-v)*(.46+.41*Math.sin(Math.PI*u)+.09*Math.sin(14*u)),
+    return [( .18+.19*flare+ripple)*Math.sin(a),.072-(1-v)*(.5+.441*Math.sin(Math.PI*u)+.09*Math.sin(14*u)),
       (.14+.31*flare+ripple)*Math.cos(a)-.18*flare];
   });
   const cloth=new T.Mesh(cape,new T.MeshStandardMaterial({color:0x59091c,side:T.DoubleSide,roughness:.56}));
@@ -210,14 +220,14 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
   }
   belt.plate(-.023,.069,.136,.024,.004,.006,metal,0,-.08);
   const limbs=[-1,1].map(s=>{
-    const side=s<0?'R':'L',thigh=joint(hips,'thigh'+side,s*.094),shin=joint(thigh,'shin'+side,0,-thighLength);
-    const ankle=joint(shin,'ankle'+side,0,-shinLength),clavicle=joint(body,'clavicle'+side,s*.142,.527);
-    const arm=joint(clavicle,'arm'+side,.057*s),elbow=joint(arm,'elbow'+side,0,-.294),hand=joint(elbow,'wrist'+side,0,-.247);
+    const side=s<0?'R':'L',thigh=joint(hips,'thigh'+side,s*.094),shin=joint(thigh,'shin'+side,0,-femur);
+    const ankle=joint(shin,'ankle'+side,0,-tibia),clavicle=joint(body,'clavicle'+side,s*.138,.522);
+    const arm=joint(clavicle,'arm'+side,.054*s),elbow=joint(arm,'elbow'+side,0,-upperArm),hand=joint(elbow,'wrist'+side,0,-forearm);
     const boots=new Parts(),guard=new Parts(),glove=new Parts(),leg=new Parts(),pauldron=new Parts();
     panels.push(
       {joint:thigh,parent:hips,next:shin,smooth:true,dye:dark,rows:[[-.45,.054,.056,.005],[-.36,.063,.067,.008],[-.296,.074,.082,.003],[-.266,.078,.084,0],[-.218,.084,.094,0],[-.157,.092,.101,-.001],[-.09,.098,.108,-.005],[-.042,.099,.117,-.006],[.032,.087,.104,0]]},
       {joint:shin,parent:thigh,next:ankle,smooth:true,dye:ink,rows:[[-.44,.04,.041,0],[-.371,.039,.046,-.004],[-.292,.044,.054,-.009],[-.201,.057,.063,-.014],[-.138,.062,.074,-.017],[-.069,.055,.06,-.005],[.018,.053,.055,0]]},
-      {joint:arm,parent:clavicle,next:elbow,smooth:s>0,dye:dark,rows:[[-.31,.041,.044,0],[-.235,.043,.045,.002],[-.177,.05,.054,.005],[-.118,.049,.053,.001],[-.079,.052,.059,-.003],[-.042,.061,.065,-.004],[-.011,.066,.069,-.003],[.013,.061,.065,0],[.034,.051,.05,0],[.046,.033,.034,0],[.053,.001,.001,0]]},
+      {joint:arm,parent:clavicle,next:elbow,smooth:s>0,dye:dark,rows:[[-.31,.041,.044,0],[-.235,.043,.045,.002],[-.177,.05,.054,.005],[-.118,.049,.053,.001],[-.079,.05,.057,-.003],[-.042,.057,.063,-.004],[-.011,.062,.067,-.003],[.013,.06,.064,0],[.034,.05,.053,0],[.046,.036,.039,0],[.052,.017,.018,0],[.054,.001,.001,0]]},
       {joint:elbow,parent:arm,next:hand,dye:ink,rows:[[-.264,.03,.034,0],[-.2,.034,.036,0],[-.061,.049,.048,0],[.014,.041,.046,0]]}
     );
     // Tapered leg bands follow the thigh contour. The four sides of each
@@ -253,7 +263,19 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     boots.plate(0,-.083,-.04,.066,.062,.058,ink);
     boots.hose([[-.044,-.076,.081],[0,-.054,.122],[.044,-.076,.081]],.003,0x844355);
     boots.hose([[-.042,-.083,.124],[0,-.063,.157],[.042,-.083,.124]],.002,metal);
-    guard.oval(0,-.013,.044,.056,.059,.028,dark);
+    // Articulated kneecap with a bevel and a recessed garnet.
+    guard.oval(0,-.013,.044,.056,.059,.028,0x413a46);
+    guard.oval(0,-.014,.051,.051,.053,.024,0x191722);
+    guard.plate(0,-.013,.074,.029,.029,.004,metal,0,.785);
+    guard.plate(0,-.013,.077,.024,.024,.004,ink,0,.785);
+    guard.plate(0,-.013,.08,.011,.011,.003,red,0,.785);
+    for(const side of [-1,1]){
+      guard.oval(.044*side,-.016,.064,.004,.004,.004,metal);
+      boots.hose([[.042*side,-.067,-.046],[.05*side,-.079,.047],
+        [.045*side,-.08,.135],[.022*side,-.079,.168],[0,-.078,.18]],.002,0x7c5260);
+      boots.hose([[.039*side,-.048,-.047],[.047*side,-.019,-.008],[.042*side,-.038,.068]],.003,metal);
+      boots.oval(.048*side,-.021,-.006,.005,.012,.012,0x762039);
+    }
     for(const sign of [-1,1]){
       guard.hose([[sign*.055,-.019,.049],[sign*.041,-.069,.052],[sign*.032,-.164,.055],[sign*.018,-.358,.041]],.0026,0x544853);
       guard.hose([[sign*.051,-.019,.053],[sign*.036,-.069,.055],[sign*.026,-.164,.057],[sign*.014,-.358,.043]],.0019,0x791129);
@@ -265,7 +287,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     bracer.tube(0,-.048,0,.051,.052,.005,metal);
     bracer.hose([[s*.041,-.047,.027],[s*.036,-.124,.028],[s*.026,-.214,.024],[0,-.24,.034]],.003,red);
     bracer.hose([[s*.048,-.047,-.014],[s*.046,-.129,.002],[s*.034,-.192,.009]],.003,metal);
-    bracer.build(elbow);
+    bracer.build(elbow).geometry.scale(1,forearm/.247,1);
     guard.tube(0,-.356,0,.044,.044,.022,dark);
     glove.oval(0,-.042,.001,.035,.055,.038,ink);
     for(let j=0;j<4;j++){
@@ -278,12 +300,18 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
 
     for(let j=0;j<3;j++)boots.hose([[-.043,-.014-j*.012,.042+j*.018],[0,.006-j*.015,.055+j*.018],[.043,-.014-j*.012,.042+j*.018]],.004,0x392d33);
     if(s<0)mantle(arm,texture,pauldron);
-    else pauldron.tube(0,-.281,0,.049,.046,.042,ink,.04,-.15);
-    leg.build(thigh);boots.build(ankle);guard.build(shin);glove.build(hand);pauldron.build(arm);
+    else pauldron.tube(0,-.301,0,.049,.046,.042,ink,.04,-.15);
+    leg.build(thigh).geometry.scale(1,thighFit,1);boots.build(ankle);
+    guard.build(shin).geometry.scale(1,shinFit,1);glove.build(hand);pauldron.build(arm);
     return {s,thigh,shin,ankle,clavicle,arm,elbow,hand};
   });
   fit(armor.build(body));belt.build(hips);
-  const solve=swordRig(actor,limbs);
+  for(const panel of panels){
+    const ratio=panel.joint.name.startsWith('thigh')?thighFit:panel.joint.name.startsWith('shin')?shinFit:
+      panel.joint.name.startsWith('arm')?upperArm/.294:forearm/.247;
+    if(ratio!==1)for(const row of panel.rows)row[0]*=ratio;
+  }
+  const solve=swordRig(actor,hipRise,limbs);
   // Two close contact patches stay under the soles in the fitting room.
   const contactGeo=new T.PlaneGeometry(.251,.419);
   const contactMat=new T.ShaderMaterial({transparent:true,depthWrite:false,
@@ -433,7 +461,7 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     const coil=pose.twist*slash;
     hips.position.x=.024*rest-.033*stance+.042*coil;
     hips.position.z=.075*load-.019*stance;
-    hips.position.y=pelvisHeight(phase,blend,dash)+.012*rest-pose.sink-.045*guard-.046*stance;
+    hips.position.y=pelvisHeight(phase,blend,dash)+hipRise+.023*rest-pose.sink-.045*guard-.046*stance;
     hips.rotation.set(0,pose.twist*.29+.26*stance-.058*rest,.034*coil-.037*rest);
     const breath=reduced?0:Math.sin(t*1.96);
     const lean=.14*blend+.33*dash+.235*pose.drive-.16*hurt+.085*stance;
@@ -444,22 +472,23 @@ export function ravenModel(root:T.Group,data:RavenAsset,texture:T.Texture,previe
     neck.rotation.set(-.041*pose.drive,.27*look,.012*breath);
     head.rotation.set(.19*(1-(trans?.open??1))+.016*breath-.104*pose.drive-.17*hurt+.011*rest-.06*stance,
       .73*look,.014*breath-.068*rest+.13*hurt);
-    const wind=.68*rest+.13*Math.sin(t*2.3)+.052*Math.sin(t*5.3)+.59*(trans?.flare??0);
+    const wind=.49*rest+.13*Math.sin(t*2.3)+.052*Math.sin(t*5.3)+.59*(trans?.flare??0);
     locks.step(p.x,p.z,actor.rotation.y,dt,wind,reduced);
     silk.step(p.x,p.z,actor.rotation.y,dt,wind*.6,reduced);
     hair.detail(brief||!!target&&Math.hypot(p.x-target.x,p.z-target.z)<4);hair.drape(locks);outer(silk);
     for(let i=0;i<4;i++)inner[i]=jacket.morphTargetInfluences![i]!;
     coat.rotation.set(.07*blend+.12*dash,.11*slash+.035*breath,0);
     for(const {s,thigh,shin,ankle,clavicle,arm,elbow,hand} of limbs){
-      const leg=legPose(phase,blend,hips.position.y,s,.149*stance+.041*rest);
-      thigh.rotation.set(leg.hip+s*.21*pose.drive,0,s*(.049-.038*rest+.116*stance+.21*pose.drive+.129*reveal));
+      const leg=legPose(phase,blend,hips.position.y,s,.149*stance+.041*rest,femur,tibia);
+      thigh.rotation.set(leg.hip+s*.21*pose.drive,0,s*(.049-.016*rest+.116*stance+.21*pose.drive+.129*reveal));
       shin.rotation.x=leg.knee;ankle.rotation.x=leg.ankle-s*.21*pose.drive;
       const right=s<0;
       const raise=slash*Math.max(0,pose.y);
-      clavicle.rotation.set(0,-s*(.19*load+.09*blend*leg.swing),s*(.24*raise+.018*breath));
-      arm.rotation.set(.19+.55*leg.swing+(right?-.36:.03)*stance+(right?-.31:.116)*rest-(right?pose.reach+1.03*guard:-.46*slash+.93*guard),
-        right?-.51*pose.twist-.37*stance:.31*slash+.28*stance,s*(.13+rest*(right?.21:.098)+.33*dash+.25*stance+(right?pose.spread:.77*slash)+(right?.67:.35)*reveal));
-      elbow.rotation.x=-.31-.6*blend-(right?.48:.83)*stance-(right?.075:-.162)*rest-(right?pose.bend:.55*slash)-1.02*guard;hand.rotation.x=-.1;
+      clavicle.rotation.set(0,-s*(.19*load+.09*blend*leg.swing+.046*rest),
+        s*(.24*raise+.018*breath-.074*rest)+.076*rest);
+      arm.rotation.set(.19+.55*leg.swing+(right?-.36:.03)*stance+(right?-.33:.051)*rest-(right?pose.reach+1.03*guard:-.46*slash+.93*guard),
+        right?-.51*pose.twist-.37*stance:.31*slash+.28*stance,s*(.13+rest*(right?.179:.102)+.33*dash+.25*stance+(right?pose.spread:.77*slash)+(right?.67:.35)*reveal));
+      elbow.rotation.x=-.31-.6*blend-(right?.48:.83)*stance-(right?.056:-.122)*rest-(right?pose.bend:.55*slash)-1.02*guard;hand.rotation.x=-.1;
     }
     solve(move,u,pose,(1-blend)*(1-dash)*(brief&&!demo?0:1),brief?0:1);
     for(let i=0;i<2;i++){

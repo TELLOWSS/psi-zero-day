@@ -29,6 +29,10 @@ export function silverHair(head:T.Object3D,map:T.Texture){
         // Sweep the lower locks over the unarmoured side even in still
         // mode. Drape supplies the inertial response on top of the cut.
         const sweep=T.MathUtils.smoothstep(-v.y,.024,.53);
+        // Keep the waist-length fall when the crown is fitted to the skull.
+        // Roots are fixed, only the free lengths extend below the nape.
+        v.y+=.165*Math.min(0,v.y+.095);
+        v.z-=.036*sweep;
         v.x+=sweep*(.117+.046*Math.sin(seed*.71+6*t));
         v.y+=.036*sweep*Math.cos(5*t+seed*.36);
         fibre.push(f,t,seed);
@@ -56,7 +60,7 @@ export function silverHair(head:T.Object3D,map:T.Texture){
     for(let i=0;i<15;i++){
       const f=i/14,k=Math.sin(4.7*i+s),z=.081-f*.214;
       const side=s*(.106-.03*f*f),a=s>0?.114:.044;
-      const sweep=s<0?.061:0;
+      const sweep=s<0?.047:0;
       lock([
         [-.013,.133-.03*f,z,.013,414,494,24],
         [side*.39,.149+.005*k-.017*f,z+.011,.023,445,524,41],
@@ -81,6 +85,18 @@ export function silverHair(head:T.Object3D,map:T.Texture){
         [s*(.098+.087*f),-.107,.07-.125*f-tuck,.009,603,659,295],
         [s*(.091+.16*f+.023*k),-.24+.081*k,.133-.24*f-tuck*2,.0001,647,678,371]
       ],.49*s,i*3.8);
+    }
+    // Short face-framing strands follow the cheek past the exposed ear.
+    for(let i=0;i<7;i++){
+      const k=i/6,l=s<0?.005:.016;
+      lock([[-.024,.131,.071,.006,422,458,24],
+        [s*.049,.12,.09,.011,480,519,58],
+        [s*.087,.052,.071-k*.017,.009,528,567,135],
+        [s*(.09+l),-.012,.042-.017*k,.006,564,598,207],
+        [s*(.083+.012*k),-.071,.038+.016*k,.0045,585,626,251],
+        [s*(.065+.016*k),-.128,.067,.003,608,648,306],
+        [s*(.083+.029*k),-.204+.042*k,.085-.024*k,.00005,642,673,367]
+      ],s*(.38+k),182+i);
     }
     // Loose temple strands cross the main sweep, with independent tips.
     for(let i=0;i<23;i++){
@@ -179,5 +195,5 @@ export function silverHair(head:T.Object3D,map:T.Texture){
   scalp.computeVertexNormals();
   head.add(new T.Mesh(scalp,new T.MeshStandardMaterial({map,color:0x9d9aad,emissive:0x302c36,roughness:.78,side:T.DoubleSide})));
   const mesh=new T.Mesh(geo,mat);mesh.name='raven-hair';head.add(mesh);
-  return {drape:drapeMesh(mesh,.91),detail:(close:boolean)=>geo.setDrawRange(close?0:full,close?full:coarse.length)};
+  return {drape:drapeMesh(mesh,1.04),detail:(close:boolean)=>geo.setDrawRange(close?0:full,close?full:coarse.length)};
 }

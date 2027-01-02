@@ -22,7 +22,7 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
       const strength=T.MathUtils.smoothstep(h,.62,.86)*(1-T.MathUtils.smoothstep(Math.sin(a),-.72,.34));
       v.fromBufferAttribute(n,i);
       if(uv.getX(i)===0||uv.getX(i)===1)v.x=0;
-      soft.set(.19,v.y*.55+.21,Math.cos(a)).normalize();
+      soft.set(.41,v.y*.57+.25,Math.cos(a)).normalize();
       v.lerp(soft,.83*strength).normalize();
       n.setXYZ(i,v.x,v.y,v.z);
     }
@@ -80,10 +80,15 @@ export function finishSuit(mesh:T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>,
         diffuseColor.rgb*=1.-.29*skin*exp(-abs(seam)*49.);
         diffuseColor.rgb+=skin*vec3(.018,.011,.01)*cos(a);
         if(cutCoord.z>1.5){
-          diffuseColor.rgb*=.87+.1*cos(a);
+          float cap=smoothstep(.64,.97,cutCoord.y);
+          float bounce=.5+.5*cos(a+.57);
+          float hollow=(1.-smoothstep(.68,.91,cutCoord.y))*(1.-smoothstep(-.91,-.25,sin(a)));
+          diffuseColor.rgb=mix(vec3(.322,.16,.136),vec3(.366,.193,.162),bounce);
+          diffuseColor.rgb*=1.-.32*hollow-.13*exp(-abs(cutCoord.y-.115)*24.);
           float sheen=.5+.5*cos(a-.52);
           diffuseColor.rgb*=.89+.18*sheen;
-          totalEmissiveRadiance+=vec3(.12,.064,.054)+sheen*vec3(.075,.048,.037);
+          totalEmissiveRadiance+=diffuseColor.rgb*(.19+.22*cap+.14*bounce);
+          totalEmissiveRadiance+=vec3(.062,.035,.037)*pow(bounce,6.);
         }else if(cutCoord.z>.5){
           float fy=622.-(cutCoord.y-.934)*249.;
           vec2 leg=vec2(306.+38.*sin(a),fy)/vec2(640.,960.);
