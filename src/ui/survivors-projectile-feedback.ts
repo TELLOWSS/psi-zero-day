@@ -1,3 +1,4 @@
+import {discharge} from './survivors-weapon-light';
 import {cinematicLook,drawCinematicContact,drawCinematicAccent,drawVfxCell} from './survivors-cinematic-vfx';
 import {balancedFeedbackPool,feedbackCoreOwners} from './survivors-vfx-composition';
 import {drawIndustrialContact} from './survivors-industrial-art';
@@ -37,7 +38,8 @@ export class ProjectileFeedbackLayer {
     }
     this.effects=balancedFeedbackPool(this.effects,MAX_PROJECTILE_FEEDBACK,equipped,e=>this.heldUltimate(e));
   }
-  draw(ctx: CanvasRenderingContext2D, reducedMotion = false, busy = false, cinematic?:{atlas?:HTMLImageElement;materialAtlas?:HTMLImageElement;metalAtlas?:HTMLImageElement;debrisAtlas?:HTMLImageElement;vaporAtlas?:HTMLImageElement;droneLaunchAtlas?:HTMLImageElement;hunterLaunchAtlas?:HTMLImageElement;radioLaunchAtlas?:HTMLImageElement;equipped:readonly string[];levels?:Partial<Record<ProjectileFeedback['kind'],number>>;flashStrength?:number}): void {
+  draw(ctx: CanvasRenderingContext2D, reducedMotion = false, busy = false, cinematic?:{lightPower?:number;atlas?:HTMLImageElement;materialAtlas?:HTMLImageElement;metalAtlas?:HTMLImageElement;debrisAtlas?:HTMLImageElement;vaporAtlas?:HTMLImageElement;droneLaunchAtlas?:HTMLImageElement;hunterLaunchAtlas?:HTMLImageElement;radioLaunchAtlas?:HTMLImageElement;equipped:readonly string[];levels?:Partial<Record<ProjectileFeedback['kind'],number>>;flashStrength?:number}): void {
+    let lights=0;
     const cores=feedbackCoreOwners(this.effects,cinematic?.equipped);
     for (const effect of this.effects) {
       if(this.heldUltimate(effect))continue;
@@ -46,6 +48,9 @@ export class ProjectileFeedbackLayer {
       const t = age/duration, spec = PROJECTILE_VFX[e.kind];
       ctx.save();
       ctx.translate(e.x,e.y);
+      if(!reducedMotion&&cinematic?.lightPower&&lights<(busy?3:9)&&cores.has(effect)){
+        discharge(ctx,e,t,cinematic.lightPower);lights++;
+      }
       ctx.globalAlpha = (1-t) * (e.phase === 'release' ? .28 : .78)*(e.worker?1:Math.max(.2,cinematic?.flashStrength??1));
       ctx.strokeStyle = e.worker ? '#34d399' : spec.color;
       ctx.lineWidth = e.critical ? 2.5 : 1.5;
