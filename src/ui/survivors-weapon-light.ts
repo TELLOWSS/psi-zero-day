@@ -135,6 +135,7 @@ export function weaponFlight(c:Pen,p:Readonly<Projectile>,player:{x:number;y:num
 export function equipmentLight(c:Pen,state:SurvivorsGameState,power:number){
   if(power<=0)return;
   const {player,activePerks:a,evolutionBanner:banner,gameTime:t}=state;
+  if(state.phase==='playing')fieldLight(c,state,power);
   const dome=a.tesla_dome>0;
   if(dome||a.floodlight){
     const r=equipmentTuning(dome?'tesla_dome':'floodlight',dome?1:a.floodlight)!.radius;
@@ -164,3 +165,123 @@ export function equipmentLight(c:Pen,state:SurvivorsGameState,power:number){
   }
   c.restore();
 }
+
+// Presentation history belongs to one run. Freeze with simulation time, and
+// discard disconnected samples on stage transitions or long frame gaps.
+type Trace={x:number;y:number;time:number;dash:boolean};
+type Burst={x:number;y:number;time:number;color:string;scale:number;gas:boolean};
+type Memory={trail:Trace[];bursts:Burst[];last?:SurvivorsGameState['lastKilledEvents'];time:number};
+const history=new WeakMap<SurvivorsGameState,Memory>();
+const signature:Record<SurvivorsGameState['characterId'],string>={
+  player:'#31e7ff',kang_taesik:'#ffa836',yoon_sungho:'#ff7545',lim_junho:'#41ffc1',
+  lee_jaehoon:'#b497ff',safety_monitor:'#7cfaff',yoon:'#ff7545',park:'#31e7ff',jung:'#41ffc1'
+};
+function fieldLight(c:Pen,state:SurvivorsGameState,power:number){
+  const {player:p,gameTime:t,hazards,activePerks:a,lastKilledEvents:events}=state;
+  const dense=hazards.length>45||state.projectiles.length>60||power<.5;
+  let mem=history.get(state);
+  if(!mem||t<mem.time||t-mem.time>.24){
+    mem={trail:[],bursts:[],time:t};history.set(state,mem);
+  }
+  mem.time=t;
+  const {trail,bursts}=mem;
+  while(trail.length&&t-trail[0]!.time>.28)trail.shift();
+  const last=trail.at(-1);
+  if(last&&Math.hypot(p.x-last.x,p.y-last.y)>95)trail.length=0;
+  if(!trail.length||!last||t-last.time>=1/60){
+    if(trail.length===16)trail.shift();
+    trail.push({x:p.x,y:p.y,time:t,dash:!!p.isDashing});
+  }
+  while(bursts.length&&t-bursts[0]!.time>.46)bursts.shift();
+  if(events&&mem.last!==events){
+    mem.last=events;
+    for(const e of events){
+      if(e.type==='UNHELMETED')continue;
+      if(bursts.length>=(dense?3:8))bursts.shift();
+      const gas=e.type==='GAS_LEAK';
+      bursts.push({x:e.x,y:e.y,time:t,gas,scale:e.boss?2:e.isCrit?1.35:1,
+        color:gas?'#45efbf':e.type==='FALLING_DEBRIS'?'#f4ce92':'#ff8525'});
+    }
+  }
+  const color=signature[state.characterId];
+  c.save();c.globalCompositeOperation='lighter';c.lineCap='round';
+  // The two boot wakes follow the travelled path, including turns and stops.
+  for(let j=1;j<trail.length;j++){
+    const before=trail[j-1]!,after=trail[j]!,dx=after.x-before.x,dy=after.y-before.y;
+    const d=Math.hypot(dx,dy);if(d<.25)continue;
+    const age=(t-after.time)/.28,hot=after.dash||before.dash;
+    c.globalAlpha=power*(1-age)**2*(hot?.88:.46);
+    c.strokeStyle=color;c.lineWidth=(hot?6:2.8)*(1-age)+.5;
+    c.beginPath();
+    for(let side=-1;side<=1;side+=2){
+      const ox=side*dy/d*8,oy=-side*dx/d*5+10;
+      c.moveTo(before.x+ox,before.y+oy);c.lineTo(after.x+ox,after.y+oy);
+    }
+    c.stroke();
+    if(hot&&!dense){
+      c.globalAlpha*=.46;flare(c,color,before.x,before.y-8,21,32);
+    }
+  }
+  c.save();c.translate(p.x,p.y+10);c.scale(1,.52);
+  const charge=state.nextLevelExp>0?Math.min(1,state.currentExp/state.nextLevelExp):0;
+  c.globalAlpha=power*(.39+.075*Math.cos(3*t));flare(c,color,0,0,43,30);
+  const shield=p.invincibleTime>0;
+  c.rotate(t*.82);c.beginPath();
+  for(let i=0;i<3;i++){
+    c.rotate(tau/3);c.moveTo(22,0);c.arc(0,0,22,0,.39+charge*1.21);
+    if(shield){c.moveTo(28,0);c.arc(0,0,28,0,1.85)}
+  }
+  filament(c,color,shield?2.5:1.55,power*(shield?.88:.52));
+  if(!dense){
+    // One moving facet per active evolution, in its own weapon palette.
+    let k=0;
+    for(const id of evolutionIds){
+      if(!a[id])continue;
+      const angle=t*.6+k++*2.4,x=Math.cos(angle)*29,y=Math.sin(angle)*29;
+      c.globalAlpha=.77*power;c.fillStyle=hue[evolution[id]];
+      c.beginPath();shard(c,x,y,5,2.6,-Math.sin(angle),Math.cos(angle));c.fill();
+      flare(c,hue[evolution[id]],x,y,8,9);
+    }
+  }
+  c.restore();
+  let budget=dense?5:13;
+  for(const h of hazards){
+    if(!budget)break;
+    if(h.type==='UNHELMETED'||h.hp<=0||Math.abs(p.x-h.x)>540||Math.abs(p.y-h.y)>440)continue;
+    const phase=h.motion?.phase,weak=h.weakPointExposed,charged=phase==='charge',warn=phase==='warning';
+    const stun=(h.isStunned??0)>0,hit=(h.hitFlashTimer??0)>0;
+    if(!weak&&!charged&&!warn&&!stun&&!hit&&!h.isStageBoss)continue;
+    budget--;
+    const col=stun?'#62dcff':weak?'#ffde53':warn||charged?'#ff6325':hit?'#ffba68':'#ff4756';
+    const r=Math.max(12,h.radius);
+    c.save();c.translate(h.x,h.y);c.globalAlpha=power*.68;
+    if(phase==='charge'&&h.motion&&!stun){
+      c.rotate(Math.atan2(h.motion.directionY,h.motion.directionX));
+      for(let i=-1;i<=1;i+=2)flare(c,col,-r,i*r*.64,r*1.36,6);
+    }else{
+      c.scale(1,.66);c.rotate(stun?-t*.8:t*.62);
+      const n=weak?4:3;
+      c.beginPath();
+      for(let i=0;i<n;i++){
+        c.rotate(tau/n);c.moveTo(r*1.09,0);c.arc(0,0,r*1.09,0,weak?.66:.98);
+        if(weak||warn)c.lineTo(r*.48,r*.68);
+      }
+      filament(c,col,weak?2.9:1.7,power*(weak||warn?.9:.53));
+    }
+    c.restore();
+  }
+  for(const e of bursts){
+    const u=(t-e.time)/.46,fade=power*(1-u)**1.6;
+    c.save();c.translate(e.x,e.y);c.scale(e.scale,e.scale);c.globalAlpha=fade*.64;
+    flare(c,e.color,0,0,52,27);c.fillStyle=e.color;c.beginPath();
+    for(let j=0;j<(dense?6:15);j++){
+      const angle=j*2.4+e.x,dx=Math.cos(angle),dy=Math.sin(angle);
+      const r=(1-(1-u)**3)*(29+j%5*8),x=r*dx,y=r*.62*dy+(e.gas?-u*36:u*u*49-u*33);
+      if(e.gas){if(j%2===0)flare(c,e.color,x,y,7+u*12,11+u*16)}
+      else shard(c,x,y,(1-u)*(6+j%3*4),1.85,dx,dy+u*.62);
+    }
+    c.globalAlpha=fade;c.fill();c.restore();
+  }
+  c.restore();
+}
+const evolutionIds=Object.keys(evolution) as EvolutionPerkId[];

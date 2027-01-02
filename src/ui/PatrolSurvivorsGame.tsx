@@ -2921,7 +2921,8 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       // 3. FLOODLIGHT / TESLA DOME AURA (2.5D Ground Ellipse Projection)
       drawEquipmentAura(ctx,engine.state,reducedMotionRef.current);
 
-      const lightPower=visualBudget.presenceStrength*feelSettingsRef.current.flash;
+      const lightPower=display.flash&&display.lighting
+        ? visualBudget.presenceStrength*feelSettingsRef.current.flash*Math.min(1,budget.particleFraction*1.8):0;
       const flightLimit=visualBudget.detailBusy?4:Math.min(26,visualBudget.flights);
       let groundLights=0,airLights=0;
       if(lightPower)equipmentLight(ctx,engine.state,lightPower);

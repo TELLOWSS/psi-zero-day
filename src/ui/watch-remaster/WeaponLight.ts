@@ -3,6 +3,8 @@ import type {WestGate} from '../../engine/watch-remaster';
 import {EvolutionCue} from './BattleDirection';
 
 const tau=2*Math.PI;
+const crewColor={player:0x30f0ff,kang_taesik:0xffbe39,yoon_sungho:0xff7340,
+  lim_junho:0x37ffc7,lee_jaehoon:0xb294ff,safety_monitor:0x80efff};
 const spectrum={split:0x20efff,shield:0xffa11e,boots:0xc062ff,storm:0x8864ff,
   nova:0xff47b0,aegis:0xffb627,salvo:0xff6526,stasis:0x41baff,repulse:0x30ffa0};
 export const lightLimit=640;
@@ -191,6 +193,78 @@ export function weaponLight(parent:T.Object3D,reduced:boolean){
         line(a.x,1.24,a.z,b.x,1.22,b.z,.17,spectrum[kind],k*.38,k*.66);
         if(!low)sparks(b.x,1.22,b.z,1-k,spectrum[kind],5,.8);
       }
+    }
+    // Team colours occupy the lower half of the silhouette. Leave the upper
+    // body, the aim line and the red floor warning readable at close range.
+    const identity=crewColor[g.operator],running=p.moving,boost=g.dash>g.dodgePeriod-.16;
+    const sin=Math.sin(p.yaw),cos=Math.cos(p.yaw);
+    const charged=g.skillTime>0||g.charge>=100;
+    const rim=charged?base:identity;
+    for(let side=-1;side<=1;side+=2){
+      const a=t*1.24+side*Math.PI/2;
+      sweep(p.x,.11,p.z,a,1.08+.011*g.charge,.59,.074,rim,charged?.91:.53,low?4:8);
+      if(g.guard||g.immune>0){
+        sweep(p.x,.35,p.z,-a,2.5,.77,.092,identity,.79,low?6:13,.71);
+      }
+      const x=p.x+side*cos*.23,z=p.z-side*sin*.23;
+      if(running||boost){
+        const length=boost?2.4:.45+.17*Math.sin(16*t+side);
+        line(x,.19,z,x-sin*length,.06,z-cos*length,boost?.17:.083,rim,boost?.96:.57,0,.021);
+      }
+      if(!low){
+        // Pair of exhaust streaks follows the companion instead of the camera.
+        const q=side*.19;
+        line(origin.x+q,origin.y-.09,origin.z,origin.x+q-sin*.19,origin.y-.42,origin.z-cos*.19,
+          .081,identity,.65,0,.012);
+      }
+    }
+    let reactions=low?2:5;
+    for(let j=g.effects.length-1;j>=0&&reactions;j--){
+      const e=g.effects[j]!,u=(t-e.time)/.46;
+      if(u<0||u>=1)continue;
+      if(e.kind==='dash'){
+        const dx=p.x-e.x,dz=p.z-e.z,inv=1/Math.max(.1,Math.hypot(dx,dz));
+        for(let k=-1;k<=1;k++){
+          const ox=k*dz*.33*inv,oz=-k*dx*.33*inv;
+          line(e.x+ox,.3,e.z+oz,p.x+ox,.4+.28*(1-Math.abs(k)),p.z+oz,.032,identity,0,(1-u)*.9,.14);
+        }
+        sparks(e.x,.13,e.z,u,identity,low?3:10,.93);reactions--;
+      }else if(e.kind==='break'||e.kind==='burst'||e.kind==='perfect'){
+        const heavy=e.kind!=='burst',color=e.kind==='perfect'?0x48ffe1:heavy?0xff6a20:0xffad37;
+        const size=heavy?2.1:1.16;
+        sparks(e.x,.8,e.z,u,color,low?5:heavy?18:10,size);
+        if(!low)for(let side=0;side<2;side++){
+          sweep(e.x,.2+u*.14,e.z,t*3+side*Math.PI,2.62,size*(.44+u),.1,color,(1-u)**2,7,.22);
+        }
+        reactions--;
+      }
+    }
+    let lights=low?4:12;
+    for(const d of g.drones){
+      if(!lights)break;
+      if(d.hp<=0||(!d.heavy&&!d.aim&&!d.special&&!d.frozen&&d.hit<=0))continue;
+      const x=d.x,z=d.z;
+      const grounded=d.role==='armor'||d===s?.raider;
+      const y=d.heavy?2.14:grounded?.44:d.special==='shard'?.38:1.16+.135*Math.sin(t*4+d.id);
+      if(d.frozen||d.heavy){
+        const color=d.frozen?0x55e8ff:g.weak>0&&!g.shields?0xffe033:0xff4720;
+        const r=d.heavy?1.8:.7;
+        for(let k=0;k<3;k++){
+          const a=k*tau/3+(d.frozen?-t:t*1.5);
+          sweep(x,d.frozen?y-.18:.25,z,a,1.57,r,.098,color,.82,low?4:9,d.frozen?.37:.04);
+        }
+      }
+      if(d.aim&&!d.frozen){
+        const a=Math.atan2(d.aim.z-z,d.aim.x-x),dx=Math.cos(a),dz=Math.sin(a);
+        const color=d.special?0xff2055:0xff6320;
+        for(const side of [-1,1]){
+          const offset=side*(d.heavy?1.24:.42);
+          const hx=x+dx*.4-dz*offset,hz=z+dz*.4+dx*offset;
+          line(hx,y,hz,hx+dx*.7,y,hz+dz*.7,.16,color,.93,0,.015);
+        }
+      }
+      if(d.hit>0&&!low)sparks(x,y,z,Math.max(.11,1-d.hit/.16),0xffce7c,4,.72);
+      lights--;
     }
     batch.finish();
   };

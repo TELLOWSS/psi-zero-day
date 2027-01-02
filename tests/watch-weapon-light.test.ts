@@ -28,7 +28,14 @@ it('batches live rails, blade wakes, missile trails and impacts without mutating
   render(g,origin,true);expect(geo.drawRange.count).toBeLessThanOrEqual(180*6);
   expect(JSON.stringify([g.effects,s,origin])).toBe(snapshot);
   render(g,origin,false,true);expect(mesh.visible).toBe(false);expect(geo.drawRange.count).toBe(0);
-  render(new WestGate(),origin,false);expect(mesh.visible).toBe(false);
+  // An idle run contains just the two foot arcs and the companion exhaust.
+  const idle=new WestGate();render(idle,origin,false);
+  expect(geo.drawRange.count).toBe(18*6);
+  idle.player.moving=true;idle.cue('dash',idle.player);idle.player.x+=2;idle.time+=.1;
+  idle.drones.push({...target,aim:{x:1,z:2},hit:.12});
+  render(idle,origin,false);expect(geo.drawRange.count).toBeGreaterThan(18*6);
+  idle.drones=[];idle.player.moving=false;idle.time+=.5;
+  render(idle,origin,false);expect(geo.drawRange.count).toBe(18*6);
   const calm=new T.Group();weaponLight(calm,true)(g,origin,false);expect(calm.children[0]!.visible).toBe(false);
 });
 it('keeps launch, impact, worker, blocked, low-flash and evolution paths distinct',()=>{
@@ -52,5 +59,24 @@ it('keeps launch, impact, worker, blocked, low-flash and evolution paths distinc
     equipmentLight(ctx,state,1);
     expect(save).toHaveBeenCalledTimes(40);expect(restore.mock.calls.length).toBe(save.mock.calls.length);
     expect(call.mock.calls.flat().filter(v=>typeof v==='number').every(Number.isFinite)).toBe(true);
+  }finally{vi.unstubAllGlobals()}
+});
+it('keeps movement history local to a run and leaves guided workers free of destruction sparks',()=>{
+  const draw=vi.fn(),fill=vi.fn(),save=vi.fn(),restore=vi.fn();
+  const ctx=new Proxy({save,restore,fill},{get:(o,p)=>Reflect.get(o,p)??draw}) as unknown as CanvasRenderingContext2D;
+  const g=createInitialSurvivorsState();g.phase='playing';g.hazards=[];
+  const e={x:g.player.x,y:g.player.y,type:'UNHELMETED' as const};
+  vi.stubGlobal('document',{createElement:()=>({getContext:()=>null})});
+  try{
+    g.lastKilledEvents=[e];equipmentLight(ctx,g,1);
+    const start=fill.mock.calls.length;
+    g.gameTime+=.03;g.player.x+=5;g.player.isDashing=true;
+    g.lastKilledEvents=[{...e,type:'RUNAWAY_CART'}];
+    const before=JSON.stringify(g);
+    equipmentLight(ctx,g,1);expect(fill.mock.calls.length).toBe(start+1);
+    expect(JSON.stringify(g)).toBe(before);
+    g.gameTime+=.5;g.lastKilledEvents=[];equipmentLight(ctx,g,1);
+    expect(fill.mock.calls.length).toBe(start+1);
+    expect(save.mock.calls.length).toBe(restore.mock.calls.length);
   }finally{vi.unstubAllGlobals()}
 });
