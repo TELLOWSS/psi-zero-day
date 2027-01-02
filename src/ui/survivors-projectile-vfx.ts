@@ -1,4 +1,5 @@
 import {drawCinematicFlight,type CinematicLook} from './survivors-cinematic-vfx';
+import {drawPressureFront} from './survivors-evolution-signature';
 import type { Projectile, ProjectileKind } from '../domain/patrol-survivors';
 
 /** Presentation only: no collision, damage, lifetime or simulation mutation. */
@@ -199,14 +200,7 @@ export function drawProjectileVfx(ctx:CanvasRenderingContext2D,p:Readonly<Projec
       }
       ctx.restore();return;
     }
-    // Thin concentric pressure fronts retain the floor and hazard telegraphs.
-    for(let i=0;i<3;i++){
-      const rr=Math.max(1,r-i*6);ctx.globalAlpha=v.alpha*(i===0?.80:.28);ctx.strokeStyle=i===0?'#fff4cb':spec.color;ctx.lineWidth=i===0?2.5:1;
-      ctx.beginPath();
-      ctx.arc(0,0,rr,0,Math.PI*2);
-      ctx.stroke();
-    }
-    if(v.detail){ctx.globalAlpha=v.alpha*.45;for(let i=0;i<12;i++){const a=i*Math.PI/6;line(ctx,[[Math.cos(a)*(r-4),Math.sin(a)*(r-4)],[Math.cos(a)*(r+4),Math.sin(a)*(r+4)]],spec.color,1.5);}}
+    drawPressureFront(ctx,r,v.alpha,reducedMotion,busy);
   }
   ctx.restore();
 }

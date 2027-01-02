@@ -188,6 +188,7 @@ import { RELAY_RADIUS, relayDestination } from '../engine/survivors-relay';
 import { drawNightLighting, drawRelayStations, drawRelayOverlay } from './survivors-relay-render';
 import relayText from '../../content/localization/survivors-relay-ko.json';
 import './survivors-night.css';
+import './watch-landscape-clearance.css';
 
 interface PatrolSurvivorsGameProps {
   onExit: () => void;
@@ -2931,7 +2932,7 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       for (const p of projectiles) {
         if(lightPower&&groundLights<4&&(p.kind==='extinguisher'||p.kind==='cone_trap')&&
             p.x>camX-50&&p.x<camX+viewW+50&&p.y>camY-50&&p.y<camY+viewH+50){
-          weaponFlight(ctx,p,player,engine.state.gameTime,lightPower);groundLights++;
+          weaponFlight(ctx,p,player,engine.state.gameTime,lightPower,!visualBudget.detailBusy,reducedMotionRef.current);groundLights++;
         }
         if (p.kind === 'extinguisher') {
           drawProjectileVfx(ctx,p,activePerks.extinguisher,engine.state.gameTime,reducedMotionRef.current,projectiles.length>90);
@@ -3570,14 +3571,14 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       // 6. RENDER AIRBORNE PROJECTILES (Standard & Super Protocol Evolutions)
       for (const p of projectiles) {
         if(p.kind==='extinguisher'||p.kind==='cone_trap')continue;
-        const lv=p.kind==='radio'?activePerks.radio_boost:p.kind==='drone_laser'?activePerks.safety_drone:5;
+        const lv=p.kind==='radio'?activePerks.radio_boost:p.kind==='drone_laser'?activePerks.safety_drone:p.kind==='grout_slug'?activePerks.grouting_gun:p.kind==='emp_pulse'?activePerks.emp_generator:5;
         const cinematic=cinematicFlights.has(p)?{atlas:spritesRef.current.cinematicAtlas,look:cinematicLook(p.kind,lv,equipped)}:undefined;
         const projection=radioProjectionRef.current.flightOffset(p);
         if(projection){ctx.save();ctx.translate(projection.x,projection.y);}
         drawProjectileVfx(ctx,p,lv,engine.state.gameTime,reducedMotionRef.current,projectileBusy,cinematic);
         if(lightPower&&airLights<flightLimit&&p.x>=camX-p.radius-68&&p.x<=camX+viewW+p.radius+68&&
             p.y>=camY-p.radius-68&&p.y<=camY+viewH+p.radius+68){
-          weaponFlight(ctx,p,player,engine.state.gameTime,lightPower);airLights++;
+          weaponFlight(ctx,p,player,engine.state.gameTime,lightPower,!visualBudget.detailBusy,reducedMotionRef.current);airLights++;
         }
         if(projection)ctx.restore();
       }
