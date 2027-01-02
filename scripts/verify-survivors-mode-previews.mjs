@@ -17,7 +17,9 @@ try{
     const images=[],entries=[],seasonScreens=[];
     for(const mode of ['defense','story']){
       const entry=page.locator(mode==='defense'?'button.rg-card.is-guard,button.is-defense-entry':'button.rg-story-button,button.is-story-entry').first();
-      const image=await (mode==='story'&&await page.locator('.rg-home').count()?page.locator('.rg-hero-art'):entry.locator('img')).evaluate(async image=>{
+      const currentHome=await page.locator('.rg-home').count();
+      const imageSource=currentHome?(mode==='story'?page.locator('.rg-hero-art'):page.locator('.pick-game[data-game="guard"] .pick-art')):entry.locator('img');
+      const image=await imageSource.evaluate(async image=>{
         await image.decode();return {src:new URL(image.currentSrc).pathname,width:image.naturalWidth,height:image.naturalHeight};
       });
       images.push(image);
@@ -52,7 +54,8 @@ try{
     await page.screenshot({path:path.join(out,`${width}x${height}-watch-season-ready.png`),animations:'disabled'});
     seasonScreens.push({mode:'watch',showcaseHeight:showcase.height,showcaseWidth:showcase.width});
     await page.locator('.survivors-ready-launch .survivors-btn-primary').click();
-    const canvas=page.locator('.survivors-container canvas').first();
+    // The first canvas can be the separate WebGL world. Inspect the actual 2D actor/HUD overlay.
+    const canvas=page.locator('.survivors-canvas');
     await page.waitForTimeout(1500);
     const nonblank=await canvas.evaluate(canvas=>{
       const pixels=canvas.getContext('2d').getImageData(0,0,canvas.width,canvas.height).data,colors=new Set();
@@ -69,7 +72,7 @@ try{
     // falsely rejected that approved 700x788 source on every viewport.
     // Keep explicit source-aware minimum resolution checks instead.
     const artValid=images.length===2&&images.every((image,index)=>{
-      if(index===0)return image.width>=900&&image.height>=650; // Guard landscape key art
+      if(index===0)return image.src==='/guard-remaster/black-tide.webp'?image.width===1672&&image.height===941:image.width>=900&&image.height>=650; // Guard landscape key art
       if(image.src.startsWith('/assets/branding/zero-day-winter-shift-ridgeline/')){
         return width<=670&&height>width
           ? image.src.endsWith('/portrait.webp')&&image.width===730&&image.height===874

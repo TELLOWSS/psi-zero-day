@@ -1,3 +1,4 @@
+import {weaponLight} from './WeaponLight';
 import {cutSide} from './RavenImpact';
 import type {RavenClip} from './RavenPerformance';
 import {filmShot} from './RavenEclipse';
@@ -231,6 +232,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
   }
   const renderStrategy=strategyView(arena,reduced,finish);
   const updateCombat=combatFx(vfx,reduced);
+  const lightWeapons=weaponLight(arena,reduced);
   function draw(focus?:number){
     if(lens)lens.draw(scene,camera,focus,scale<=.8,wasFitting);
     else gl.render(scene,camera);
@@ -543,6 +545,7 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
       sprite.material.color.setHex(site==='plant'?0x72ff70:site==='demolition'?0xf89552:0x98dcf9);
     });
     shiftView(g);counterView(g);
+    lightWeapons(g,buddy.position,low,brief||closeup||!!special);
     const focus=reveal!==undefined&&boss?camera.position.distanceTo(v.set(boss.x,2.14+lift,boss.z)):shot?.focus??3.4;
     draw(examining&&special&&!detail?camera.position.z-p.z:closeFace?camera.position.distanceTo(v.set(p.x,1.93,p.z+.1)):brief||reveal!==undefined?focus:undefined);
   }

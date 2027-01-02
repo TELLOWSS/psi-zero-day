@@ -1,3 +1,4 @@
+import {equipmentLight,weaponFlight} from './survivors-weapon-light';
 import {resolveCharacterBrandingUri} from '../app/character-branding';
 import {WatchRemaster} from './watch-remaster/WatchRemaster';
 import remasterCopy from '../../content/localization/watch-remaster-ko.json';
@@ -2920,8 +2921,18 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
       // 3. FLOODLIGHT / TESLA DOME AURA (2.5D Ground Ellipse Projection)
       drawEquipmentAura(ctx,engine.state,reducedMotionRef.current);
 
+      const lightPower=display.flash&&display.lighting
+        ? visualBudget.presenceStrength*feelSettingsRef.current.flash*Math.min(1,budget.particleFraction*1.8):0;
+      const flightLimit=visualBudget.detailBusy?4:Math.min(26,visualBudget.flights);
+      let groundLights=0,airLights=0;
+      if(lightPower)equipmentLight(ctx,engine.state,lightPower);
+
       // 4. RENDER GROUND PROJECTILES (Mist & Traps lying on slab floor)
       for (const p of projectiles) {
+        if(lightPower&&groundLights<4&&(p.kind==='extinguisher'||p.kind==='cone_trap')&&
+            p.x>camX-50&&p.x<camX+viewW+50&&p.y>camY-50&&p.y<camY+viewH+50){
+          weaponFlight(ctx,p,player,engine.state.gameTime,lightPower);groundLights++;
+        }
         if (p.kind === 'extinguisher') {
           drawProjectileVfx(ctx,p,activePerks.extinguisher,engine.state.gameTime,reducedMotionRef.current,projectiles.length>90);
         } else if (p.kind === 'cone_trap') {
@@ -3564,11 +3575,15 @@ export function PatrolSurvivorsGame({ onExit, audioMuted = false }: PatrolSurviv
         const projection=radioProjectionRef.current.flightOffset(p);
         if(projection){ctx.save();ctx.translate(projection.x,projection.y);}
         drawProjectileVfx(ctx,p,lv,engine.state.gameTime,reducedMotionRef.current,projectileBusy,cinematic);
+        if(lightPower&&airLights<flightLimit&&p.x>=camX-p.radius-68&&p.x<=camX+viewW+p.radius+68&&
+            p.y>=camY-p.radius-68&&p.y<=camY+viewH+p.radius+68){
+          weaponFlight(ctx,p,player,engine.state.gameTime,lightPower);airLights++;
+        }
         if(projection)ctx.restore();
       }
 
       materialResolutionRef.current.draw(ctx,spritesRef.current.industrialHazards,reducedMotionRef.current,projectileBusy,feelSettingsRef.current.flash);
-      projectileFeedbackRef.current.draw(ctx,reducedMotionRef.current||feelSettingsRef.current.flash===0,projectileBusy,{atlas:spritesRef.current.cinematicAtlas,materialAtlas:spritesRef.current.industrialContacts,metalAtlas:spritesRef.current.metalImpact,debrisAtlas:spritesRef.current.debrisImpact,vaporAtlas:spritesRef.current.vaporImpact,droneLaunchAtlas:spritesRef.current.droneLaunch,hunterLaunchAtlas:spritesRef.current.hunterLaunch,radioLaunchAtlas:spritesRef.current.radioLaunch,equipped,levels:vfxLevels,flashStrength:feelSettingsRef.current.flash});
+      projectileFeedbackRef.current.draw(ctx,reducedMotionRef.current||feelSettingsRef.current.flash===0,projectileBusy,{lightPower,atlas:spritesRef.current.cinematicAtlas,materialAtlas:spritesRef.current.industrialContacts,metalAtlas:spritesRef.current.metalImpact,debrisAtlas:spritesRef.current.debrisImpact,vaporAtlas:spritesRef.current.vaporImpact,droneLaunchAtlas:spritesRef.current.droneLaunch,hunterLaunchAtlas:spritesRef.current.hunterLaunch,radioLaunchAtlas:spritesRef.current.radioLaunch,equipped,levels:vfxLevels,flashStrength:feelSettingsRef.current.flash});
 
       // A compact outline retains body depth while exposing the player under a foreground hazard.
       const heroOccluded=hazards.some(h=>h.y>=player.y-8&&h.y<=player.y+90&&Math.abs(h.x-player.x)<h.radius+20);

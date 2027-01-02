@@ -37,10 +37,16 @@ try {
   await page.waitForTimeout(500);
   const snapshot=await page.evaluate(()=>{
    const e=window.visualEngine,c=document.querySelector('.survivors-canvas');
-   return {stage:e.state.stageId,phase:e.state.phase,x:e.state.player.x,y:e.state.player.y,time:e.state.gameTime,shadow:c.dataset.heroCastShadow??null,contactArt:c.dataset.contactArt,stretch:Number(c.dataset.contactLegStretch),overflow:document.documentElement.scrollWidth>innerWidth+1,relay:e.state.relay?.wave,groundLoaded:performance.getEntriesByType('resource').some(r=>r.name.includes('west-gate-night.webp'))};
+   return {renderer:c.dataset.renderer,rig:c.dataset.actorIdentity,depth:c.dataset.workfaceDepth,stage:e.state.stageId,phase:e.state.phase,x:e.state.player.x,y:e.state.player.y,time:e.state.gameTime,shadow:c.dataset.heroCastShadow??null,contactArt:c.dataset.contactArt,stretch:Number(c.dataset.contactLegStretch),overflow:document.documentElement.scrollWidth>innerWidth+1,relay:e.state.relay?.wave,groundLoaded:performance.getEntriesByType('resource').some(r=>r.name.includes('west-gate-night.webp'))};
   });
   if(errors.length||snapshot.stage!=='stage_01'||snapshot.phase!=='paused'||snapshot.overflow||snapshot.stretch>1.080001)throw Error(JSON.stringify({width,height,snapshot,errors}));
-  if(!process.env.PSI_BASELINE&&(!snapshot.groundLoaded||snapshot.relay!==1||snapshot.shadow!=='authored-pose'))throw Error('Production candidate missing: '+JSON.stringify(snapshot));
+  // The WebGL rig casts a live shadow or uses foot contact at the low tier.
+  // Preserve the original authored pose assertion on the Canvas renderer.
+  const correctShadow=snapshot.renderer==='webgl2'
+    ? snapshot.rig==='west-gate-rig'&&['stage_01:low','stage_01:balanced','stage_01:high'].includes(snapshot.depth)
+      &&snapshot.shadow===(snapshot.depth==='stage_01:low'?'contact':'dynamic')
+    : snapshot.renderer==='canvas'&&snapshot.shadow==='authored-pose';
+  if(!process.env.PSI_BASELINE&&(!snapshot.groundLoaded||snapshot.relay!==1||!correctShadow))throw Error('Production candidate missing: '+JSON.stringify(snapshot));
   if(process.env.PSI_CROWD){
    await page.evaluate(()=>{
     const e=window.visualEngine;e.setPaused(false);e.state.player.invincibleTime=999;e.state.nextLevelExp=1e9;
