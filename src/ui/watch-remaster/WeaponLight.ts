@@ -97,6 +97,68 @@ export function weaponLight(parent:T.Object3D,reduced:boolean){
       X=nx;Z=nz;
     }
   }
+  // Distinct forms use the already confirmed beam's actual endpoints. The
+  // extra strips are presentation only; no additional strike targets are made.
+  function evolvedBeam(form:keyof typeof spectrum,x:number,y:number,z:number,X:number,Y:number,Z:number,age:number,fade:number,low:boolean){
+    const color=spectrum[form],dx=X-x,dz=Z-z,len=Math.max(.01,Math.hypot(dx,dz));
+    const nx=-dz/len,nz=dx/len;
+    if(form==='split'||form==='salvo'){
+      const n=low?4:9;
+      for(const side of [-1,1]){
+        let px=x,py=y,pz=z;
+        for(let i=1;i<=n;i++){
+          const f=i/n,w=Math.sin(f*Math.PI)*(form==='split'?.55:.28)*side;
+          const qx=x+dx*f+nx*w,qy=y+(Y-y)*f+(form==='salvo'?.27:.04)*Math.sin(f*Math.PI),qz=z+dz*f+nz*w;
+          line(px,py,pz,qx,qy,qz,form==='salvo'?.16:.095,color,fade*.8,fade*.9);
+          px=qx;py=qy;pz=qz;
+        }
+      }
+    }else if(form==='storm'){
+      let px=x,py=y,pz=z;const n=low?5:12;
+      for(let i=1;i<=n;i++){
+        const f=i/n,j=Math.sin(f*Math.PI)*Math.sin(i*19.19+age*36)*.48;
+        const qx=x+dx*f+nx*j,qy=y+(Y-y)*f+j*.65,qz=z+dz*f+nz*j;
+        line(px,py,pz,qx,qy,qz,.10,color,fade*.86);
+        if(!low&&i%4===0)line(qx,qy,qz,qx+nx*j*1.8,qy+.18,qz+nz*j*1.8,.048,color,fade*.66,0);
+        px=qx;py=qy;pz=qz;
+      }
+    }else if(form==='shield'||form==='aegis'){
+      // Angular overlapping shield facets, rather than the usual spiral.
+      const q=form==='aegis'?.63:.45;
+      for(const side of [-1,1]){
+        line(X-nx*q,Y-.2,Z-nz*q,X,Y+.42,Z,.095,color,fade*.88);
+        line(X,Y+.42,Z,X+nx*q,Y-.2,Z+nz*q,.095,color,fade*.88);
+        line(x+dx*.6+nx*side*q,y+(Y-y)*.6,z+dz*.6+nz*side*q,X,Y,Z,.078,color,fade*.42,fade);
+      }
+    }else if(form==='stasis'){
+      const a=.12+age*1.5;
+      for(const side of [-1,1]){
+        line(X+nx*side*a,Y-.29,Z+nz*side*a,X,Y+.56,Z,.12,color,fade*.65);
+        line(X,Y+.56,Z,X-nx*side*a,Y-.29,Z-nz*side*a,.12,color,fade*.78);
+      }
+      if(!low)sweep(X,Y-.25,Z,age*3,Math.PI*1.6,.45+age*1.6,.09,color,fade,12,.14);
+    }else if(form==='repulse'||form==='nova'){
+      const rr=(form==='nova'?.39:.26)+age*(form==='nova'?5.8:4.2);
+      for(let i=0;i<(low?2:3);i++)sweep(X,Y-.22+i*.12,Z,i*tau/3+age*4,1.85,rr*(1-i*.14),.085,color,fade*.86,low?5:9,.06);
+    }else{
+      for(const side of [-1,1])line(x+nx*side*.22,y,z+nz*side*.22,X,Y,Z,.12,color,fade*.40,fade*.88,.075);
+    }
+  }
+  // Expanding deck-level pressure front: hot crest, broad semi-transparent wake
+  // and a broken trailing arc. Limit to a single major pulse per frame.
+  function pressureWave(x:number,z:number,r:number,u:number,color:number,low:boolean){
+    const n=low?12:28,fade=Math.max(0,1-u);
+    for(let i=0;i<n;i++){
+      const a=i*tau/n,b=(i+1)*tau/n;
+      const sx=Math.cos(a),sz=Math.sin(a),ex=Math.cos(b),ez=Math.sin(b);
+      line(x+r*sx,.18,z+r*sz,x+r*ex,.18,z+r*ez,low?.13:.23,color,fade*.85);
+      if(!low){
+        const inner=Math.max(.12,r-.34);
+        line(x+inner*sx,.12,z+inner*sz,x+inner*ex,.12,z+inner*ez,.34,color,fade*.29);
+        if(i%3===0)line(x+inner*sx,.25,z+inner*sz,x+r*sx,.40+fade*.35,z+r*sz,.072,color,fade*.22,fade*.68);
+      }
+    }
+  }
   return (g:WestGate,origin:T.Vector3,low:boolean,hidden=false)=>{
     batch.begin(low);
     if(hidden||reduced||g.blade){batch.finish();return}
@@ -115,13 +177,13 @@ export function weaponLight(parent:T.Object3D,reduced:boolean){
       }
       if(!low)sparks(p.x,1.15,p.z,(f-.38)*1.75,base,22,1.9);
     }
-    let shots=0;
+    let shots=0,pulses=0;
     for(let i=g.effects.length-1;i>=0&&shots<(low?3:8);i--){
       const e=g.effects[i]!,age=t-e.time;
       if(age<0||age>.32)continue;
-      if(e.kind==='pulse'||e.kind==='research'){
-        const r=.42+age*(form==='nova'?37:18);
-        for(let j=0;j<3;j++)sweep(e.x,.25,e.z,j*tau/3+age*4,2,r,.18,base,1-age/.32,low?5:12);
+      if((e.kind==='pulse'||e.kind==='research'||e.kind==='skill'||e.kind==='finish')&&pulses===0){
+        const u=Math.max(0,Math.min(1,age/.32)),radius=.42+age*(form==='nova'?37:18);
+        pressureWave(e.x,e.z,radius,u,base,low);pulses++;
       }
       if(e.kind!=='beam'&&e.kind!=='return')continue;
       shots++;
@@ -141,16 +203,7 @@ export function weaponLight(parent:T.Object3D,reduced:boolean){
         line(x+.56,y,z,x,y,z,.012,color,0,fade,.15);
         line(x,y+.4,z,x,y,z,.01,color,0,fade,.12);
       }
-      if(low||!form)continue;
-      const dx=X-x,dz=Z-z,len=Math.max(.01,Math.hypot(dx,dz));
-      if(form==='storm'||form==='split'||form==='salvo'){
-        let ax=x,ay=y,az=z;
-        for(let j=1;j<=9;j++){
-          const q=j/9,k=Math.sin(q*Math.PI),d=k*.35*Math.sin(17*j+e.time*23+age*19);
-          const bx=x+dx*q-d*dz/len,bz=z+dz*q+d*dx/len,by=y+(Y-y)*q+d*.8;
-          line(ax,ay,az,bx,by,bz,.073,color,fade*.85);ax=bx;ay=by;az=bz;
-        }
-      }else for(let j=0;j<2;j++)sweep(X,Y,Z,j*Math.PI+t*9,2.79,.28+age*4,.078,color,fade,7,.28);
+      if(form&&shots<=(low?1:2))evolvedBeam(form,x,y,z,X,Y,Z,age,fade,low);
     }
     if(s){
       const h=s.arsenal,rail=h.rails[0];

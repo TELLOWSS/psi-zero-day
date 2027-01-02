@@ -1,6 +1,7 @@
 import type {EvolutionPerkId,Projectile,ProjectileKind,SurvivorsGameState} from '../domain/patrol-survivors';
 import type {ProjectileFeedback} from '../domain/survivors-projectile-feedback';
 import {equipmentTuning} from '../engine/survivors-equipment-tuning';
+import {drawEvolutionSignature,isEvolutionSignature} from './survivors-evolution-signature';
 
 type Pen=CanvasRenderingContext2D;
 const tau=Math.PI*2;
@@ -55,80 +56,34 @@ export function discharge(c:Pen,e:ProjectileFeedback,u:number,power:number){
   c.globalAlpha=fade*.92;c.fill();c.restore();
 }
 // Only enhance real, visible projectiles. Primary flight art remains underneath.
-export function weaponFlight(c:Pen,p:Readonly<Projectile>,player:{x:number;y:number},clock:number,power:number){
-  const kind=p.kind;if(power<=0||kind==='shout_shockwave'||p.duration<=0)return;
-  const col=hue[kind],r=p.radius,k=power*Math.min(1,p.duration/.18),phase=clock*tau;
+export function weaponFlight(c:Pen,p:Readonly<Projectile>,player:{x:number;y:number},clock:number,power:number,detail=true,reduced=false){
+  const kind=p.kind;if(power<=0||reduced||kind==='shout_shockwave'||p.duration<=0)return;
+  const col=hue[kind],r=p.radius,k=power*Math.min(1,p.duration/.18);
   c.save();c.translate(p.x,p.y);c.globalCompositeOperation='lighter';c.lineCap='round';
-  c.globalAlpha=k*.74;c.rotate(Math.atan2(p.vy,p.vx));
-  if(kind==='satellite_wave'||kind==='radio'){
-    const high=kind==='satellite_wave';
-    flare(c,col,0,0,high?54:26,high?13:8);
-    c.beginPath();
-    for(let i=0;i<(high?3:1);i++){
-      const dx=-i*11;
-      c.moveTo(dx-r*.12,-r*.91);c.quadraticCurveTo(dx+r*1.15,0,dx-r*.12,r*.91);
-    }
-    filament(c,col,high?1.9:1.2,k*.78);
-    if(high){c.beginPath();for(const s of [-1,1]){
-      c.moveTo(-64,s*3);c.quadraticCurveTo(-35,s*2,-8,s*17);
-    }filament(c,col,1.2,k*.7)}
-  }else if(kind==='hunter_beam'||kind==='drone_laser'){
-    const swarm=kind==='hunter_beam';
-    flare(c,col,-13,0,swarm?67:38,9);
-    c.beginPath();
-    for(let s=swarm?-1:0;s<=Number(swarm);s++){
-      c.moveTo(s?-57:-39,s*8);c.quadraticCurveTo(-18,s*(6+Math.sin(phase*2)*3),r*.68,0);
-    }
-    filament(c,col,swarm?1.85:1.15,k*.87);
-  }else if(kind==='cryo_blast'||kind==='extinguisher'||kind==='grout_slug'){
-    const cold=kind==='cryo_blast';
-    if(!cold)c.globalCompositeOperation='source-over';
-    c.fillStyle=col;c.beginPath();
-    for(let i=0;i<6;i++){
-      const a=i*2.4,u=(clock*2+i/6)%1;
-      shard(c,-u*r*2,Math.sin(a)*r*u,cold?5+6*(1-u):3,1.8,Math.cos(a),Math.sin(a));
-    }
-    c.fill();if(cold)flare(c,col,1,0,27,15);
-  }else if(kind==='hydraulic_wave'){
-    c.beginPath();
-    for(const s of [-1,1]){
-      c.moveTo(-56,s*6);c.lineTo(-20,s*12);c.lineTo(-7,s*17);
-      c.moveTo(-6,s*21);c.quadraticCurveTo(16,s*14,19,0);
-    }
-    filament(c,col,2.4,k*.91);c.globalAlpha=k*.55;flare(c,col,16,0,12,27);
-  }else if(kind==='tesla_bolt'){
-    // Tesla projectiles are stationary at real strike points.
-    const dx=player.x-p.x,dy=player.y-p.y,d=Math.hypot(dx,dy);
-    c.rotate(Math.atan2(dy,dx));c.beginPath();c.moveTo(0,0);
-    for(let i=1;i<=11;i++){
-      const u=i/11,x=d*u,y=Math.sin(u*Math.PI)*Math.sin(phase*1.5+17*i)*Math.min(12,d*.14);
-      c.lineTo(x,y);
-      if(i===4||i===8){c.lineTo(x-6,y+13);c.lineTo(x-15,y+16);c.moveTo(x,y)}
-    }
-    filament(c,col,2.6,k*.95);c.globalAlpha=k*.88;flare(c,col,0,0,36,27);
-  }else if(kind==='emf_beam'||kind==='cone_trap'){
-    const gate=kind==='emf_beam';
-    c.rotate(gate?0:clock);c.beginPath();
-    for(let i=0;i<6;i++){
-      const a=i*tau/6,x=r*.88*Math.cos(a),y=r*.88*Math.sin(a);
-      c.moveTo(x,y);
-      if(gate){c.lineTo(x,y-14);c.lineTo(r*.88*Math.cos(a+tau/6),r*.88*Math.sin(a+tau/6)-14)}
-      else c.arc(0,0,r*.88,a,a+.39);
-    }
+  c.globalAlpha=k*.74;const angle=Math.atan2(p.vy,p.vx);c.rotate(angle);
+  if(isEvolutionSignature(kind)){
+    const dx=player.x-p.x,dy=player.y-p.y;
+    drawEvolutionSignature(c,kind,r,clock,k,detail&&power>=.48,
+      kind==='tesla_bolt'?[dx*Math.cos(angle)+dy*Math.sin(angle),-dx*Math.sin(angle)+dy*Math.cos(angle)]:undefined);
+    c.restore();return;
+  }
+  if(kind==='radio'){
+    flare(c,col,0,0,26,8);c.beginPath();
+    c.moveTo(-r*.12,-r*.91);c.quadraticCurveTo(r*1.15,0,-r*.12,r*.91);filament(c,col,1.2,k*.78);
+  }else if(kind==='drone_laser'){
+    flare(c,col,-13,0,38,9);c.beginPath();
+    c.moveTo(-39,0);c.quadraticCurveTo(-18,0,r*.68,0);filament(c,col,1.15,k*.87);
+  }else if(kind==='extinguisher'||kind==='grout_slug'){
+    c.globalCompositeOperation='source-over';c.fillStyle=col;c.beginPath();
+    for(let i=0;i<6;i++){const a=i*2.4,u=(clock*2+i/6)%1;shard(c,-u*r*2,Math.sin(a)*r*u,3,1.8,Math.cos(a),Math.sin(a));}
+    c.fill();
+  }else if(kind==='cone_trap'){
+    c.rotate(clock);c.beginPath();for(let i=0;i<6;i++){const a=i*tau/6,x=r*.88*Math.cos(a),y=r*.88*Math.sin(a);c.moveTo(x,y);c.arc(0,0,r*.88,a,a+.39);}
     filament(c,col,1.35,k*.77);
-    if(gate){const a=clock*2.4;c.globalAlpha=k*.75;flare(c,col,r*Math.cos(a),r*Math.sin(a)-8,11,24)}
-  }else if(kind==='plasma_arc'||kind==='emp_pulse'){
-    const plasma=kind==='plasma_arc',n=plasma?72:32;
-    c.rotate(clock*.82);c.beginPath();
-    for(let i=0;i<=n;i++){
-      const a=tau*i/n,dist=r*(plasma?.93+.045*Math.sin(i*2.3+phase):.96);
-      if(i% (n/8)===0)c.moveTo(dist*Math.cos(a),dist*Math.sin(a));
-      else c.lineTo(dist*Math.cos(a),dist*Math.sin(a));
-    }
-    filament(c,col,plasma?2.8:1.6,k*.82);
-    if(plasma)for(let i=0;i<8;i++){
-      const a=i*tau/8;c.globalAlpha=k*.76;flare(c,col,r*.93*Math.cos(a),r*.93*Math.sin(a),22,22);
-    }
+  }else if(kind==='emp_pulse'){
+    c.rotate(clock*.82);c.beginPath();const n=32;
+    for(let i=0;i<=n;i++){const a=tau*i/n,dist=r*.96;if(i%(n/8)===0)c.moveTo(dist*Math.cos(a),dist*Math.sin(a));else c.lineTo(dist*Math.cos(a),dist*Math.sin(a));}
+    filament(c,col,1.6,k*.82);
   }
   c.restore();
 }
@@ -158,7 +113,9 @@ export function equipmentLight(c:Pen,state:SurvivorsGameState,power:number){
   for(let i=0;i<8;i++){
     c.rotate(tau/8);c.moveTo(r*.83,0);c.lineTo(r,0);c.arc(0,0,r,0,.52);c.lineTo(.95*r,.52*r);
   }
-  filament(c,color,2.5,alpha*.88);c.rotate(-u*2.1);c.globalAlpha=alpha*.72;
+  filament(c,color,2.5,alpha*.88);c.rotate(-u*2.1);
+  if(isEvolutionSignature(kind))drawEvolutionSignature(c,kind,Math.min(42,r*.65),t,alpha*.82,power>=.48);
+  c.globalAlpha=alpha*.72;
   for(let i=0;i<14;i++){
     const angle=i*2.4+u*2,x=Math.cos(angle)*r,y=Math.sin(angle)*r*.62-u*u*(46+i%4*12);
     flare(c,color,x,y,5,12+8*u);

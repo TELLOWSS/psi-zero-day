@@ -40,6 +40,7 @@ import {WestGate,gate,type Point} from '../../engine/watch-remaster';
 import copy from '../../../content/localization/watch-remaster-ko.json';
 import './watch.css';
 import './operations.css';
+import '../watch-landscape-clearance.css';
 import {Crew,CrewButton} from './Crew';
 import levels from '../../../content/localization/survivors-challenge-ko.json';
 import {readLoadout,type Loadout,readRecords,saveClear,type Gear} from '../../engine/watch-campaign';
