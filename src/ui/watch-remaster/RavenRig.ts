@@ -79,7 +79,7 @@ export class Chain {
   }
 }
 
-export function swordRig(actor:T.Group,limbs:Array<{s:number;thigh:T.Bone;shin:T.Bone;ankle:T.Bone;arm:T.Bone;elbow:T.Bone;hand:T.Bone}>){
+export function swordRig(actor:T.Group,hipRise:number,limbs:Array<{s:number;thigh:T.Bone;shin:T.Bone;ankle:T.Bone;arm:T.Bone;elbow:T.Bone;hand:T.Bone}>){
   const feet=limbs.map(l=>new Chain(l.thigh,l.shin,l.ankle));
   const arms=limbs.map(l=>new Chain(l.arm,l.elbow,l.hand));
   const inverse=new T.Matrix4(),goal=new T.Vector3(),pole=new T.Vector3();
@@ -125,7 +125,7 @@ export function swordRig(actor:T.Group,limbs:Array<{s:number;thigh:T.Bone;shin:T
     // The hand leads the point. A thrust extends forward, a cut transfers
     // weight across the trunk, and a heavy cut brings both hands together.
     grip.set(-.046+pose.x*travel,
-      1.268+lift+.115*pose.y+.055*pose.drive,
+      1.268+hipRise+lift+.115*pose.y+.055*pose.drive,
       depth+.112*pose.drive-.05*Math.abs(pose.x));
     hold(0,grip,w);
     if(both){

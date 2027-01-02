@@ -338,11 +338,11 @@ export function createView(canvas:HTMLCanvasElement,images:T.Texture[],reduced:b
     }
     if(examining){
       if(closeFace){
-        camera.position.set(p.x,1.78,p.z+(portrait?1.89:1.41));
-        camera.lookAt(p.x,portrait?1.727:1.86,p.z);
+        camera.position.set(p.x,1.87,p.z+(portrait?1.79:1.33));
+        camera.lookAt(p.x,portrait?1.812:1.948,p.z);
       }else if(special){
-        camera.position.set(p.x,1.16,p.z+(portrait?4.94:5.57));
-        camera.lookAt(p.x,portrait?.845:1.04,p.z);
+        camera.position.set(p.x,1.13,p.z+(portrait?4.98:5.6));
+        camera.lookAt(p.x,portrait?.895:1.072,p.z);
       }else{
         camera.position.set(p.x,1.35,p.z+(special?(portrait?3.14:3.46):portrait?3.28:3.46));
         camera.lookAt(p.x,special&&portrait?.86:1.03,p.z);
